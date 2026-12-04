@@ -25,3 +25,4 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
 ## Phase 7: handheld layout, Game Bar widget
 
 ## Log
+- 2026-12-04: Added `engine/ToneEngine` (C++20 DLL, stub `tone.h`, references audiopassthru and DfxDsp) and `engine/ToneEngine.sln`. Unverified: no CI feedback available in this session; item stays unticked until CI is green.
