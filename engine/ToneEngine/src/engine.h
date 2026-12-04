@@ -1,0 +1,32 @@
+// Internal engine state shared by the tone_* implementation files.
+#pragma once
+
+#include <cstdint>
+#include <mutex>
+
+#include "DfxDsp.h"
+
+namespace tone {
+
+// Runs fn(dsp) under the engine lock. Returns TONE_ERR_NOT_INITIALIZED when the
+// engine is not running, otherwise the value fn returns.
+template <typename Fn>
+int32_t WithDsp(Fn&& fn);
+
+namespace detail {
+std::mutex& Lock();
+DfxDsp* Dsp();  // null when not initialised; caller must hold Lock()
+}  // namespace detail
+
+template <typename Fn>
+int32_t WithDsp(Fn&& fn)
+{
+    std::lock_guard<std::mutex> guard(detail::Lock());
+    DfxDsp* dsp = detail::Dsp();
+    if (dsp == nullptr) {
+        return -1;  // TONE_ERR_NOT_INITIALIZED
+    }
+    return fn(*dsp);
+}
+
+}  // namespace tone

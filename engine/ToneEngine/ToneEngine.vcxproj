@@ -47,6 +47,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
+      <AdditionalDependencies>ole32.lib;oleaut32.lib;winmm.lib;shlwapi.lib;advapi32.lib;user32.lib;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
   </ItemDefinitionGroup>
@@ -72,8 +73,10 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="include\tone.h" />
+    <ClInclude Include="src\engine.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\engine.cpp" />
     <ClCompile Include="src\tone.cpp" />
   </ItemGroup>
   <ItemGroup>
