@@ -8,6 +8,7 @@
             Maximum="{x:Bind Maximum, Mode=OneWay}"
             StepFrequency="{x:Bind StepFrequency, Mode=OneWay}"
             Value="{x:Bind Value, Mode=TwoWay}"
+            Orientation="{x:Bind Orientation, Mode=OneWay}"
             IsThumbToolTipEnabled="False"
             VerticalAlignment="Center">
         <Slider.Resources>

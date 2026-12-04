@@ -19,6 +19,9 @@ public sealed partial class ToneSlider : UserControl
     public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
         nameof(Value), typeof(double), typeof(ToneSlider), new PropertyMetadata(0.0));
 
+    public static readonly DependencyProperty OrientationProperty = DependencyProperty.Register(
+        nameof(Orientation), typeof(Orientation), typeof(ToneSlider), new PropertyMetadata(Orientation.Horizontal));
+
     public ToneSlider()
     {
         InitializeComponent();
@@ -26,6 +29,12 @@ public sealed partial class ToneSlider : UserControl
     }
 
     public event RangeBaseValueChangedEventHandler? ValueChanged;
+
+    public Orientation Orientation
+    {
+        get => (Orientation)GetValue(OrientationProperty);
+        set => SetValue(OrientationProperty, value);
+    }
 
     public double Minimum
     {
