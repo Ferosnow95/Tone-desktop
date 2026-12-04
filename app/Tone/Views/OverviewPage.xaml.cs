@@ -3,11 +3,12 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Shapes;
 using Tone.Controls;
+using Tone.Diagnostics;
 using Tone.Engine;
 
 namespace Tone.Views;
 
-public sealed partial class OverviewPage : Page
+public sealed partial class OverviewPage : Page, IEngineAware
 {
     private const double SpectrumHeight = 64;
 
@@ -46,25 +47,66 @@ public sealed partial class OverviewPage : Page
         Unloaded += OnUnloaded;
     }
 
+    private bool _tickFaulted;
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (!ToneEngine.IsAvailable)
+        Log.Info("Overview loaded");
+        Refresh();
+    }
+
+    /// <summary>Builds or rebuilds the page from the engine. Safe to call at any time; it never throws.</summary>
+    public void Refresh()
+    {
+        try
         {
-            MainPanel.Opacity = 0.5;
-            OutputName.Text = "Engine unavailable";
-            OutputPicker.IsEnabled = false;
-            return;
+            if (!ToneEngine.IsAvailable)
+            {
+                _timer?.Stop();
+                _timer = null;
+                MainPanel.Opacity = 0.5;
+                MainPanel.IsHitTestVisible = false;
+                OutputName.Text = "Engine unavailable";
+                OutputKind.Text = string.Empty;
+                OutputPicker.IsEnabled = false;
+                return;
+            }
+
+            MainPanel.Opacity = 1;
+            MainPanel.IsHitTestVisible = true;
+            OutputPicker.IsEnabled = true;
+            _tickFaulted = false;
+
+            Guard("outputs", RefreshOutputs);
+            Guard("effects", BuildEffects);
+            Guard("equalizer", BuildEqualizer);
+            Guard("details", BuildDetails);
+
+            if (_timer is null)
+            {
+                _timer = DispatcherQueue.CreateTimer();
+                _timer.Interval = TimeSpan.FromMilliseconds(50);
+                _timer.Tick += OnSpectrumTick;
+                _timer.Start();
+            }
         }
+        catch (Exception ex)
+        {
+            Log.Error("OverviewPage.Refresh", ex);
+        }
+    }
 
-        RefreshOutputs();
-        BuildEffects();
-        BuildEqualizer();
-        BuildDetails();
-
-        _timer = DispatcherQueue.CreateTimer();
-        _timer.Interval = TimeSpan.FromMilliseconds(50);
-        _timer.Tick += OnSpectrumTick;
-        _timer.Start();
+    private void Guard(string section, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Overview {section}", ex);
+            ShowStatus($"{section}: {ex.Message}");
+        }
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -77,6 +119,10 @@ public sealed partial class OverviewPage : Page
 
     private void RefreshOutputs()
     {
+        if (!ToneEngine.IsAvailable)
+        {
+            return;
+        }
         try
         {
             var connected = ToneEngine.GetDevices().Where(d => d.IsConnected && !d.IsExcluded).ToList();
@@ -150,19 +196,31 @@ public sealed partial class OverviewPage : Page
 
     private void OnSpectrumTick(DispatcherQueueTimer sender, object args)
     {
-        if (++_tickCount % 20 == 0)
-        {
-            RefreshSession();
-        }
-        if (!ToneEngine.TryGetSpectrum(_levels))
+        if (!ToneEngine.IsAvailable || _tickFaulted)
         {
             return;
         }
-        for (int i = 0; i < _bars.Length; i++)
+        try
         {
-            double level = Math.Clamp(_levels[i], 0f, 1f);
-            _bars[i].Height = Math.Max(2, level * SpectrumHeight);
-            _bars[i].Fill = ToneBrushes.Get(level >= 0.98 ? "ToneClippingBrush" : "ToneTextSecondaryBrush");
+            if (++_tickCount % 20 == 0)
+            {
+                RefreshSession();
+            }
+            if (!ToneEngine.TryGetSpectrum(_levels))
+            {
+                return;
+            }
+            for (int i = 0; i < _bars.Length; i++)
+            {
+                double level = Math.Clamp(_levels[i], 0f, 1f);
+                _bars[i].Height = Math.Max(2, level * SpectrumHeight);
+                _bars[i].Fill = ToneBrushes.Get(level >= 0.98 ? "ToneClippingBrush" : "ToneTextSecondaryBrush");
+            }
+        }
+        catch (Exception ex)
+        {
+            _tickFaulted = true;
+            Log.Error("Spectrum tick (polling stopped)", ex);
         }
     }
 }
@@ -172,6 +230,10 @@ public sealed partial class OverviewPage
 {
     private void BuildEffects()
     {
+        if (!ToneEngine.IsAvailable)
+        {
+            return;
+        }
         _effects.Clear();
         var cards = new List<UIElement>();
         for (int i = 0; i < EffectNames.Length; i++)
@@ -181,7 +243,7 @@ public sealed partial class OverviewPage
             var slider = new ToneSlider { Minimum = 0, Maximum = 10, StepFrequency = 0.1 };
             var valueText = new TextBlock
             {
-                Style = (Style)Application.Current.Resources["ToneValueText"],
+                Style = ToneStyles.Get("ToneValueText"),
                 HorizontalAlignment = HorizontalAlignment.Right,
             };
             var row = new EffectRow { Name = EffectNames[i], Toggle = toggle, Slider = slider, ValueText = valueText };
@@ -282,6 +344,10 @@ public sealed partial class OverviewPage
 
     private void BuildEqualizer()
     {
+        if (!ToneEngine.IsAvailable)
+        {
+            return;
+        }
         try
         {
             _updatingEq = true;
@@ -328,7 +394,7 @@ public sealed partial class OverviewPage
 
             var label = new TextBlock
             {
-                Style = (Style)Application.Current.Resources["ToneLabelText"],
+                Style = ToneStyles.Get("ToneLabelText"),
                 Text = FormatFrequency(ToneEngine.GetEqBandFrequency(band)),
                 HorizontalAlignment = HorizontalAlignment.Center,
             };
@@ -427,7 +493,7 @@ public sealed partial class OverviewPage
 public sealed partial class OverviewPage
 {
     private TextBlock MakeText(string styleKey, string text) =>
-        new() { Style = (Style)Application.Current.Resources[styleKey], Text = text, TextTrimming = TextTrimming.CharacterEllipsis };
+        new() { Style = ToneStyles.Get(styleKey), Text = text, TextTrimming = TextTrimming.CharacterEllipsis };
 
     private void BuildDetails()
     {
@@ -447,6 +513,7 @@ public sealed partial class OverviewPage
         DetailsPanel.Children.Add(new Card { Title = "Session", CardContent = session });
         DetailsPanel.Children.Add(new Card { Title = "Signal chain", CardContent = _chainHost });
 
+        ChainChanged -= RebuildChain;
         ChainChanged += RebuildChain;
         RebuildChain();
         RefreshSession();
@@ -462,7 +529,7 @@ public sealed partial class OverviewPage
         {
             _sessionPower.Text = ToneEngine.GetPower() ? "On" : "Off";
         }
-        catch (ToneEngineException)
+        catch (Exception)
         {
             _sessionPower.Text = "Unknown";
         }

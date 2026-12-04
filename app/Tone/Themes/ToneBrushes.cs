@@ -34,3 +34,10 @@ internal static class ToneBrushes
         return new SolidColorBrush(ColorHelper.FromArgb(0xFF, r, g, b));
     }
 }
+
+/// <summary>Looks up Tone styles from code; returns null (framework default) if a style is missing.</summary>
+internal static class ToneStyles
+{
+    public static Style? Get(string key) =>
+        Application.Current.Resources.TryGetValue(key, out var value) ? value as Style : null;
+}

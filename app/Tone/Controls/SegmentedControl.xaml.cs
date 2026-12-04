@@ -37,7 +37,8 @@ public sealed partial class SegmentedControl : UserControl
     private void Rebuild()
     {
         Host.Children.Clear();
-        var style = (Style)Resources["ToneSegment"];
+        Resources.TryGetValue("ToneSegment", out var found);
+        var style = found as Style;
         var labels = Segments.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         for (int i = 0; i < labels.Length; i++)
         {
