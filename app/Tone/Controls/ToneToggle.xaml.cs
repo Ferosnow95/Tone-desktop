@@ -47,10 +47,9 @@ public sealed partial class ToneToggle : UserControl
 
     private void UpdateVisuals()
     {
-        var res = Application.Current.Resources;
-        Track.Background = (Microsoft.UI.Xaml.Media.Brush)res[IsOn ? "ToneTextBrush" : "ToneRaisedBrush"];
-        Track.BorderBrush = (Microsoft.UI.Xaml.Media.Brush)res[IsOn ? "ToneTextBrush" : "ToneStrongBorderBrush"];
-        Knob.Background = (Microsoft.UI.Xaml.Media.Brush)res[IsOn ? "ToneBaseBrush" : "ToneLabelBrush"];
+        Track.Background = ToneBrushes.Get(IsOn ? "ToneTextBrush" : "ToneRaisedBrush");
+        Track.BorderBrush = ToneBrushes.Get(IsOn ? "ToneTextBrush" : "ToneStrongBorderBrush");
+        Knob.Background = ToneBrushes.Get(IsOn ? "ToneBaseBrush" : "ToneLabelBrush");
         Knob.HorizontalAlignment = IsOn ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         Opacity = IsEnabled ? 1 : 0.4;
     }

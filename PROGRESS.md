@@ -19,6 +19,9 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
 - [x] theme resources (tokens), rail navigation, shared controls
 
 ## Phase 3: Overview, Sources, Effects
+- [ ] Overview wired to the engine
+- [ ] Sources wired to the engine
+- [ ] Effects wired to the engine
 ## Phase 4: Presets, Monitor, Settings
 ## Phase 5: tray, mini mode, hotkeys, startup
 ## Phase 6: new DSP (limiter + auto-headroom, chain response, AutoEQ, reverb, spatial, crossfeed, compressor)
@@ -35,6 +38,7 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
 - 2026-12-04: Phase 1: devices in `engine/ToneEngine/src/devices.cpp` (refresh/list, set output, preferred output, exclusion, priority order, prioritize-new, forget). State persists to `%LOCALAPPDATA%\Tone\devices.txt`; priority order and new-device rules follow `DeviceConfig`. Added a worker-thread task queue (`RunOnWorker`) in `engine.cpp` so passthru calls stay on the COM thread. Excluded devices are refused by `tone_set_output` and skipped by `tone_select_preferred_output`. Caveat: audiopassthru itself may still pick a device on its own (not edited); the app should call `tone_select_preferred_output` on device-change events. verified by CI (green).
 - 2026-12-04: Phase 1: `tone_get_spectrum` (10 bands, wraps `DfxDsp::getSpectrumBandValues`; 0.01 when power is off, as `FxController`). Phase 1 complete pending CI. verified by CI (green).
 - 2026-12-04: Fixed app build (SYSLIB1051): `tone_get_device_text` binding now declares UTF-16 marshalling for its `char[]` buffer. verified by CI (green).
-- 2026-12-04: Phase 2 (1/3): `app/Tone/Themes/Tokens.xaml` with every colour as Color and SolidColorBrush, radii (8 and 6), sizes, type ramp styles and the primary, secondary and destructive button styles; merged in `App.xaml`. Note: `MicaBackdrop` has no tint property, so the #1F1E1D base is a token only for now. Verified by CI pending.
-- 2026-12-04: Phase 2 (2/3): rail navigation. `MainWindow` has a 60px rail with 40px items (Overview, Sources, Effects, Presets, Monitor; processing toggle and Settings at the bottom) and a `Frame`. Six placeholder pages under `app/Tone/Views/` use `Controls/ShellLayout` (shell panel, one-line "Title · qualifier" header with a 32px controls slot, 280px details column). Power toggle is not wired to the engine yet. Verified by CI pending.
-- 2026-12-04: Phase 2 (3/3): shared controls in `app/Tone/Controls/` as UserControls: `DeviceNode` (circle with optional volume ring), `ToneToggle` (34x20, 6px radius), `ToneSlider` (restyled via theme resource overrides), `Card`, `SegmentedControl` (comma-separated `Segments`). Not yet used by any page. Verified by CI pending.
+- 2026-12-04: Phase 2 (1/3): `app/Tone/Themes/Tokens.xaml` with every colour as Color and SolidColorBrush, radii (8 and 6), sizes, type ramp styles and the primary, secondary and destructive button styles; merged in `App.xaml`. Note: `MicaBackdrop` has no tint property, so the #1F1E1D base is a token only for now. verified by CI (green).
+- 2026-12-04: Phase 2 (2/3): rail navigation. `MainWindow` has a 60px rail with 40px items (Overview, Sources, Effects, Presets, Monitor; processing toggle and Settings at the bottom) and a `Frame`. Six placeholder pages under `app/Tone/Views/` use `Controls/ShellLayout` (shell panel, one-line "Title · qualifier" header with a 32px controls slot, 280px details column). Power toggle is not wired to the engine yet. verified by CI (green).
+- 2026-12-04: Phase 2 (3/3): shared controls in `app/Tone/Controls/` as UserControls: `DeviceNode` (circle with optional volume ring), `ToneToggle` (34x20, 6px radius), `ToneSlider` (restyled via theme resource overrides), `Card`, `SegmentedControl` (comma-separated `Segments`). Not yet used by any page. verified by CI (green).
+- 2026-12-04: Phase 3 sub-items added. `ToneToggle` and `DeviceNode` now read brushes through `Themes/ToneBrushes.cs` (TryGetValue with hard-coded fallbacks) instead of indexing `Application.Current.Resources`. Verified by CI pending.

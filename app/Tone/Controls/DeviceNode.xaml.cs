@@ -66,8 +66,7 @@ public sealed partial class DeviceNode : UserControl
         Track.Visibility = visibility;
         Arc.Visibility = visibility;
 
-        var res = Application.Current.Resources;
-        Arc.Stroke = (Brush)res[IsActive ? "ToneAccentBrush" : "ToneTextSecondaryBrush"];
+        Arc.Stroke = ToneBrushes.Get(IsActive ? "ToneAccentBrush" : "ToneTextSecondaryBrush");
 
         double fraction = Math.Clamp(Volume, 0.0, 0.9999);
         double angle = fraction * 2 * Math.PI;
