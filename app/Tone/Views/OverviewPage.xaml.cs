@@ -53,6 +53,7 @@ public sealed partial class OverviewPage : Page
 
         RefreshOutputs();
         BuildEffects();
+        BuildEqualizer();
 
         _timer = DispatcherQueue.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(50);
@@ -254,6 +255,159 @@ public sealed partial class OverviewPage
         {
             ShowStatus(ex.Message);
             ApplyEffectToRow(row, row.Slider.Value > 0 ? (float)row.Slider.Value : 0f);
+        }
+    }
+}
+
+// Equalizer
+public sealed partial class OverviewPage
+{
+    private const double MinGain = -12;
+    private const double MaxGain = 12;
+    private static readonly int[] BandCounts = [5, 10, 15, 20, 31];
+    private const int CurveCustom = 3;
+
+    private readonly List<ToneSlider> _bandSliders = [];
+    private bool _updatingEq;
+
+    private void BuildEqualizer()
+    {
+        try
+        {
+            _updatingEq = true;
+            BandCountPicker.ItemsSource = BandCounts;
+            BandCountPicker.SelectedItem = ToneEngine.GetEqBandCount();
+            RebuildBands();
+        }
+        catch (ToneEngineException ex)
+        {
+            ShowStatus(ex.Message);
+        }
+        finally
+        {
+            _updatingEq = false;
+        }
+    }
+
+    private void RebuildBands()
+    {
+        BandsHost.Children.Clear();
+        BandsHost.ColumnDefinitions.Clear();
+        _bandSliders.Clear();
+
+        int count = ToneEngine.GetEqBandCount();
+        bool flat = true;
+        for (int i = 0; i < count; i++)
+        {
+            int band = i;
+            float gain = ToneEngine.GetEqBandGain(band);
+            flat &= Math.Abs(gain) < 0.05f;
+
+            var slider = new ToneSlider
+            {
+                Orientation = Orientation.Vertical,
+                Minimum = MinGain,
+                Maximum = MaxGain,
+                StepFrequency = 0.5,
+                Value = gain,
+                Height = 140,
+                HorizontalAlignment = HorizontalAlignment.Center,
+            };
+            slider.ValueChanged += (_, e) => OnBandChanged(band, (float)e.NewValue);
+            _bandSliders.Add(slider);
+
+            var label = new TextBlock
+            {
+                Style = (Style)Application.Current.Resources["ToneLabelText"],
+                Text = FormatFrequency(ToneEngine.GetEqBandFrequency(band)),
+                HorizontalAlignment = HorizontalAlignment.Center,
+            };
+            var column = new StackPanel { Spacing = 6 };
+            column.Children.Add(slider);
+            column.Children.Add(label);
+
+            BandsHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetColumn(column, i);
+            BandsHost.Children.Add(column);
+        }
+        CurveSelector.SelectedIndex = flat ? 0 : CurveCustom;
+    }
+
+    private static string FormatFrequency(float hz) =>
+        hz >= 1000 ? (hz / 1000).ToString("0.#") + "k" : ((int)Math.Round(hz)).ToString();
+
+    private void OnBandChanged(int band, float gain)
+    {
+        if (_updatingEq)
+        {
+            return;
+        }
+        try
+        {
+            ToneEngine.SetEqBandGain(band, gain);
+            CurveSelector.SelectedIndex = CurveCustom;
+        }
+        catch (ToneEngineException ex)
+        {
+            ShowStatus(ex.Message);
+        }
+    }
+
+    private void OnBandCountChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingEq || BandCountPicker.SelectedItem is not int count)
+        {
+            return;
+        }
+        try
+        {
+            _updatingEq = true;
+            ToneEngine.SetEqBandCount(count);
+            RebuildBands();
+        }
+        catch (ToneEngineException ex)
+        {
+            ShowStatus(ex.Message);
+        }
+        finally
+        {
+            _updatingEq = false;
+        }
+    }
+
+    // Flat, V and U set band gains locally; Custom leaves them as they are.
+    private void OnCurveChanged(object? sender, EventArgs e)
+    {
+        int curve = CurveSelector.SelectedIndex;
+        if (curve >= CurveCustom || _bandSliders.Count == 0)
+        {
+            return;
+        }
+        try
+        {
+            _updatingEq = true;
+            int n = _bandSliders.Count;
+            for (int i = 0; i < n; i++)
+            {
+                double t = n > 1 ? Math.Abs(2.0 * i / (n - 1) - 1) : 0; // 1 at the ends, 0 in the middle
+                double gain = curve switch
+                {
+                    1 => -6 + 12 * t,         // V: straight ramp, ends boosted
+                    2 => -6 + 12 * t * t,     // U: rounder bottom
+                    _ => 0,                   // Flat
+                };
+                gain = Math.Round(Math.Clamp(gain, MinGain, MaxGain) * 2) / 2;
+                ToneEngine.SetEqBandGain(i, (float)gain);
+                _bandSliders[i].Value = gain;
+            }
+        }
+        catch (ToneEngineException ex)
+        {
+            ShowStatus(ex.Message);
+        }
+        finally
+        {
+            _updatingEq = false;
         }
     }
 }

@@ -51,6 +51,20 @@
                         </ItemsRepeater.Layout>
                     </ItemsRepeater>
 
+                    <!-- Equalizer: curve presets, band count and one slider per band. Depth is not in the engine yet. -->
+                    <controls:Card Title="Equalizer">
+                        <controls:Card.HeaderContent>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <controls:SegmentedControl x:Name="CurveSelector" Segments="Flat,V,U,Custom"
+                                                           SelectionChanged="OnCurveChanged" />
+                                <ComboBox x:Name="BandCountPicker" Height="32" MinWidth="72"
+                                          AutomationProperties.Name="Number of bands"
+                                          SelectionChanged="OnBandCountChanged" />
+                            </StackPanel>
+                        </controls:Card.HeaderContent>
+                        <Grid x:Name="BandsHost" ColumnSpacing="4" />
+                    </controls:Card>
+
                 </StackPanel>
             </ScrollViewer>
         </controls:ShellLayout.MainContent>
