@@ -10,7 +10,7 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
 
 ## Phase 1: engine C API
 - [x] `tone_init` / `tone_shutdown` / `tone_set_power`
-- [ ] effects get/set, EQ bands and band count
+- [x] effects get/set, EQ bands and band count
 - [ ] presets load/save/import/export
 - [ ] device list, set output, exclusion, failover priority
 - [ ] spectrum values
@@ -30,3 +30,4 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
 - 2026-12-04: Added `.github/workflows/windows.yml` (checkout v7, setup-dotnet v6, setup-msbuild v3, upload-artifact v7; legacy v145 projects retargeted to v143 on the command line) and README build section.
 - 2026-12-04: First `windows.yml` run (47384999419) green: engine and app both build on windows-latest. Phase 0 done.
 - 2026-12-04: Phase 1: `tone_init`, `tone_shutdown`, `tone_set_power`, `tone_get_power` in `engine/ToneEngine/src/engine.cpp`, plus `app/Tone/Engine/NativeMethods.cs`. A worker thread owns AudioPassthru and DfxDsp (init, 100 ms processTimer pump while power is on, restoreDefaultPlaybackDevice on power off), mirroring FxController. Verified by CI pending (watch the engine link step for unresolved externals or missing system libs).
+- 2026-12-04: Phase 1: effects get/set (0..10, five FxSound effects), EQ band count, band frequency (range-checked like FxController), range and gain in `engine/ToneEngine/src/effects.cpp`, with matching `NativeMethods.cs` entries. Verified by CI pending.

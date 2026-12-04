@@ -29,4 +29,35 @@ internal static partial class NativeMethods
 
     [LibraryImport(Dll)]
     public static partial int tone_get_power(out int on);
+
+    // Effects (index matches DfxDsp::Effect; values 0..10).
+    public const int EffectCount = 5;
+
+    [LibraryImport(Dll)]
+    public static partial int tone_get_effect(int effect, out float value);
+
+    [LibraryImport(Dll)]
+    public static partial int tone_set_effect(int effect, float value);
+
+    // Equalizer.
+    [LibraryImport(Dll)]
+    public static partial int tone_get_eq_band_count(out int count);
+
+    [LibraryImport(Dll)]
+    public static partial int tone_set_eq_band_count(int count);
+
+    [LibraryImport(Dll)]
+    public static partial int tone_get_eq_band_frequency(int band, out float hz);
+
+    [LibraryImport(Dll)]
+    public static partial int tone_set_eq_band_frequency(int band, float hz);
+
+    [LibraryImport(Dll)]
+    public static partial int tone_get_eq_band_frequency_range(int band, out float minHz, out float maxHz);
+
+    [LibraryImport(Dll)]
+    public static partial int tone_get_eq_band_gain(int band, out float db);
+
+    [LibraryImport(Dll)]
+    public static partial int tone_set_eq_band_gain(int band, float db);
 }

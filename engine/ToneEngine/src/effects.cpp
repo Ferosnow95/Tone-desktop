@@ -1,0 +1,136 @@
+#include "tone.h"
+
+#include "DfxDsp.h"
+#include "engine.h"
+
+namespace {
+
+bool ValidEffect(int32_t effect)
+{
+    return effect >= 0 && effect < TONE_EFFECT_COUNT;
+}
+
+bool ValidBand(DfxDsp& dsp, int32_t band)
+{
+    return band >= 0 && band < dsp.getNumEqBands();
+}
+
+}  // namespace
+
+extern "C" {
+
+int32_t tone_get_effect(int32_t effect, float* value)
+{
+    if (value == nullptr || !ValidEffect(effect)) {
+        return TONE_ERR_INVALID_ARG;
+    }
+    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
+        *value = dsp.getEffectValue(static_cast<DfxDsp::Effect>(effect));
+        return TONE_OK;
+    });
+}
+
+int32_t tone_set_effect(int32_t effect, float value)
+{
+    if (!ValidEffect(effect) || !(value >= 0.0f && value <= 10.0f)) {
+        return TONE_ERR_INVALID_ARG;
+    }
+    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
+        dsp.setEffectValue(static_cast<DfxDsp::Effect>(effect), value);
+        return TONE_OK;
+    });
+}
+
+int32_t tone_get_eq_band_count(int32_t* count)
+{
+    if (count == nullptr) {
+        return TONE_ERR_INVALID_ARG;
+    }
+    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
+        *count = dsp.getNumEqBands();
+        return TONE_OK;
+    });
+}
+
+int32_t tone_set_eq_band_count(int32_t count)
+{
+    if (count <= 0) {
+        return TONE_ERR_INVALID_ARG;
+    }
+    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
+        dsp.setNumBands(count);
+        return TONE_OK;
+    });
+}
+
+int32_t tone_get_eq_band_frequency(int32_t band, float* hz)
+{
+    if (hz == nullptr) {
+        return TONE_ERR_INVALID_ARG;
+    }
+    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
+        if (!ValidBand(dsp, band)) {
+            return TONE_ERR_INVALID_ARG;
+        }
+        *hz = dsp.getEqBandFrequency(band);
+        return TONE_OK;
+    });
+}
+
+int32_t tone_set_eq_band_frequency(int32_t band, float hz)
+{
+    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
+        if (!ValidBand(dsp, band)) {
+            return TONE_ERR_INVALID_ARG;
+        }
+        float min_hz = 0.0f;
+        float max_hz = 0.0f;
+        dsp.getEqBandFrequencyRange(band, &min_hz, &max_hz);
+        if (hz < min_hz || hz > max_hz) {
+            return TONE_ERR_INVALID_ARG;
+        }
+        dsp.setEqBandFrequency(band, hz);
+        return TONE_OK;
+    });
+}
+
+int32_t tone_get_eq_band_frequency_range(int32_t band, float* min_hz, float* max_hz)
+{
+    if (min_hz == nullptr || max_hz == nullptr) {
+        return TONE_ERR_INVALID_ARG;
+    }
+    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
+        if (!ValidBand(dsp, band)) {
+            return TONE_ERR_INVALID_ARG;
+        }
+        dsp.getEqBandFrequencyRange(band, min_hz, max_hz);
+        return TONE_OK;
+    });
+}
+
+int32_t tone_get_eq_band_gain(int32_t band, float* db)
+{
+    if (db == nullptr) {
+        return TONE_ERR_INVALID_ARG;
+    }
+    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
+        if (!ValidBand(dsp, band)) {
+            return TONE_ERR_INVALID_ARG;
+        }
+        *db = dsp.getEqBandBoostCut(band);
+        return TONE_OK;
+    });
+}
+
+int32_t tone_set_eq_band_gain(int32_t band, float db)
+{
+    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
+        if (!ValidBand(dsp, band)) {
+            return TONE_ERR_INVALID_ARG;
+        }
+        dsp.setEqBandBoostCut(band, db);
+        return TONE_OK;
+    });
+}
+
+}

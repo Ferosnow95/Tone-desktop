@@ -76,6 +76,7 @@
     <ClInclude Include="src\engine.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\effects.cpp" />
     <ClCompile Include="src\engine.cpp" />
     <ClCompile Include="src\tone.cpp" />
   </ItemGroup>

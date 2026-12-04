@@ -45,6 +45,26 @@ TONE_API int32_t tone_set_power(int32_t on);
 /* Writes 1 to *on when processing is on, 0 when off. */
 TONE_API int32_t tone_get_power(int32_t* on);
 
+/* Effects: index matches DfxDsp::Effect. Values run from 0 to 10, as in FxSound. */
+#define TONE_EFFECT_FIDELITY 0
+#define TONE_EFFECT_AMBIENCE 1
+#define TONE_EFFECT_SURROUND 2
+#define TONE_EFFECT_DYNAMIC_BOOST 3
+#define TONE_EFFECT_BASS 4
+#define TONE_EFFECT_COUNT 5
+
+TONE_API int32_t tone_get_effect(int32_t effect, float* value);
+TONE_API int32_t tone_set_effect(int32_t effect, float value);
+
+/* Equalizer. Band indexes run from 0 to count - 1; gain is boost/cut in dB, frequency in Hz. */
+TONE_API int32_t tone_get_eq_band_count(int32_t* count);
+TONE_API int32_t tone_set_eq_band_count(int32_t count);
+TONE_API int32_t tone_get_eq_band_frequency(int32_t band, float* hz);
+TONE_API int32_t tone_set_eq_band_frequency(int32_t band, float hz);
+TONE_API int32_t tone_get_eq_band_frequency_range(int32_t band, float* min_hz, float* max_hz);
+TONE_API int32_t tone_get_eq_band_gain(int32_t band, float* db);
+TONE_API int32_t tone_set_eq_band_gain(int32_t band, float db);
+
 #ifdef __cplusplus
 }
 #endif
