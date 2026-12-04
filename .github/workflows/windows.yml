@@ -37,3 +37,15 @@ jobs:
             build/engine/x64/Release/ToneEngine.dll
             app/Tone/bin/x64/Release/**
           if-no-files-found: warn
+
+      # Self-contained folder that runs on any x64 Windows PC without installing .NET.
+      - name: Publish runnable app (win-x64, self-contained)
+        run: |
+          dotnet publish app/Tone/Tone.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -o publish/Tone
+          Copy-Item build/engine/x64/Release/ToneEngine.dll publish/Tone/ -Force
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Tone-win-x64
+          path: publish/Tone/**
+          if-no-files-found: error
