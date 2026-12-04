@@ -96,7 +96,7 @@ internal static partial class NativeMethods
     [LibraryImport(Dll)]
     public static partial int tone_refresh_devices(out int count);
 
-    [LibraryImport(Dll)]
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
     public static partial int tone_get_device_text(int index, int field, [Out] char[] buffer, int capacity);
 
     [LibraryImport(Dll)]
