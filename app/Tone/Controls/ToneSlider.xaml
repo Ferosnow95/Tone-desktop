@@ -1,0 +1,27 @@
+<UserControl
+    x:Class="Tone.Controls.ToneSlider"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Slider x:Name="Inner"
+            Minimum="{x:Bind Minimum, Mode=OneWay}"
+            Maximum="{x:Bind Maximum, Mode=OneWay}"
+            StepFrequency="{x:Bind StepFrequency, Mode=OneWay}"
+            Value="{x:Bind Value, Mode=TwoWay}"
+            IsThumbToolTipEnabled="False"
+            VerticalAlignment="Center">
+        <Slider.Resources>
+            <!-- Restyle the default slider with Tone tokens. -->
+            <StaticResource x:Key="SliderTrackFill" ResourceKey="ToneRaisedBrush" />
+            <StaticResource x:Key="SliderTrackFillPointerOver" ResourceKey="ToneRaisedBrush" />
+            <StaticResource x:Key="SliderTrackFillPressed" ResourceKey="ToneRaisedBrush" />
+            <StaticResource x:Key="SliderTrackValueFill" ResourceKey="ToneTextBrush" />
+            <StaticResource x:Key="SliderTrackValueFillPointerOver" ResourceKey="ToneTextBrush" />
+            <StaticResource x:Key="SliderTrackValueFillPressed" ResourceKey="ToneTextSecondaryBrush" />
+            <StaticResource x:Key="SliderThumbBackground" ResourceKey="ToneTextBrush" />
+            <StaticResource x:Key="SliderThumbBackgroundPointerOver" ResourceKey="ToneValueBrush" />
+            <StaticResource x:Key="SliderThumbBackgroundPressed" ResourceKey="ToneTextSecondaryBrush" />
+            <StaticResource x:Key="SliderOuterThumbBackground" ResourceKey="ToneShellBrush" />
+        </Slider.Resources>
+    </Slider>
+</UserControl>

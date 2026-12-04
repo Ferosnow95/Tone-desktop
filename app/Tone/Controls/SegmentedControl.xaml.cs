@@ -1,0 +1,70 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+
+namespace Tone.Controls;
+
+/// <summary>Segment tabs with 6px radius. Segments is a comma-separated list, for example "Flat,V,U,Custom".</summary>
+public sealed partial class SegmentedControl : UserControl
+{
+    public static readonly DependencyProperty SegmentsProperty = DependencyProperty.Register(
+        nameof(Segments), typeof(string), typeof(SegmentedControl),
+        new PropertyMetadata(string.Empty, (d, _) => ((SegmentedControl)d).Rebuild()));
+
+    public static readonly DependencyProperty SelectedIndexProperty = DependencyProperty.Register(
+        nameof(SelectedIndex), typeof(int), typeof(SegmentedControl),
+        new PropertyMetadata(0, (d, _) => ((SegmentedControl)d).UpdateChecked()));
+
+    public SegmentedControl()
+    {
+        InitializeComponent();
+    }
+
+    public event EventHandler? SelectionChanged;
+
+    public string Segments
+    {
+        get => (string)GetValue(SegmentsProperty);
+        set => SetValue(SegmentsProperty, value);
+    }
+
+    public int SelectedIndex
+    {
+        get => (int)GetValue(SelectedIndexProperty);
+        set => SetValue(SelectedIndexProperty, value);
+    }
+
+    private void Rebuild()
+    {
+        Host.Children.Clear();
+        var style = (Style)Resources["ToneSegment"];
+        var labels = Segments.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        for (int i = 0; i < labels.Length; i++)
+        {
+            var button = new ToggleButton { Content = labels[i], Style = style, Tag = i };
+            button.Click += OnSegmentClick;
+            Host.Children.Add(button);
+        }
+        UpdateChecked();
+    }
+
+    private void OnSegmentClick(object sender, RoutedEventArgs e)
+    {
+        int index = (int)((ToggleButton)sender).Tag;
+        if (index != SelectedIndex)
+        {
+            SelectedIndex = index;
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
+        }
+        UpdateChecked();
+    }
+
+    private void UpdateChecked()
+    {
+        foreach (var child in Host.Children)
+        {
+            var button = (ToggleButton)child;
+            button.IsChecked = (int)button.Tag == SelectedIndex;
+        }
+    }
+}

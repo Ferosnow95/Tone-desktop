@@ -16,7 +16,7 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
 - [x] spectrum values
 
 ## Phase 2: app shell
-- [ ] theme resources (tokens), rail navigation, shared controls
+- [x] theme resources (tokens), rail navigation, shared controls
 
 ## Phase 3: Overview, Sources, Effects
 ## Phase 4: Presets, Monitor, Settings
@@ -37,3 +37,4 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
 - 2026-12-04: Fixed app build (SYSLIB1051): `tone_get_device_text` binding now declares UTF-16 marshalling for its `char[]` buffer. verified by CI (green).
 - 2026-12-04: Phase 2 (1/3): `app/Tone/Themes/Tokens.xaml` with every colour as Color and SolidColorBrush, radii (8 and 6), sizes, type ramp styles and the primary, secondary and destructive button styles; merged in `App.xaml`. Note: `MicaBackdrop` has no tint property, so the #1F1E1D base is a token only for now. Verified by CI pending.
 - 2026-12-04: Phase 2 (2/3): rail navigation. `MainWindow` has a 60px rail with 40px items (Overview, Sources, Effects, Presets, Monitor; processing toggle and Settings at the bottom) and a `Frame`. Six placeholder pages under `app/Tone/Views/` use `Controls/ShellLayout` (shell panel, one-line "Title · qualifier" header with a 32px controls slot, 280px details column). Power toggle is not wired to the engine yet. Verified by CI pending.
+- 2026-12-04: Phase 2 (3/3): shared controls in `app/Tone/Controls/` as UserControls: `DeviceNode` (circle with optional volume ring), `ToneToggle` (34x20, 6px radius), `ToneSlider` (restyled via theme resource overrides), `Card`, `SegmentedControl` (comma-separated `Segments`). Not yet used by any page. Verified by CI pending.

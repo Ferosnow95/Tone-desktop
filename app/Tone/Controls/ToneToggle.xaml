@@ -1,0 +1,16 @@
+<UserControl
+    x:Class="Tone.Controls.ToneToggle"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="34" Height="20"
+    IsTabStop="True"
+    UseSystemFocusVisuals="True"
+    Tapped="OnTapped"
+    KeyDown="OnKeyDown">
+
+    <!-- 34x20 track, 6px radius; on = light fill. -->
+    <Border x:Name="Track" CornerRadius="{StaticResource ToneRowRadius}" BorderThickness="1">
+        <Border x:Name="Knob" Width="12" Height="12" Margin="3,0"
+                CornerRadius="4" VerticalAlignment="Center" />
+    </Border>
+</UserControl>
