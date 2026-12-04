@@ -7,12 +7,8 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+                <ResourceDictionary Source="Themes/Tokens.xaml" />
             </ResourceDictionary.MergedDictionaries>
-            <Color x:Key="ToneBaseColor">#1F1E1D</Color>
-            <Color x:Key="ToneShellColor">#262624</Color>
-            <SolidColorBrush x:Key="ToneShellBrush" Color="{StaticResource ToneShellColor}" />
-            <Color x:Key="ToneBorderColor">#34332F</Color>
-            <SolidColorBrush x:Key="ToneBorderBrush" Color="{StaticResource ToneBorderColor}" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>
