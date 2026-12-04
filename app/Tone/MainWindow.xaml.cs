@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Tone.Engine;
 using Tone.Views;
 
 namespace Tone;
@@ -26,7 +27,29 @@ public sealed partial class MainWindow : Window
             (SettingsItem, typeof(SettingsPage)),
         ];
 
+        if (!ToneEngine.IsAvailable)
+        {
+            EngineBar.Message = ToneEngine.UnavailableReason;
+            EngineBar.IsOpen = true;
+            PowerItem.IsEnabled = false;
+        }
+
         Select(OverviewItem);
+    }
+
+    private void OnPowerClick(object sender, RoutedEventArgs e)
+    {
+        bool on = PowerItem.IsChecked == true;
+        try
+        {
+            ToneEngine.SetPower(on);
+        }
+        catch (ToneEngineException ex)
+        {
+            PowerItem.IsChecked = !on;
+            EngineBar.Message = ex.Message;
+            EngineBar.IsOpen = true;
+        }
     }
 
     private void OnRailItemClick(object sender, RoutedEventArgs e)

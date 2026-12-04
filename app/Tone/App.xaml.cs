@@ -13,7 +13,10 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        // The app still starts when the engine is missing; MainWindow shows an InfoBar.
+        Engine.ToneEngine.Initialize();
         _window = new MainWindow();
+        _window.Closed += (_, _) => Engine.ToneEngine.Shutdown();
         _window.Activate();
     }
 }
