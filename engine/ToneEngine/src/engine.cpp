@@ -1,6 +1,9 @@
 #include "tone.h"
 
 #include <chrono>
+#include <cstdarg>
+#include <cstdio>
+#include <type_traits>
 #include <condition_variable>
 #include <deque>
 #include <future>
@@ -30,22 +33,122 @@ struct Engine {
 Engine g_engine;
 std::mutex g_lifecycle;  // serialises tone_init / tone_shutdown
 
-void WorkerMain(std::promise<int32_t> started)
+// Appends a line to %LOCALAPPDATA%\Tone\tone.log, the file the app logs to. Never throws.
+// Uses plain Win32 calls only, so it is safe to call from any thread.
+void NativeLog(const char* format, ...)
 {
-    DfxDsp dsp;            // declared first so it outlives the passthru
-    AudioPassthru passthru;
+    char message[512];
+    va_list args;
+    va_start(args, format);
+    vsnprintf_s(message, sizeof(message), _TRUNCATE, format, args);
+    va_end(args);
 
-    if (passthru.init() != 0) {
-        started.set_value(TONE_ERR_INIT_FAILED);
+    wchar_t dir[MAX_PATH];
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", dir, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH - 16) {
         return;
     }
-    passthru.setDspProcessingModule(&dsp);
+    wcscat_s(dir, L"\\Tone");
+    CreateDirectoryW(dir, nullptr);
+    wcscat_s(dir, L"\\tone.log");
+
+    HANDLE file = CreateFileW(dir, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
+                              FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    char line[640];
+    int len = _snprintf_s(line, sizeof(line), _TRUNCATE, "%04d-%02d-%02d %02d:%02d:%02d.%03d [engine] %s\r\n", t.wYear,
+                          t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds, message);
+    if (len > 0) {
+        DWORD written = 0;
+        WriteFile(file, line, static_cast<DWORD>(len), &written, nullptr);
+    }
+    CloseHandle(file);
+}
+
+// SEH guard. Deliberately has no C++ objects with destructors (otherwise MSVC reports C2712
+// under /EHsc); everything it calls is reached through a plain function pointer.
+bool SehRaw(void (*fn)(void*), void* context, unsigned long* code)
+{
+    __try {
+        fn(context);
+        return true;
+    } __except (*code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+// Runs f() and turns a structured exception (access violation and so on) into `false`.
+template <class F>
+bool Seh(F&& f, unsigned long* code)
+{
+    using Fn = std::remove_reference_t<F>;
+    return SehRaw([](void* c) { (*static_cast<Fn*>(c))(); }, &f, code);
+}
+
+// Returns TONE_OK, or an error after reporting through `started`. Objects are heap-allocated
+// so their construction and destruction can also run under the SEH guard.
+int32_t RunWorker(std::promise<int32_t>& started, bool& signalled)
+{
+    unsigned long code = 0;
+    DfxDsp* dsp = nullptr;
+    AudioPassthru* passthru = nullptr;
+
+    auto cleanup = [&] {
+        unsigned long c = 0;
+        if (passthru != nullptr && !Seh([&] { delete passthru; }, &c)) {
+            NativeLog("exception 0x%08lx while destroying AudioPassthru", c);
+        }
+        passthru = nullptr;
+        if (dsp != nullptr && !Seh([&] { delete dsp; }, &c)) {
+            NativeLog("exception 0x%08lx while destroying DfxDsp", c);
+        }
+        dsp = nullptr;
+    };
+    auto fail = [&](const char* what) {
+        NativeLog("%s failed (exception 0x%08lx)", what, code);
+        cleanup();
+        started.set_value(TONE_ERR_INIT_FAILED);
+        signalled = true;
+        return TONE_ERR_INIT_FAILED;
+    };
+
+    if (!Seh([&] { dsp = new DfxDsp(); }, &code)) {
+        return fail("DfxDsp construction");
+    }
+    NativeLog("DfxDsp constructed");
+    if (!Seh([&] { passthru = new AudioPassthru(); }, &code)) {
+        return fail("AudioPassthru construction");
+    }
+    NativeLog("AudioPassthru constructed");
+
+    int init_result = -1;
+    if (!Seh([&] { init_result = passthru->init(); }, &code)) {
+        return fail("AudioPassthru::init");
+    }
+    NativeLog("AudioPassthru::init() returned %d", init_result);
+    if (init_result != 0) {
+        NativeLog("audio system could not be initialised (is the FxSound driver installed?)");
+        cleanup();
+        started.set_value(TONE_ERR_INIT_FAILED);
+        signalled = true;
+        return TONE_ERR_INIT_FAILED;
+    }
+    if (!Seh([&] { passthru->setDspProcessingModule(dsp); }, &code)) {
+        return fail("setDspProcessingModule");
+    }
+    NativeLog("DSP ready");
 
     std::unique_lock<std::mutex> lock(g_engine.mutex);
-    g_engine.dsp = &dsp;
+    g_engine.dsp = dsp;
     g_engine.running = true;
     started.set_value(TONE_OK);
+    signalled = true;
 
+    bool timer_fault_logged = false;
     while (!g_engine.stop) {
         g_engine.cv.wait_for(lock, std::chrono::milliseconds(100),
                              [] { return g_engine.stop || g_engine.restore_pending || !g_engine.tasks.empty(); });
@@ -57,21 +160,27 @@ void WorkerMain(std::promise<int32_t> started)
             g_engine.tasks.pop_front();
             int32_t result = TONE_ERR_DSP;
             try {
-                result = item.first(passthru, dsp, g_engine.power);
+                result = item.first(*passthru, *dsp, g_engine.power);
             } catch (...) {
             }
             item.second.set_value(result);
         }
         if (g_engine.restore_pending) {
             g_engine.restore_pending = false;
-            passthru.restoreDefaultPlaybackDevice();
+            if (!Seh([&] { passthru->restoreDefaultPlaybackDevice(); }, &code) && !timer_fault_logged) {
+                NativeLog("exception 0x%08lx in restoreDefaultPlaybackDevice", code);
+            }
         }
         if (g_engine.power) {
-            passthru.processTimer();
+            if (!Seh([&] { passthru->processTimer(); }, &code) && !timer_fault_logged) {
+                timer_fault_logged = true;
+                NativeLog("exception 0x%08lx in processTimer (further occurrences not logged)", code);
+            }
         }
     }
 
-    dsp.powerOn(false);
+    NativeLog("shutting down");
+    dsp->powerOn(false);
     g_engine.power = false;
     g_engine.dsp = nullptr;
     g_engine.running = false;
@@ -79,7 +188,32 @@ void WorkerMain(std::promise<int32_t> started)
         item.second.set_value(TONE_ERR_NOT_INITIALIZED);
     }
     g_engine.tasks.clear();
-    passthru.restoreDefaultPlaybackDevice();
+    Seh([&] { passthru->restoreDefaultPlaybackDevice(); }, &code);
+    lock.unlock();
+    cleanup();
+    NativeLog("shutdown complete");
+    return TONE_OK;
+}
+
+void WorkerMain(std::promise<int32_t> started)
+{
+    NativeLog("worker started");
+    HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    NativeLog("CoInitializeEx(MTA) hr=0x%08lx", static_cast<unsigned long>(com));
+
+    bool signalled = false;
+    try {
+        RunWorker(started, signalled);
+    } catch (...) {
+        NativeLog("C++ exception escaped the worker");
+        if (!signalled) {
+            started.set_value(TONE_ERR_INIT_FAILED);
+        }
+    }
+
+    if (SUCCEEDED(com)) {
+        CoUninitialize();
+    }
 }
 
 }  // namespace
