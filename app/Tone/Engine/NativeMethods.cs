@@ -60,4 +60,23 @@ internal static partial class NativeMethods
 
     [LibraryImport(Dll)]
     public static partial int tone_set_eq_band_gain(int band, float db);
+
+    public const int ToneErrIo = -4;
+    public const int ToneErrDsp = -5;
+
+    // Presets (UTF-16 paths and names; preset files are .fac).
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int tone_load_preset(string path);
+
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int tone_save_preset(string name, string dir);
+
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int tone_export_preset(string sourcePath, string name, string dir);
+
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int tone_import_preset(string file, string presetsDir, [Out] char[]? nameOut, int nameCapacity);
+
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int tone_get_preset_name(string path, [Out] char[] nameOut, int nameCapacity);
 }
