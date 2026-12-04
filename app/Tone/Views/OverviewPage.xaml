@@ -42,6 +42,15 @@
                                     HorizontalAlignment="Left" />
                     </controls:Card>
 
+                    <!-- Effect cards: name, toggle, slider, value. -->
+                    <TextBlock Style="{StaticResource ToneCardTitleText}" Text="Effects" />
+                    <ItemsRepeater x:Name="EffectsHost">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout MinItemWidth="200" MinColumnSpacing="12" MinRowSpacing="12"
+                                               ItemsStretch="Fill" />
+                        </ItemsRepeater.Layout>
+                    </ItemsRepeater>
+
                 </StackPanel>
             </ScrollViewer>
         </controls:ShellLayout.MainContent>
