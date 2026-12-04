@@ -7,7 +7,7 @@
     <Grid Padding="0,0,8,8" ColumnSpacing="8">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="{StaticResource ToneDetailsWidth}" />
+            <ColumnDefinition Width="{StaticResource ToneDetailsColumnWidth}" />
         </Grid.ColumnDefinitions>
 
         <Border Grid.Column="0"
