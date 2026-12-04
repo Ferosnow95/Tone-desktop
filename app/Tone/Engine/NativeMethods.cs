@@ -119,4 +119,10 @@ internal static partial class NativeMethods
 
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
     public static partial int tone_forget_device(string deviceId);
+
+    public const int SpectrumBands = 10;
+
+    // Fills up to `count` band levels (0..1 range); returns how many were written.
+    [LibraryImport(Dll)]
+    public static unsafe partial int tone_get_spectrum(float* values, int count, out int written);
 }

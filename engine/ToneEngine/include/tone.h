@@ -126,6 +126,15 @@ TONE_API int32_t tone_set_prioritize_new_devices(int32_t enabled);
 /* Removes a disconnected device from the list. */
 TONE_API int32_t tone_forget_device(const wchar_t* device_id);
 
+/*
+ * Spectrum levels for a visualiser, as FxSound reads them: TONE_SPECTRUM_BANDS
+ * values (roughly 0 to 1). Writes min(count, TONE_SPECTRUM_BANDS) values and
+ * returns how many it wrote through *written (may be null). While power is off
+ * every band reads 0.01, as in FxSound. Cheap enough to call every frame.
+ */
+#define TONE_SPECTRUM_BANDS 10
+TONE_API int32_t tone_get_spectrum(float* values, int32_t count, int32_t* written);
+
 #ifdef __cplusplus
 }
 #endif

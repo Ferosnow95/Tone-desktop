@@ -13,7 +13,7 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
 - [x] effects get/set, EQ bands and band count
 - [x] presets load/save/import/export
 - [x] device list, set output, exclusion, failover priority
-- [ ] spectrum values
+- [x] spectrum values
 
 ## Phase 2: app shell
 - [ ] theme resources (tokens), rail navigation, shared controls
@@ -33,3 +33,4 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
 - 2026-12-04: Phase 1: effects get/set (0..10, five FxSound effects), EQ band count, band frequency (range-checked like FxController), range and gain in `engine/ToneEngine/src/effects.cpp`, with matching `NativeMethods.cs` entries. verified by CI (green).
 - 2026-12-04: Phase 1: presets (`tone_load_preset`, `tone_save_preset`, `tone_export_preset`, `tone_import_preset`, `tone_get_preset_name`) in `engine/ToneEngine/src/presets.cpp`, UTF-16 API. Import reads the name via `getPresetInfo` and copies to `<dir>\<name>.fac`, as FxController does. Verified by CI pending.
 - 2026-12-04: Phase 1: devices in `engine/ToneEngine/src/devices.cpp` (refresh/list, set output, preferred output, exclusion, priority order, prioritize-new, forget). State persists to `%LOCALAPPDATA%\Tone\devices.txt`; priority order and new-device rules follow `DeviceConfig`. Added a worker-thread task queue (`RunOnWorker`) in `engine.cpp` so passthru calls stay on the COM thread. Excluded devices are refused by `tone_set_output` and skipped by `tone_select_preferred_output`. Caveat: audiopassthru itself may still pick a device on its own (not edited); the app should call `tone_select_preferred_output` on device-change events. Verified by CI pending.
+- 2026-12-04: Phase 1: `tone_get_spectrum` (10 bands, wraps `DfxDsp::getSpectrumBandValues`; 0.01 when power is off, as `FxController`). Phase 1 complete pending CI. Verified by CI pending.

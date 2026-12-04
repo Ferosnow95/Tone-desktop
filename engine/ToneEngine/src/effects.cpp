@@ -133,4 +133,27 @@ int32_t tone_set_eq_band_gain(int32_t band, float db)
     });
 }
 
+
+int32_t tone_get_spectrum(float* values, int32_t count, int32_t* written)
+{
+    if (values == nullptr || count < 0) {
+        return TONE_ERR_INVALID_ARG;
+    }
+    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
+        float bands[TONE_SPECTRUM_BANDS] = {};
+        const bool on = dsp.isPowerOn();
+        if (on) {
+            dsp.getSpectrumBandValues(bands, TONE_SPECTRUM_BANDS);
+        }
+        const int32_t n = count < TONE_SPECTRUM_BANDS ? count : TONE_SPECTRUM_BANDS;
+        for (int32_t i = 0; i < n; i++) {
+            values[i] = on ? bands[i] : 0.01f;
+        }
+        if (written != nullptr) {
+            *written = n;
+        }
+        return TONE_OK;
+    });
+}
+
 }
