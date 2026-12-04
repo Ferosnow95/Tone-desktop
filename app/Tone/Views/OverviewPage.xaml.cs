@@ -15,6 +15,7 @@ public sealed partial class OverviewPage : Page
     private readonly float[] _levels = new float[ToneEngine.SpectrumBands];
     private DispatcherQueueTimer? _timer;
     private bool _updatingOutputs;
+    private int _tickCount;
 
     // Effect order matches DfxDsp::Effect.
     private static readonly string[] EffectNames = ["Fidelity", "Ambience", "Surround", "Dynamic Boost", "Bass"];
@@ -32,6 +33,10 @@ public sealed partial class OverviewPage : Page
 
     // Raised when an effect is switched on or off, so the signal chain can refresh.
     private event Action? ChainChanged;
+
+    private TextBlock? _sessionPower;
+    private TextBlock? _sessionOutput;
+    private StackPanel? _chainHost;
 
     public OverviewPage()
     {
@@ -54,6 +59,7 @@ public sealed partial class OverviewPage : Page
         RefreshOutputs();
         BuildEffects();
         BuildEqualizer();
+        BuildDetails();
 
         _timer = DispatcherQueue.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(50);
@@ -144,6 +150,10 @@ public sealed partial class OverviewPage : Page
 
     private void OnSpectrumTick(DispatcherQueueTimer sender, object args)
     {
+        if (++_tickCount % 20 == 0)
+        {
+            RefreshSession();
+        }
         if (!ToneEngine.TryGetSpectrum(_levels))
         {
             return;
@@ -276,7 +286,7 @@ public sealed partial class OverviewPage
         {
             _updatingEq = true;
             BandCountPicker.ItemsSource = BandCounts;
-            BandCountPicker.SelectedItem = ToneEngine.GetEqBandCount();
+            BandCountPicker.SelectedIndex = Array.IndexOf(BandCounts, ToneEngine.GetEqBandCount());
             RebuildBands();
         }
         catch (ToneEngineException ex)
@@ -355,10 +365,11 @@ public sealed partial class OverviewPage
 
     private void OnBandCountChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_updatingEq || BandCountPicker.SelectedItem is not int count)
+        if (_updatingEq || BandCountPicker.SelectedIndex < 0)
         {
             return;
         }
+        int count = BandCounts[BandCountPicker.SelectedIndex];
         try
         {
             _updatingEq = true;
@@ -409,5 +420,69 @@ public sealed partial class OverviewPage
         {
             _updatingEq = false;
         }
+    }
+}
+
+// Details column: session and signal chain
+public sealed partial class OverviewPage
+{
+    private TextBlock MakeText(string styleKey, string text) =>
+        new() { Style = (Style)Application.Current.Resources[styleKey], Text = text, TextTrimming = TextTrimming.CharacterEllipsis };
+
+    private void BuildDetails()
+    {
+        var session = new StackPanel { Spacing = 6 };
+        session.Children.Add(MakeText("ToneLabelText", "Name"));
+        session.Children.Add(MakeText("ToneValueText", "Tone session"));
+        session.Children.Add(MakeText("ToneLabelText", "Processing"));
+        _sessionPower = MakeText("ToneValueText", "Off");
+        session.Children.Add(_sessionPower);
+        session.Children.Add(MakeText("ToneLabelText", "Output"));
+        _sessionOutput = MakeText("ToneValueText", "None");
+        session.Children.Add(_sessionOutput);
+
+        _chainHost = new StackPanel { Spacing = 6 };
+
+        DetailsPanel.Children.Clear();
+        DetailsPanel.Children.Add(new Card { Title = "Session", CardContent = session });
+        DetailsPanel.Children.Add(new Card { Title = "Signal chain", CardContent = _chainHost });
+
+        ChainChanged += RebuildChain;
+        RebuildChain();
+        RefreshSession();
+    }
+
+    private void RefreshSession()
+    {
+        if (_sessionPower is null || _sessionOutput is null)
+        {
+            return;
+        }
+        try
+        {
+            _sessionPower.Text = ToneEngine.GetPower() ? "On" : "Off";
+        }
+        catch (ToneEngineException)
+        {
+            _sessionPower.Text = "Unknown";
+        }
+        _sessionOutput.Text = OutputName.Text;
+    }
+
+    // Active effects in engine order, then the equalizer, then the output.
+    private void RebuildChain()
+    {
+        if (_chainHost is null)
+        {
+            return;
+        }
+        _chainHost.Children.Clear();
+        int step = 1;
+        foreach (var effect in _effects.Where(e => e.Toggle.IsOn))
+        {
+            _chainHost.Children.Add(MakeText("ToneBodyText", $"{step++}  {effect.Name}"));
+        }
+        _chainHost.Children.Add(MakeText("ToneBodyText", $"{step++}  Equalizer"));
+        _chainHost.Children.Add(MakeText("ToneBodyText", $"{step}  Output"));
     }
 }

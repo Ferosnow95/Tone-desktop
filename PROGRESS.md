@@ -19,7 +19,7 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
 - [x] theme resources (tokens), rail navigation, shared controls
 
 ## Phase 3: Overview, Sources, Effects
-- [ ] Overview wired to the engine
+- [x] Overview wired to the engine
 - [ ] Sources wired to the engine
 - [ ] Effects wired to the engine
 ## Phase 4: Presets, Monitor, Settings
@@ -47,3 +47,4 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
 - 2026-12-04: Phase 3 Overview (1): output card (DeviceNode, name, connection type, ComboBox of connected non-excluded outputs calling `tone_set_output`) and a 10-bar spectrum polled every 50 ms from `tone_get_spectrum` (red when clipped). Gap: no volume/mute on the output card because the engine has no volume API yet. Risk: `tone_get_spectrum` takes the engine lock, which the worker holds during `processTimer`; watch for UI stalls. Verified by CI pending.
 - 2026-12-04: Phase 3 Overview (2): five effect cards (Fidelity, Ambience, Surround, Dynamic Boost, Bass) with `ToneToggle`, `ToneSlider` (0 to 10) and value, wired to `tone_get_effect`/`tone_set_effect`. The engine has no per-effect switch, so off sets 0 and on restores the last non-zero value. Verified by CI pending.
 - 2026-12-04: Phase 3 Overview (3): equalizer card with band-count picker (5/10/15/20/31, `tone_set_eq_band_count`), one vertical gain slider per band (-12 to +12 dB, `tone_set_eq_band_gain`, frequency labels from `tone_get_eq_band_frequency`) and a Flat/V/U/Custom `SegmentedControl` (Flat/V/U set gains locally; moving a slider selects Custom). Gap: no Depth slider, the engine has no such control. Verified by CI pending.
+- 2026-12-04: Phase 3 Overview (4): details column with a Session card (name, processing state refreshed about once a second, output) and a Signal chain list (active effects, equalizer, output) that updates when effects are toggled. Skipped for now: "recent switch with Undo" (needs output-change history in the engine) and the Depth slider. Overview ticked. Verified by CI pending.
