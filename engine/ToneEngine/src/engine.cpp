@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <deque>
 #include <future>
 #include <mutex>
 #include <thread>
@@ -23,6 +24,7 @@ struct Engine {
     bool stop = false;
     bool power = false;
     bool restore_pending = false;
+    std::deque<std::pair<tone::WorkerTask, std::promise<int32_t>>> tasks;
 };
 
 Engine g_engine;
@@ -46,9 +48,19 @@ void WorkerMain(std::promise<int32_t> started)
 
     while (!g_engine.stop) {
         g_engine.cv.wait_for(lock, std::chrono::milliseconds(100),
-                             [] { return g_engine.stop || g_engine.restore_pending; });
+                             [] { return g_engine.stop || g_engine.restore_pending || !g_engine.tasks.empty(); });
         if (g_engine.stop) {
             break;
+        }
+        while (!g_engine.tasks.empty()) {
+            auto item = std::move(g_engine.tasks.front());
+            g_engine.tasks.pop_front();
+            int32_t result = TONE_ERR_DSP;
+            try {
+                result = item.first(passthru, dsp, g_engine.power);
+            } catch (...) {
+            }
+            item.second.set_value(result);
         }
         if (g_engine.restore_pending) {
             g_engine.restore_pending = false;
@@ -63,10 +75,34 @@ void WorkerMain(std::promise<int32_t> started)
     g_engine.power = false;
     g_engine.dsp = nullptr;
     g_engine.running = false;
+    for (auto& item : g_engine.tasks) {
+        item.second.set_value(TONE_ERR_NOT_INITIALIZED);
+    }
+    g_engine.tasks.clear();
     passthru.restoreDefaultPlaybackDevice();
 }
 
 }  // namespace
+
+namespace tone {
+
+int32_t RunOnWorker(WorkerTask task)
+{
+    std::future<int32_t> result;
+    {
+        std::lock_guard<std::mutex> lock(g_engine.mutex);
+        if (!g_engine.running || g_engine.stop) {
+            return TONE_ERR_NOT_INITIALIZED;
+        }
+        std::promise<int32_t> promise;
+        result = promise.get_future();
+        g_engine.tasks.emplace_back(std::move(task), std::move(promise));
+    }
+    g_engine.cv.notify_all();
+    return result.get();
+}
+
+}  // namespace tone
 
 namespace tone::detail {
 std::mutex& Lock() { return g_engine.mutex; }

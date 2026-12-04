@@ -29,6 +29,8 @@ TONE_API const char* tone_version(void);
 #define TONE_ERR_INVALID_ARG (-3)
 #define TONE_ERR_IO (-4)
 #define TONE_ERR_DSP (-5)
+#define TONE_ERR_NO_DEVICE (-6)
+#define TONE_ERR_EXCLUDED (-7)
 
 /*
  * Starts the engine: brings up audiopassthru and the DSP, and starts the
@@ -82,6 +84,47 @@ TONE_API int32_t tone_export_preset(const wchar_t* source_path, const wchar_t* n
 TONE_API int32_t tone_import_preset(const wchar_t* file, const wchar_t* presets_dir,
                                     wchar_t* name_out, int32_t name_capacity);
 TONE_API int32_t tone_get_preset_name(const wchar_t* path, wchar_t* name_out, int32_t name_capacity);
+
+/*
+ * Devices. The engine keeps an ordered list of every output device it has seen,
+ * highest failover priority first (index 0), and saves it, with each device's
+ * excluded flag, to %LOCALAPPDATA%\Tone\devices.txt. Devices are matched by
+ * friendly name, as FxSound does.
+ *
+ * tone_refresh_devices re-reads the system devices, merges new ones into the list
+ * and returns the list size. Index-based getters then read that snapshot.
+ * Excluded devices are never chosen by tone_select_preferred_output and are
+ * refused by tone_set_output.
+ */
+#define TONE_DEVICE_ID 0
+#define TONE_DEVICE_NAME 1
+#define TONE_DEVICE_FORM_FACTOR 2
+
+#define TONE_DEVICE_CONNECTED 1
+#define TONE_DEVICE_DEFAULT 2   /* system default playback device */
+#define TONE_DEVICE_OUTPUT 4    /* device Tone is currently sending audio to */
+#define TONE_DEVICE_EXCLUDED 8
+
+TONE_API int32_t tone_refresh_devices(int32_t* count);
+TONE_API int32_t tone_get_device_text(int32_t index, int32_t field, wchar_t* out, int32_t capacity);
+TONE_API int32_t tone_get_device_flags(int32_t index, int32_t* flags);
+
+/* Sends audio to the device with this id. Fails with TONE_ERR_EXCLUDED for excluded devices. */
+TONE_API int32_t tone_set_output(const wchar_t* device_id);
+
+/* Picks the highest-priority connected, non-excluded device and uses it. TONE_ERR_NO_DEVICE if none. */
+TONE_API int32_t tone_select_preferred_output(void);
+
+TONE_API int32_t tone_set_device_excluded(const wchar_t* device_id, int32_t excluded);
+
+/* Moves the device to new_index in the priority list (0 = highest). */
+TONE_API int32_t tone_set_device_priority(const wchar_t* device_id, int32_t new_index);
+
+/* When non-zero, newly seen devices go to the top of the priority list instead of the bottom. */
+TONE_API int32_t tone_set_prioritize_new_devices(int32_t enabled);
+
+/* Removes a disconnected device from the list. */
+TONE_API int32_t tone_forget_device(const wchar_t* device_id);
 
 #ifdef __cplusplus
 }

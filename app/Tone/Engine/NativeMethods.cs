@@ -79,4 +79,44 @@ internal static partial class NativeMethods
 
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
     public static partial int tone_get_preset_name(string path, [Out] char[] nameOut, int nameCapacity);
+
+    public const int ToneErrNoDevice = -6;
+    public const int ToneErrExcluded = -7;
+
+    public const int DeviceId = 0;
+    public const int DeviceName = 1;
+    public const int DeviceFormFactor = 2;
+
+    public const int DeviceConnected = 1;
+    public const int DeviceDefault = 2;
+    public const int DeviceOutput = 4;
+    public const int DeviceExcluded = 8;
+
+    // Devices (priority order, index 0 = highest).
+    [LibraryImport(Dll)]
+    public static partial int tone_refresh_devices(out int count);
+
+    [LibraryImport(Dll)]
+    public static partial int tone_get_device_text(int index, int field, [Out] char[] buffer, int capacity);
+
+    [LibraryImport(Dll)]
+    public static partial int tone_get_device_flags(int index, out int flags);
+
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int tone_set_output(string deviceId);
+
+    [LibraryImport(Dll)]
+    public static partial int tone_select_preferred_output();
+
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int tone_set_device_excluded(string deviceId, int excluded);
+
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int tone_set_device_priority(string deviceId, int newIndex);
+
+    [LibraryImport(Dll)]
+    public static partial int tone_set_prioritize_new_devices(int enabled);
+
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int tone_forget_device(string deviceId);
 }

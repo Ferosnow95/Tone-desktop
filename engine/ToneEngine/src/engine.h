@@ -2,11 +2,20 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <mutex>
 
 #include "DfxDsp.h"
 
+class AudioPassthru;
+
 namespace tone {
+
+// Runs a task on the engine worker thread (the thread that owns AudioPassthru
+// and its COM apartment) and waits for it. The task runs under the engine lock
+// and must not call WithDsp or RunOnWorker. `power` is the current power state.
+using WorkerTask = std::function<int32_t(AudioPassthru&, DfxDsp&, bool power)>;
+int32_t RunOnWorker(WorkerTask task);
 
 // Runs fn(dsp) under the engine lock. Returns TONE_ERR_NOT_INITIALIZED when the
 // engine is not running, otherwise the value fn returns.

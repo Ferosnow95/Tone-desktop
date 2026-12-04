@@ -12,7 +12,7 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
 - [x] `tone_init` / `tone_shutdown` / `tone_set_power`
 - [x] effects get/set, EQ bands and band count
 - [x] presets load/save/import/export
-- [ ] device list, set output, exclusion, failover priority
+- [x] device list, set output, exclusion, failover priority
 - [ ] spectrum values
 
 ## Phase 2: app shell
@@ -32,3 +32,4 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
 - 2026-12-04: Phase 1: `tone_init`, `tone_shutdown`, `tone_set_power`, `tone_get_power` in `engine/ToneEngine/src/engine.cpp`, plus `app/Tone/Engine/NativeMethods.cs`. A worker thread owns AudioPassthru and DfxDsp (init, 100 ms processTimer pump while power is on, restoreDefaultPlaybackDevice on power off), mirroring FxController. verified by CI (green) (watch the engine link step for unresolved externals or missing system libs).
 - 2026-12-04: Phase 1: effects get/set (0..10, five FxSound effects), EQ band count, band frequency (range-checked like FxController), range and gain in `engine/ToneEngine/src/effects.cpp`, with matching `NativeMethods.cs` entries. verified by CI (green).
 - 2026-12-04: Phase 1: presets (`tone_load_preset`, `tone_save_preset`, `tone_export_preset`, `tone_import_preset`, `tone_get_preset_name`) in `engine/ToneEngine/src/presets.cpp`, UTF-16 API. Import reads the name via `getPresetInfo` and copies to `<dir>\<name>.fac`, as FxController does. Verified by CI pending.
+- 2026-12-04: Phase 1: devices in `engine/ToneEngine/src/devices.cpp` (refresh/list, set output, preferred output, exclusion, priority order, prioritize-new, forget). State persists to `%LOCALAPPDATA%\Tone\devices.txt`; priority order and new-device rules follow `DeviceConfig`. Added a worker-thread task queue (`RunOnWorker`) in `engine.cpp` so passthru calls stay on the COM thread. Excluded devices are refused by `tone_set_output` and skipped by `tone_select_preferred_output`. Caveat: audiopassthru itself may still pick a device on its own (not edited); the app should call `tone_select_preferred_output` on device-change events. Verified by CI pending.
