@@ -1,0 +1,27 @@
+# Progress
+
+Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for each session.
+
+## Phase 0: setup
+- [ ] `app/Tone.sln` with a WinUI 3 C# project (latest Windows App SDK, latest .NET), Mica + TitleBar showing an empty rail
+- [ ] `engine/ToneEngine` native DLL project (C++20, MSBuild) referencing `audiopassthru/` and `dsp/`
+- [ ] `.github/workflows/windows.yml` building engine + app on `windows-latest`; first green run
+- [ ] README: build and run section
+
+## Phase 1: engine C API
+- [ ] `tone_init` / `tone_shutdown` / `tone_set_power`
+- [ ] effects get/set, EQ bands and band count
+- [ ] presets load/save/import/export
+- [ ] device list, set output, exclusion, failover priority
+- [ ] spectrum values
+
+## Phase 2: app shell
+- [ ] theme resources (tokens), rail navigation, shared controls
+
+## Phase 3: Overview, Sources, Effects
+## Phase 4: Presets, Monitor, Settings
+## Phase 5: tray, mini mode, hotkeys, startup
+## Phase 6: new DSP (limiter + auto-headroom, chain response, AutoEQ, reverb, spatial, crossfeed, compressor)
+## Phase 7: handheld layout, Game Bar widget
+
+## Log
