@@ -57,6 +57,12 @@ public static class ToneEngine
                     : new ToneEngineException("Engine start", code).Message;
                 return;
             }
+            if (failedByWatchdog)
+            {
+                // The start finished after the watchdog gave up; keep the reported state consistent.
+                NativeMethods.tone_shutdown();
+                return;
+            }
             IsAvailable = true;
             UnavailableReason = null;
         }
@@ -66,6 +72,23 @@ public static class ToneEngine
             UnavailableReason = "ToneEngine.dll could not be loaded.";
         }
     }
+
+    /// <summary>Records that the engine will not be started (for example --no-engine).</summary>
+    public static void MarkSkipped(string reason)
+    {
+        IsAvailable = false;
+        UnavailableReason = reason;
+    }
+
+    /// <summary>Records a failed or timed-out start. A late start that then succeeds is shut down again.</summary>
+    public static void MarkFailed(string reason)
+    {
+        failedByWatchdog = true;
+        IsAvailable = false;
+        UnavailableReason = reason;
+    }
+
+    private static volatile bool failedByWatchdog;
 
     public static void Shutdown()
     {
