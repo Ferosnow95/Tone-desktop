@@ -64,3 +64,22 @@ Thanks to [Theremino](https://www.theremino.com) for the valuable contributions 
 
 ## License
 [AGPL v3.0](https://github.com/fxsound2/fxsound-app/blob/main/LICENSE)
+
+## Tone for Windows: build and run
+Tone is a Windows-first rebuild of FxSound with a WinUI 3 app on top of the same driver, `audiopassthru` and `DfxDsp` code. See `ROADMAP.md` and `PROGRESS.md` for the plan and current status. It lives on the `tone` branch and sits beside the original `fxsound/` app, which is unchanged.
+
+Requirements: Windows 10 1809 or later, Visual Studio 2022 or newer with the "Desktop development with C++" and ".NET desktop development" workloads, and the latest .NET SDK. Running needs the FxSound virtual audio driver, installed through the normal FxSound installer.
+
+1. Build the engine (native DLL, x64):
+   ```
+   msbuild engine/ToneEngine.sln /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
+   ```
+   Use `v145` instead of `v143` if you have Visual Studio 2026. The DLL lands in `build/engine/x64/Release/`.
+2. Build and run the app:
+   ```
+   dotnet build app/Tone/Tone.csproj -c Release -p:Platform=x64
+   dotnet run --project app/Tone/Tone.csproj -c Release -p:Platform=x64
+   ```
+   You can also open `app/Tone.sln` in Visual Studio and run the `Tone` project.
+
+GitHub Actions (`.github/workflows/windows.yml`) runs both builds on every push to `tone`.

@@ -1,0 +1,39 @@
+name: Windows build
+
+on:
+  push:
+    branches: [tone]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - uses: microsoft/setup-msbuild@v3
+
+      # The legacy projects target v145; build them with the toolset the runner has.
+      - name: Build engine (x64 Release)
+        run: >
+          msbuild engine/ToneEngine.sln /m /restore:false
+          /p:Configuration=Release /p:Platform=x64
+          /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0
+
+      - name: Build app (x64 Release)
+        run: dotnet build app/Tone/Tone.csproj -c Release -p:Platform=x64
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tone-x64-release
+          path: |
+            build/engine/x64/Release/ToneEngine.dll
+            app/Tone/bin/x64/Release/**
+          if-no-files-found: warn
