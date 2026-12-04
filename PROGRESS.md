@@ -26,3 +26,4 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
 
 ## Log
 - 2026-12-04: Added `engine/ToneEngine` (C++20 DLL, stub `tone.h`, references audiopassthru and DfxDsp) and `engine/ToneEngine.sln`. Unverified: no CI feedback available in this session; item stays unticked until CI is green.
+- 2026-12-04: Added `app/Tone.sln` and `app/Tone` (WinUI 3, unpackaged, Windows App SDK 2.7.0, .NET 11, Mica, TitleBar, empty 60px rail). Unverified: could not compile locally; verified by CI only. If .NET 11 or the 2.7.0 package fails, fall back to net10.0.
