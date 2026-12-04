@@ -83,3 +83,9 @@ Requirements: Windows 10 1809 or later, Visual Studio 2022 or newer with the "De
    You can also open `app/Tone.sln` in Visual Studio and run the `Tone` project.
 
 GitHub Actions (`.github/workflows/windows.yml`) runs both builds on every push to `tone`.
+
+### Running the CI build and troubleshooting
+- Unzip the `Tone-win-x64` artifact somewhere writable and run `Tone.exe`. The window opens first; the audio engine starts in the background (the bar at the top says "Starting audio engine…" and gives up after 10 seconds).
+- The engine needs the FxSound virtual audio driver, so install FxSound with its normal installer. Close FxSound (and any other FxSound or Tone instance) before starting Tone, because both use the same driver and only one can control it.
+- Start with `Tone.exe --no-engine` to skip the engine entirely. If the window appears with that switch but not without it, the problem is in the engine; if it still does not appear, it is in the UI.
+- Everything Tone does at start-up, and every error, is written to `%LOCALAPPDATA%\Tone\tone.log` (the app writes `[app]` lines and the engine writes `[engine]` lines). Unexpected errors also show a message box with the log path. Please attach that file to any bug report.
