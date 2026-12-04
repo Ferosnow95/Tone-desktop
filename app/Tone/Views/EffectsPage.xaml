@@ -1,0 +1,15 @@
+<Page
+    x:Class="Tone.Views.EffectsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Tone.Controls">
+
+    <controls:ShellLayout Title="Effects" Qualifier="Global">
+        <controls:ShellLayout.MainContent>
+            <TextBlock Style="{StaticResource ToneBodyText}" Text="Signal chain and effect grid arrive in Phase 3." />
+        </controls:ShellLayout.MainContent>
+        <controls:ShellLayout.DetailsContent>
+            <TextBlock Style="{StaticResource ToneLabelText}" Text="Details" Margin="8,16,0,0" />
+        </controls:ShellLayout.DetailsContent>
+    </controls:ShellLayout>
+</Page>

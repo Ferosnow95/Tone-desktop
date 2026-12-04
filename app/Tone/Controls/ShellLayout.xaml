@@ -1,0 +1,48 @@
+<UserControl
+    x:Class="Tone.Controls.ShellLayout"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Main shell panel in the centre, details column on Mica to the right. -->
+    <Grid Padding="0,0,8,8" ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="{StaticResource ToneDetailsWidth}" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0"
+                Background="{StaticResource ToneShellBrush}"
+                BorderBrush="{StaticResource ToneBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource ToneRadius}">
+            <Grid Padding="20,16,20,16" RowSpacing="16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- One-line header: title plus a grey qualifier, controls 32px tall on the right. -->
+                <Grid MinHeight="32">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1">
+                        <Run Text="{x:Bind Title, Mode=OneWay}"
+                             FontFamily="{StaticResource ToneFont}" FontSize="22" FontWeight="SemiBold"
+                             Foreground="{StaticResource ToneTextBrush}" />
+                        <Run Text="{x:Bind FormatQualifier(Qualifier), Mode=OneWay}"
+                             FontFamily="{StaticResource ToneFont}" FontSize="22" FontWeight="SemiBold"
+                             Foreground="{StaticResource ToneLabelBrush}" />
+                    </TextBlock>
+                    <ContentPresenter Grid.Column="1" Content="{x:Bind HeaderControls, Mode=OneWay}"
+                                      VerticalAlignment="Center" />
+                </Grid>
+
+                <ContentPresenter Grid.Row="1" Content="{x:Bind MainContent, Mode=OneWay}" />
+            </Grid>
+        </Border>
+
+        <ContentPresenter Grid.Column="1" Content="{x:Bind DetailsContent, Mode=OneWay}" />
+    </Grid>
+</UserControl>
