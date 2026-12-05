@@ -86,7 +86,7 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
   - Spectrum blank with headphones selected: Overview only draws when the selected card has the engine's "output" flag; draw whenever the engine returns spectrum data, and check that the FxSound device is the Windows default after start.
   - Output/input toggles must enable or disable the device in Windows (IMMDevice state via IPolicyConfig/SetEndpointVisibility), not just exclude it in Tone. Show inputs too.
   - Collapsible Outputs and details columns; equal top and bottom shell margins (the title bar makes the top gap larger).
-  - Effects: one grid for all effects (no FxSound vs Tone split); larger, resizable signal chain map; EQ Depth slider; AutoEQ flow = search, pick, then toggle and Preamp appear.
+  - Effects: one grid for all effects (no FxSound vs Tone split); remove the signal chain strip (order is fixed, owner chose to drop it); EQ Depth slider; AutoEQ flow = search, pick, then toggle and Preamp appear.
   - Drag reorder feels laggy and sometimes snaps back (ListView reorder fighting the 2 s refresh: pause `OutputState` refresh while dragging and apply the order optimistically).
   - Design for all of this: canvas page "Outputs column", artboard "v2".
 
