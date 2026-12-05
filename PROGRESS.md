@@ -85,7 +85,7 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
   - EQ "does nothing": the AutoEQ GraphicEQ for WH-1000XM6 carries about -9 to -12 dB of built-in preamp, which `Eq.EngineGains` adds to the user EQ and clamps at -12, so most bands sit at the floor. Fix: normalise the correction (max 0 dB), keep a separate AutoEQ preamp (user slider, applied through master gain with the auto-headroom trim), never clamp the user curve away.
   - Spectrum blank with headphones selected: Overview only draws when the selected card has the engine's "output" flag; draw whenever the engine returns spectrum data, and check that the FxSound device is the Windows default after start.
   - Output/input toggles must enable or disable the device in Windows (IMMDevice state via IPolicyConfig/SetEndpointVisibility), not just exclude it in Tone. Show inputs too.
-  - Collapsible Outputs and details columns; equal top and bottom shell margins (the title bar makes the top gap larger).
+  - Collapsible Outputs and details columns. Shell margins: the gap under the shell must equal the distance from the window top to the shell top, title bar included (bottom margin = TitleBar.ActualHeight + top gap, measured at runtime, not hard-coded).
   - Effects: one grid for all effects (no FxSound vs Tone split); remove the signal chain strip (order is fixed, owner chose to drop it); EQ Depth slider; AutoEQ flow = search, pick, then toggle and Preamp appear.
   - Drag reorder feels laggy and sometimes snaps back (ListView reorder fighting the 2 s refresh: pause `OutputState` refresh while dragging and apply the order optimistically).
   - Design for all of this: canvas page "Outputs column", artboard "v2".
