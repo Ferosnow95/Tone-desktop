@@ -58,6 +58,8 @@
               </GameBarWidget>
             </uap3:Properties>
           </uap3:AppExtension>
+        </uap3:Extension>
+        <uap3:Extension Category="windows.appExtension">
           <uap3:AppExtension Name="microsoft.gameBarUIExtension" Id="ToneCompact" DisplayName="Tone (compact)"
                              Description="Current output, mode and volume" PublicFolder="GameBar">
             <uap3:Properties>
