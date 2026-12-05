@@ -65,6 +65,15 @@ Thanks to [Theremino](https://www.theremino.com) for the valuable contributions 
 ## License
 [AGPL v3.0](https://github.com/fxsound2/fxsound-app/blob/main/LICENSE)
 
+## Tone for Windows: install
+
+Download the latest release from https://github.com/Ferosnow95/Tone-desktop/releases:
+
+- **Tone-Setup-x.y.z.exe** (recommended) installs Tone and the virtual audio driver it needs (the FxSound Audio Enhancer driver; skipped if it's already installed). Tone updates itself from new releases.
+- **Tone-win-x64.zip** is the portable build. If the driver is missing, Tone offers to install it (one admin prompt).
+
+Tone and FxSound share the driver, so only one of them can run at a time. If FxSound is running, Tone offers to close it.
+
 ## Tone for Windows: build and run
 Tone is a Windows-first rebuild of FxSound with a WinUI 3 app on top of the same driver, `audiopassthru` and `DfxDsp` code. See `ROADMAP.md` and `PROGRESS.md` for the plan and current status. It lives on the `tone` branch and sits beside the original `fxsound/` app, which is unchanged.
 
