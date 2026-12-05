@@ -93,11 +93,13 @@ jobs:
         with:
           name: Tone-Setup
           path: release
-      - name: Create release
+      # Works whether the tag was pushed or the release was created on GitHub (which also creates the tag).
+      - name: Create release or attach files
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "${{ github.ref_name }}" release/*
-          --repo "${{ github.repository }}"
-          --title "Tone ${{ needs.build.outputs.version }}"
-          --generate-notes
+        run: |
+          if gh release view "${{ github.ref_name }}" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            gh release upload "${{ github.ref_name }}" release/* --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "${{ github.ref_name }}" release/* --repo "${{ github.repository }}" --title "Tone ${{ needs.build.outputs.version }}" --generate-notes
+          fi
