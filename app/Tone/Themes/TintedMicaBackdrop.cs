@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Tone;
 
-/// <summary>Mica backdrop tinted with the Tone base colour (#1F1E1D).</summary>
+/// <summary>Mica backdrop tinted with the Tone base colour (#191817).</summary>
 internal sealed partial class TintedMicaBackdrop : SystemBackdrop
 {
     private MicaController? _controller;
@@ -16,7 +16,7 @@ internal sealed partial class TintedMicaBackdrop : SystemBackdrop
 
         _controller = new MicaController
         {
-            TintColor = Windows.UI.Color.FromArgb(0xFF, 0x1F, 0x1E, 0x1D),
+            TintColor = Windows.UI.Color.FromArgb(0xFF, 0x19, 0x18, 0x17),
             TintOpacity = 0.9f,
             LuminosityOpacity = 0.9f,
         };

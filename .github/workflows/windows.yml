@@ -3,6 +3,7 @@ name: Windows build
 on:
   push:
     branches: [tone]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -11,6 +12,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.value }}
     steps:
       - uses: actions/checkout@v7
 
@@ -20,6 +23,14 @@ jobs:
 
       - uses: microsoft/setup-msbuild@v3
 
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart('v') }
+          else { $v = "0.1.${{ github.run_number }}" }
+          "value=$v" >> $env:GITHUB_OUTPUT
+
       # The legacy projects target v145; build them with the toolset the runner has.
       - name: Build engine (x64 Release)
         run: >
@@ -28,24 +39,65 @@ jobs:
           /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0
 
       - name: Build app (x64 Release)
-        run: dotnet build app/Tone/Tone.csproj -c Release -p:Platform=x64
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: tone-x64-release
-          path: |
-            build/engine/x64/Release/ToneEngine.dll
-            app/Tone/bin/x64/Release/**
-          if-no-files-found: warn
+        run: dotnet build app/Tone/Tone.csproj -c Release -p:Platform=x64 -p:Version=${{ steps.version.outputs.value }}
 
       # Self-contained folder that runs on any x64 Windows PC without installing .NET.
       - name: Publish runnable app (win-x64, self-contained)
+        shell: pwsh
         run: |
-          dotnet publish app/Tone/Tone.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -o publish/Tone
+          dotnet publish app/Tone/Tone.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -p:Version=${{ steps.version.outputs.value }} -o publish/Tone
           Copy-Item build/engine/x64/Release/ToneEngine.dll publish/Tone/ -Force
+          # Audio driver (FxSound Audio Enhancer) and its install script, used by the installer
+          # and by the portable build's "Install audio driver" bar.
+          New-Item -ItemType Directory -Force publish/Tone/Driver/Drivers/x64, publish/Tone/Driver/Apps | Out-Null
+          Copy-Item Installer/Drivers/Version14/win10/x64/* publish/Tone/Driver/Drivers/x64/ -Force
+          Copy-Item Installer/Apps/Version14/DfxSetupDrv.exe publish/Tone/Driver/Apps/ -Force
+          Copy-Item installer/install-driver.ps1 publish/Tone/Driver/ -Force
+          # Factory presets.
+          New-Item -ItemType Directory -Force publish/Tone/Factsoft | Out-Null
+          Copy-Item Installer/Resources/Factsoft/*.fac publish/Tone/Factsoft/ -Force
 
       - uses: actions/upload-artifact@v7
         with:
           name: Tone-win-x64
           path: publish/Tone/**
           if-no-files-found: error
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          & $iscc installer/Tone.iss /DAppVersion=${{ steps.version.outputs.value }} /DSourceDir=..\publish\Tone /DOutputDir=..\publish\setup
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path publish/Tone/* -DestinationPath publish/setup/Tone-win-x64.zip -Force
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Tone-Setup
+          path: |
+            publish/setup/*.exe
+            publish/setup/*.zip
+          if-no-files-found: error
+
+  # Runs only for version tags (v1.2.3): attaches the installer and portable zip to a GitHub release,
+  # which the app's updater reads.
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Tone-Setup
+          path: release
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "${{ github.ref_name }}" release/*
+          --repo "${{ github.repository }}"
+          --title "Tone ${{ needs.build.outputs.version }}"
+          --generate-notes

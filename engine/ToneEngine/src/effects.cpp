@@ -156,4 +156,49 @@ int32_t tone_get_spectrum(float* values, int32_t count, int32_t* written)
     });
 }
 
+
+int32_t tone_get_master_gain(float* db)
+{
+    if (db == nullptr) {
+        return TONE_ERR_INVALID_ARG;
+    }
+    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
+        *db = dsp.getMasterGain();
+        return TONE_OK;
+    });
+}
+
+int32_t tone_set_master_gain(float db)
+{
+    if (!(db >= -24.0f && db <= 12.0f)) {
+        return TONE_ERR_INVALID_ARG;
+    }
+    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
+        dsp.setMasterGain(db);
+        return TONE_OK;
+    });
+}
+
+int32_t tone_set_balance(float db)
+{
+    if (!(db >= -12.0f && db <= 12.0f)) {
+        return TONE_ERR_INVALID_ARG;
+    }
+    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
+        dsp.setBalance(db);
+        return TONE_OK;
+    });
+}
+
+int32_t tone_set_filter_q(float multiplier)
+{
+    if (!(multiplier > 0.1f && multiplier <= 4.0f)) {
+        return TONE_ERR_INVALID_ARG;
+    }
+    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
+        dsp.setFilterQ(multiplier);
+        return TONE_OK;
+    });
+}
+
 }

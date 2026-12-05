@@ -9,19 +9,23 @@ internal static class ToneBrushes
 {
     private static readonly Dictionary<string, (byte R, byte G, byte B)> Fallbacks = new()
     {
-        ["ToneBaseBrush"] = (0x1F, 0x1E, 0x1D),
-        ["ToneShellBrush"] = (0x26, 0x26, 0x24),
-        ["ToneBorderBrush"] = (0x34, 0x33, 0x2F),
-        ["ToneCardBrush"] = (0x30, 0x30, 0x2E),
-        ["ToneCardBorderBrush"] = (0x3E, 0x3D, 0x39),
-        ["ToneRaisedBrush"] = (0x3A, 0x39, 0x35),
-        ["ToneStrongBorderBrush"] = (0x4A, 0x49, 0x43),
+        ["ToneBaseBrush"] = (0x19, 0x18, 0x17),
+        ["ToneShellBrush"] = (0x20, 0x1F, 0x1E),
+        ["ToneBorderBrush"] = (0x2D, 0x2C, 0x29),
+        ["ToneCardBrush"] = (0x29, 0x28, 0x26),
+        ["ToneCardBorderBrush"] = (0x36, 0x35, 0x32),
+        ["ToneRaisedBrush"] = (0x32, 0x31, 0x2E),
+        ["ToneStrongBorderBrush"] = (0x43, 0x42, 0x3D),
         ["ToneTextBrush"] = (0xFA, 0xF9, 0xF5),
         ["ToneTextSecondaryBrush"] = (0xC2, 0xC0, 0xB6),
         ["ToneLabelBrush"] = (0x9C, 0x9A, 0x92),
         ["ToneValueBrush"] = (0xDE, 0xDC, 0xD1),
-        ["ToneAccentBrush"] = (0xD9, 0x77, 0x57),
+        ["ToneAccentBrush"] = (0x5B, 0x8D, 0xEF),
         ["ToneClippingBrush"] = (0xF8, 0x71, 0x71),
+        ["ToneDividerBrush"] = (0x2C, 0x2B, 0x28),
+        ["ToneLine3Brush"] = (0x3B, 0x3A, 0x36),
+        ["TonePendingBrush"] = (0x9D, 0xB8, 0xE8),
+        ["ToneDestructiveBrush"] = (0xD9, 0x3F, 0x45),
     };
 
     public static Brush Get(string key)

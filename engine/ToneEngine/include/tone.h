@@ -70,6 +70,13 @@ TONE_API int32_t tone_get_eq_band_frequency_range(int32_t band, float* min_hz, f
 TONE_API int32_t tone_get_eq_band_gain(int32_t band, float* db);
 TONE_API int32_t tone_set_eq_band_gain(int32_t band, float db);
 
+/* Output gain in dB (-24..12), left/right balance in dB (-12..12, negative = left),
+ * and the EQ filter Q multiplier (0.1..4). Used for auto-headroom and AutoEQ. */
+TONE_API int32_t tone_get_master_gain(float* db);
+TONE_API int32_t tone_set_master_gain(float db);
+TONE_API int32_t tone_set_balance(float db);
+TONE_API int32_t tone_set_filter_q(float multiplier);
+
 /*
  * Presets. All strings are UTF-16 (wchar_t on Windows). Preset files are ".fac".
  * tone_save_preset writes <dir>\<name>.fac. tone_export_preset writes a copy of

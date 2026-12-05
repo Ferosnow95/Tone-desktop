@@ -39,6 +39,18 @@ internal static partial class NativeMethods
     [LibraryImport(Dll)]
     public static partial int tone_set_effect(int effect, float value);
 
+    [LibraryImport(Dll)]
+    public static partial int tone_get_master_gain(out float db);
+
+    [LibraryImport(Dll)]
+    public static partial int tone_set_master_gain(float db);
+
+    [LibraryImport(Dll)]
+    public static partial int tone_set_balance(float db);
+
+    [LibraryImport(Dll)]
+    public static partial int tone_set_filter_q(float multiplier);
+
     // Equalizer.
     [LibraryImport(Dll)]
     public static partial int tone_get_eq_band_count(out int count);

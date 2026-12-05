@@ -135,6 +135,20 @@ public static class ToneEngine
         Check("Set effect", NativeMethods.tone_set_effect(effect, value));
 
     // Equalizer
+    public static float GetMasterGain()
+    {
+        Check("Get gain", NativeMethods.tone_get_master_gain(out float db));
+        return db;
+    }
+
+    public static void SetMasterGain(float db) => Check("Set gain", NativeMethods.tone_set_master_gain(Math.Clamp(db, -24f, 12f)));
+
+    public static void SetBalance(float db) => Check("Set balance", NativeMethods.tone_set_balance(Math.Clamp(db, -12f, 12f)));
+
+    public static void SetFilterQ(float multiplier) => Check("Set filter Q", NativeMethods.tone_set_filter_q(multiplier));
+
+    public static void SetEqBandFrequency(int band, float hz) => Check("Set band frequency", NativeMethods.tone_set_eq_band_frequency(band, hz));
+
     public static int GetEqBandCount()
     {
         Check("Get EQ band count", NativeMethods.tone_get_eq_band_count(out int count));
@@ -197,6 +211,44 @@ public static class ToneEngine
     }
 
     public static void SetOutput(string deviceId) => Check("Set output", NativeMethods.tone_set_output(deviceId));
+
+    // Presets
+    public static void LoadPreset(string path) => Check("Load preset", NativeMethods.tone_load_preset(path));
+
+    public static void SavePreset(string name, string dir) => Check("Save preset", NativeMethods.tone_save_preset(name, dir));
+
+    public static void ExportPreset(string sourcePath, string name, string dir) =>
+        Check("Export preset", NativeMethods.tone_export_preset(sourcePath, name, dir));
+
+    public static string ImportPreset(string file, string presetsDir)
+    {
+        var buffer = new char[260];
+        Check("Import preset", NativeMethods.tone_import_preset(file, presetsDir, buffer, buffer.Length));
+        int end = Array.IndexOf(buffer, '\0');
+        return new string(buffer, 0, end < 0 ? buffer.Length : end);
+    }
+
+    public static string? GetPresetName(string path)
+    {
+        var buffer = new char[260];
+        if (NativeMethods.tone_get_preset_name(path, buffer, buffer.Length) != NativeMethods.ToneOk)
+        {
+            return null;
+        }
+        int end = Array.IndexOf(buffer, '\0');
+        return new string(buffer, 0, end < 0 ? buffer.Length : end);
+    }
+
+    public static void SetDeviceExcluded(string deviceId, bool excluded) =>
+        Check("Exclude device", NativeMethods.tone_set_device_excluded(deviceId, excluded ? 1 : 0));
+
+    public static void SetDevicePriority(string deviceId, int newIndex) =>
+        Check("Set priority", NativeMethods.tone_set_device_priority(deviceId, newIndex));
+
+    public static void SetPrioritizeNewDevices(bool enabled) =>
+        Check("Prioritize new devices", NativeMethods.tone_set_prioritize_new_devices(enabled ? 1 : 0));
+
+    public static void ForgetDevice(string deviceId) => Check("Forget device", NativeMethods.tone_forget_device(deviceId));
 
     public static void SelectPreferredOutput() =>
         Check("Select output", NativeMethods.tone_select_preferred_output());

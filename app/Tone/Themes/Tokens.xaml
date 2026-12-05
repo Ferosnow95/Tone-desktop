@@ -3,21 +3,23 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- Colours (ROADMAP.md, Look) -->
-    <Color x:Key="ToneBaseColor">#1F1E1D</Color>
-    <Color x:Key="ToneShellColor">#262624</Color>
-    <Color x:Key="ToneBorderColor">#34332F</Color>
-    <Color x:Key="ToneCardColor">#30302E</Color>
-    <Color x:Key="ToneCardBorderColor">#3E3D39</Color>
-    <Color x:Key="ToneRaisedColor">#3A3935</Color>
-    <Color x:Key="ToneDividerColor">#33322F</Color>
-    <Color x:Key="ToneStrongBorderColor">#4A4943</Color>
+    <Color x:Key="ToneBaseColor">#191817</Color>
+    <Color x:Key="ToneShellColor">#201F1E</Color>
+    <Color x:Key="ToneBorderColor">#2D2C29</Color>
+    <Color x:Key="ToneCardColor">#292826</Color>
+    <Color x:Key="ToneCardBorderColor">#363532</Color>
+    <Color x:Key="ToneRaisedColor">#32312E</Color>
+    <Color x:Key="ToneDividerColor">#2C2B28</Color>
+    <Color x:Key="ToneStrongBorderColor">#43423D</Color>
     <Color x:Key="ToneTextColor">#FAF9F5</Color>
     <Color x:Key="ToneTextSecondaryColor">#C2C0B6</Color>
     <Color x:Key="ToneLabelColor">#9C9A92</Color>
     <Color x:Key="ToneValueColor">#DEDCD1</Color>
-    <Color x:Key="ToneAccentColor">#D97757</Color>
+    <Color x:Key="ToneAccentColor">#5B8DEF</Color>
     <Color x:Key="ToneClippingColor">#F87171</Color>
     <Color x:Key="ToneWarningColor">#F5B759</Color>
+    <Color x:Key="TonePendingColor">#9DB8E8</Color>
+    <Color x:Key="ToneLine3Color">#3B3A36</Color>
     <Color x:Key="ToneDestructiveColor">#D93F45</Color>
 
     <SolidColorBrush x:Key="ToneBaseBrush" Color="{StaticResource ToneBaseColor}" />
@@ -36,6 +38,8 @@
     <SolidColorBrush x:Key="ToneClippingBrush" Color="{StaticResource ToneClippingColor}" />
     <SolidColorBrush x:Key="ToneWarningBrush" Color="{StaticResource ToneWarningColor}" />
     <SolidColorBrush x:Key="ToneDestructiveBrush" Color="{StaticResource ToneDestructiveColor}" />
+    <SolidColorBrush x:Key="TonePendingBrush" Color="{StaticResource TonePendingColor}" />
+    <SolidColorBrush x:Key="ToneLine3Brush" Color="{StaticResource ToneLine3Color}" />
     <SolidColorBrush x:Key="ToneTransparentBrush" Color="Transparent" />
 
     <!-- Corner radii: 8 everywhere, 6 for rows and segment tabs -->
@@ -47,6 +51,7 @@
     <x:Double x:Key="ToneRailWidth">60</x:Double>
     <x:Double x:Key="ToneRailItemSize">40</x:Double>
     <x:Double x:Key="ToneDetailsWidth">280</x:Double>
+    <x:Double x:Key="ToneOutputsWidth">272</x:Double>
 
     <!-- Grid column widths. ColumnDefinition.Width is a GridLength, so x:Double tokens fail there at runtime. -->
     <GridLength x:Key="ToneRailColumnWidth">60</GridLength>
