@@ -112,7 +112,8 @@ public sealed partial class OutputCard : UserControl
         }
         _updating = true;
         bool selected = d.Id == OutputState.SelectedId;
-        _card.BorderBrush = ToneBrushes.Get(selected ? "ToneTextBrush" : "ToneCardBorderBrush");
+        _card.BorderBrush = ToneBrushes.Get(selected ? "ToneSelectedBorderBrush" : "ToneCardBorderBrush");
+        _card.Background = ToneBrushes.Get(selected ? "ToneSelectedBrush" : "ToneCardBrush");
         _card.Opacity = d.IsExcluded ? 0.5 : 1;
         _name.Text = OutputState.ShortName(d);
         _meta.Text = OutputState.Meta(d);

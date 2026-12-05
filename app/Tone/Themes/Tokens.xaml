@@ -19,6 +19,8 @@
     <Color x:Key="ToneClippingColor">#F87171</Color>
     <Color x:Key="ToneWarningColor">#F5B759</Color>
     <Color x:Key="TonePendingColor">#9DB8E8</Color>
+    <Color x:Key="ToneSelectedColor">#262A31</Color>
+    <Color x:Key="ToneSelectedBorderColor">#4A5F86</Color>
     <Color x:Key="ToneLine3Color">#3B3A36</Color>
     <Color x:Key="ToneDestructiveColor">#D93F45</Color>
 
@@ -38,6 +40,8 @@
     <SolidColorBrush x:Key="ToneClippingBrush" Color="{StaticResource ToneClippingColor}" />
     <SolidColorBrush x:Key="ToneWarningBrush" Color="{StaticResource ToneWarningColor}" />
     <SolidColorBrush x:Key="ToneDestructiveBrush" Color="{StaticResource ToneDestructiveColor}" />
+    <SolidColorBrush x:Key="ToneSelectedBrush" Color="{StaticResource ToneSelectedColor}" />
+    <SolidColorBrush x:Key="ToneSelectedBorderBrush" Color="{StaticResource ToneSelectedBorderColor}" />
     <SolidColorBrush x:Key="TonePendingBrush" Color="{StaticResource TonePendingColor}" />
     <SolidColorBrush x:Key="ToneLine3Brush" Color="{StaticResource ToneLine3Color}" />
     <SolidColorBrush x:Key="ToneTransparentBrush" Color="Transparent" />

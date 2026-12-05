@@ -25,6 +25,8 @@ internal static class ToneBrushes
         ["ToneDividerBrush"] = (0x2C, 0x2B, 0x28),
         ["ToneLine3Brush"] = (0x3B, 0x3A, 0x36),
         ["TonePendingBrush"] = (0x9D, 0xB8, 0xE8),
+        ["ToneSelectedBrush"] = (0x26, 0x2A, 0x31),
+        ["ToneSelectedBorderBrush"] = (0x4A, 0x5F, 0x86),
         ["ToneDestructiveBrush"] = (0xD9, 0x3F, 0x45),
     };
 
