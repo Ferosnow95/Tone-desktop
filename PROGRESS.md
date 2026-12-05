@@ -23,9 +23,22 @@ Read `ROADMAP.md` first. Tick items as they land; add a dated line under Log for
 - [x] Sources wired to the engine (Outputs column)
 - [x] Effects wired to the engine
 ## Phase 4: Presets, Monitor, Settings
+- [x] Presets
+- [x] Monitor (spectrum, peak/true peak, LUFS, clip log, auto-headroom)
+- [x] Settings
+
 ## Phase 5: tray, mini mode, hotkeys, startup
+- [x] Tray flyout and menu, mini window, global hotkeys, start with Windows, close to tray, single instance
+- [x] Installer (Inno Setup, driver), auto-updater (GitHub Releases)
+
 ## Phase 6: new DSP (limiter + auto-headroom, chain response, AutoEQ, reverb, spatial, crossfeed, compressor)
+- [x] Limiter + auto-headroom, chain response, AutoEQ, reverb, spatial (widening, not HRTF), crossfeed, compressor, LUFS
+- [ ] HRTF spatial (needs an HRTF data set)
+
 ## Phase 7: handheld layout, Game Bar widget
+- [x] Game Bar widget (full and compact)
+- [ ] Handheld layout (deferred by the owner)
+- [ ] First run on a real PC: installer (driver + widget), updater, widget loopback
 
 ## Log
 - 2026-12-04: Added `engine/ToneEngine` (C++20 DLL, stub `tone.h`, references audiopassthru and DfxDsp) and `engine/ToneEngine.sln`. Unverified: no CI feedback available in this session; item stays unticked until CI is green.
