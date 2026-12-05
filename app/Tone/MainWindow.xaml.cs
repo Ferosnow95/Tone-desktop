@@ -90,6 +90,11 @@ public sealed partial class MainWindow : Window
             {
                 EngineBar.IsOpen = false;
                 PowerItem.IsEnabled = true;
+                if (!_engineConfigured)
+                {
+                    _engineConfigured = true;
+                    StartProcessing();
+                }
             }
             else
             {
@@ -103,6 +108,25 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             Log.Error("OnEngineStateChanged", ex);
+        }
+    }
+
+    private bool _engineConfigured;
+
+    // Like FxSound on launch: turn processing on and route to the preferred output, which makes the
+    // FxSound virtual device the Windows default so system audio flows through the engine.
+    private void StartProcessing()
+    {
+        try
+        {
+            ToneEngine.SetPower(true);
+            PowerItem.IsChecked = true;
+            ToneEngine.SelectPreferredOutput();
+            Log.Info("Processing on, preferred output selected");
+        }
+        catch (Exception ex) when (ex is ToneEngineException or DllNotFoundException)
+        {
+            Log.Error("Start processing", ex);
         }
     }
 

@@ -142,6 +142,16 @@ int32_t RunWorker(std::promise<int32_t>& started, bool& signalled)
     }
     NativeLog("DSP ready");
 
+    // DfxDsp starts with power on, but the worker only pumps processTimer
+    // (which starts the processing thread and makes the FxSound device the
+    // Windows default) while g_engine.power is set. Keep the two in step.
+    {
+        bool dsp_on = false;
+        Seh([&] { dsp_on = dsp->isPowerOn(); }, &code);
+        g_engine.power = dsp_on;
+        NativeLog("initial power %s", dsp_on ? "on" : "off");
+    }
+
     std::unique_lock<std::mutex> lock(g_engine.mutex);
     g_engine.dsp = dsp;
     g_engine.running = true;
