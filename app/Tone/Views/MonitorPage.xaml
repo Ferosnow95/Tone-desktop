@@ -4,12 +4,5 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Tone.Controls">
 
-    <controls:ShellLayout Title="Monitor" Qualifier="Live">
-        <controls:ShellLayout.MainContent>
-            <TextBlock Style="{StaticResource ToneBodyText}" Text="Spectrum, meters and clip log arrive in Phase 4." />
-        </controls:ShellLayout.MainContent>
-        <controls:ShellLayout.DetailsContent>
-            <TextBlock Style="{StaticResource ToneLabelText}" Text="Details" Margin="8,16,0,0" />
-        </controls:ShellLayout.DetailsContent>
-    </controls:ShellLayout>
+    <controls:ShellLayout x:Name="Shell" Title="Monitor" />
 </Page>

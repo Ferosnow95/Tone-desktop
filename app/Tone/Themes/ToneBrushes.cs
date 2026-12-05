@@ -44,4 +44,8 @@ internal static class ToneStyles
 {
     public static Style? Get(string key) =>
         Application.Current.Resources.TryGetValue(key, out var value) ? value as Style : null;
+
+    /// <summary>A button style, or null (default button) if missing or not a Button style.</summary>
+    public static Style? GetButton(string key) =>
+        Get(key) is { } s && (s.TargetType == null || s.TargetType == typeof(Microsoft.UI.Xaml.Controls.Button)) ? s : null;
 }

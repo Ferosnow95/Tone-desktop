@@ -1,12 +1,15 @@
 using Microsoft.UI.Xaml;
 using Tone.Diagnostics;
 using Tone.Engine;
+using Tone.Services;
 
 namespace Tone;
 
 public partial class App : Application
 {
     private MainWindow? _window;
+
+    public static MainWindow? Main { get; private set; }
 
     public App()
     {
@@ -27,6 +30,9 @@ public partial class App : Application
         InitializeComponent();
     }
 
+    /// <summary>One Tone at a time: a second launch asks the first to show its window and exits.</summary>
+    public static bool IsSecondInstance() => !SingleInstance.TryClaim();
+
     private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
     {
         Log.Error("Unhandled exception", e.Exception);
@@ -36,13 +42,30 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        if (IsSecondInstance())
+        {
+            Log.Info("Tone is already running; asked it to show its window");
+            Exit();
+            return;
+        }
         try
         {
             _window = new MainWindow();
+            Main = _window;
             _window.Closed += (_, _) => ToneEngine.Shutdown();
             Log.Info("Main window created");
-            _window.Activate();
-            Log.Info("Main window activated");
+            bool minimized = Environment.GetCommandLineArgs().Contains("--minimized") || Settings.Current.StartMinimized;
+            if (minimized)
+            {
+                Log.Info("Started minimized to the tray");
+            }
+            else
+            {
+                _window.Activate();
+                Log.Info("Main window activated");
+            }
+            _window.InitializeShell();
+            SingleInstance.Listen(() => _window.DispatcherQueue.TryEnqueue(_window.ShowFromTray));
         }
         catch (Exception ex)
         {

@@ -96,6 +96,12 @@ public static class Settings
         return new AppSettings();
     }
 
+    public static void Reset()
+    {
+        Current = new AppSettings();
+        Save();
+    }
+
     public static void Save()
     {
         try

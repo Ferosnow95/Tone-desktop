@@ -101,6 +101,22 @@ public static class Eq
         return g;
     }
 
+    /// <summary>Band centres for a chain with <paramref name="count"/> bands: the engine's when it uses that count, else log-spaced.</summary>
+    public static float[] FrequenciesFor(int count)
+    {
+        var engine = OutputState.BandFrequencies();
+        if (engine.Length == count)
+        {
+            return engine;
+        }
+        var f = new float[count];
+        for (int i = 0; i < count; i++)
+        {
+            f[i] = (float)Math.Round(31.25 * Math.Pow(16000 / 31.25, count == 1 ? 0 : i / (double)(count - 1)));
+        }
+        return f;
+    }
+
     public static string FormatFrequency(float hz) =>
         hz >= 1000 ? (hz / 1000f).ToString(hz % 1000 == 0 ? "0" : "0.#") + "k" : hz.ToString("0");
 }

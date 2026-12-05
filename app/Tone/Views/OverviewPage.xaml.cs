@@ -2,554 +2,241 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Shapes;
+using Tone.Audio;
 using Tone.Controls;
 using Tone.Diagnostics;
 using Tone.Engine;
+using Tone.Services;
 
 namespace Tone.Views;
 
+/// <summary>Overview of the output selected in the Outputs column: volume, spectrum and signal chain.</summary>
 public sealed partial class OverviewPage : Page, IEngineAware
 {
-    private const double SpectrumHeight = 64;
-
+    private const double SpectrumHeight = 72;
     private readonly Rectangle[] _bars = new Rectangle[ToneEngine.SpectrumBands];
     private readonly float[] _levels = new float[ToneEngine.SpectrumBands];
     private DispatcherQueueTimer? _timer;
-    private bool _updatingOutputs;
-    private int _tickCount;
+    private bool _updating;
 
-    // Effect order matches DfxDsp::Effect.
-    private static readonly string[] EffectNames = ["Fidelity", "Ambience", "Surround", "Dynamic Boost", "Bass"];
-    private readonly List<EffectRow> _effects = [];
-
-    private sealed class EffectRow
-    {
-        public required string Name { get; init; }
-        public required ToneToggle Toggle { get; init; }
-        public required ToneSlider Slider { get; init; }
-        public required TextBlock ValueText { get; init; }
-        public float LastOnValue { get; set; } = 5f;
-        public bool Updating { get; set; }
-    }
-
-    // Raised when an effect is switched on or off, so the signal chain can refresh.
-    private event Action? ChainChanged;
-
-    private TextBlock? _sessionPower;
-    private TextBlock? _sessionOutput;
-    private StackPanel? _chainHost;
+    private readonly DeviceNode _node = new() { ShowRing = true };
+    private readonly TextBlock _name = Ui.Title("");
+    private readonly TextBlock _meta = Ui.Label("");
+    private readonly TextBlock _readout = Ui.Text("", "ToneTitleText");
+    private readonly ToneSlider _volume = new() { Minimum = 0, Maximum = 100, StepFrequency = 1 };
+    private readonly ToneToggle _mute = new();
+    private readonly Button _play;
+    private readonly StackPanel _chain = new() { Spacing = 0 };
+    private readonly TextBlock _sessionPower = Ui.Value("");
+    private readonly TextBlock _sessionOutput = Ui.Value("");
+    private readonly TextBlock _sessionMode = Ui.Value("");
+    private readonly StackPanel _recent = new() { Spacing = 8 };
 
     public OverviewPage()
     {
         InitializeComponent();
-        BuildSpectrum();
-        Loaded += OnLoaded;
-        Unloaded += OnUnloaded;
+        _play = Ui.Secondary("Play here", (_, _) =>
+        {
+            if (OutputState.SelectedId is { } id)
+            {
+                OutputState.Play(id);
+            }
+        });
+        Build();
+        Loaded += (_, _) =>
+        {
+            OutputState.SelectionChanged += Refresh;
+            OutputState.DevicesChanged += Refresh;
+            OutputState.ProfileChanged += Refresh;
+            Refresh();
+            _timer = DispatcherQueue.CreateTimer();
+            _timer.Interval = TimeSpan.FromMilliseconds(50);
+            _timer.Tick += OnTick;
+            _timer.Start();
+        };
+        Unloaded += (_, _) =>
+        {
+            OutputState.SelectionChanged -= Refresh;
+            OutputState.DevicesChanged -= Refresh;
+            OutputState.ProfileChanged -= Refresh;
+            _timer?.Stop();
+        };
     }
 
-    private bool _tickFaulted;
-
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    private void Build()
     {
-        Log.Info("Overview loaded");
-        Refresh();
+        // Output card: node, name, playing state, big volume readout with slider and mute.
+        var head = new Grid { ColumnSpacing = 14 };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.Children.Add(_node);
+        var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _name, _meta } };
+        Grid.SetColumn(names, 1);
+        head.Children.Add(names);
+        Grid.SetColumn(_play, 2);
+        head.Children.Add(_play);
+
+        var volumeRow = new Grid { ColumnSpacing = 16 };
+        volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
+        volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _readout.FontSize = 40;
+        _readout.FontWeight = Microsoft.UI.Text.FontWeights.Bold;
+        volumeRow.Children.Add(_readout);
+        _volume.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(_volume, 1);
+        volumeRow.Children.Add(_volume);
+        var muteRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { Ui.Label("Mute"), _mute } };
+        Grid.SetColumn(muteRow, 2);
+        volumeRow.Children.Add(muteRow);
+
+        _volume.ValueChanged += (_, e) =>
+        {
+            if (_updating || OutputState.SelectedId is not { } id)
+            {
+                return;
+            }
+            CoreAudio.SetVolume(id, (int)e.NewValue);
+            _readout.Text = ((int)e.NewValue).ToString();
+        };
+        _mute.Toggled += (_, _) =>
+        {
+            if (!_updating && OutputState.SelectedId is { } id)
+            {
+                CoreAudio.SetMute(id, _mute.IsOn);
+            }
+        };
+
+        var output = Ui.Card(new StackPanel { Spacing = 16, Children = { head, volumeRow } });
+
+        // Spectrum: 10 solid bars; anything at the limit turns red.
+        var bars = new Grid { Height = SpectrumHeight, ColumnSpacing = 8 };
+        for (int i = 0; i < _bars.Length; i++)
+        {
+            bars.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _bars[i] = new Rectangle { Height = 4, VerticalAlignment = VerticalAlignment.Bottom, RadiusX = 1, RadiusY = 1, Fill = ToneBrushes.Get("ToneTextSecondaryBrush") };
+            Grid.SetColumn(_bars[i], i);
+            bars.Children.Add(_bars[i]);
+        }
+        var limit = new Border { Height = 1, VerticalAlignment = VerticalAlignment.Top, BorderBrush = ToneBrushes.Get("ToneStrongBorderBrush"), BorderThickness = new Thickness(0, 1, 0, 0) };
+        Grid.SetColumnSpan(limit, _bars.Length);
+        bars.Children.Add(limit);
+        var spectrum = Ui.TitledCard("Spectrum", bars, Ui.Label("0 dBFS"));
+
+        var chain = Ui.TitledCard("Signal chain", _chain);
+
+        Shell.MainContent = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = new StackPanel { Spacing = 16, Padding = new Thickness(0, 0, 12, 0), Children = { output, spectrum, chain } },
+        };
+
+        Shell.DetailsContent = new StackPanel
+        {
+            Spacing = 18,
+            Padding = new Thickness(6, 18, 4, 4),
+            Children =
+            {
+                Ui.Section("Session", Ui.Row("Processing", _sessionPower), Ui.Row("Playing", _sessionOutput), Ui.Row("Mode", _sessionMode)),
+                Ui.Divider(),
+                Ui.Section("Recent switch", _recent),
+            },
+        };
     }
 
-    /// <summary>Builds or rebuilds the page from the engine. Safe to call at any time; it never throws.</summary>
     public void Refresh()
     {
         try
         {
-            if (!ToneEngine.IsAvailable)
+            var d = OutputState.Selected;
+            Shell.Qualifier = d != null ? OutputState.ShortName(d) : "No output";
+            _updating = true;
+            if (d != null)
             {
-                _timer?.Stop();
-                _timer = null;
-                MainPanel.Opacity = 0.5;
-                MainPanel.IsHitTestVisible = false;
-                OutputName.Text = "Engine unavailable";
-                OutputKind.Text = string.Empty;
-                OutputPicker.IsEnabled = false;
-                return;
+                _name.Text = OutputState.ShortName(d);
+                _meta.Text = OutputState.Meta(d);
+                _node.Glyph = OutputState.Glyph(d);
+                _node.IsActive = d.IsOutput;
+                int volume = CoreAudio.GetVolume(d.Id) ?? 0;
+                _node.Volume = volume / 100.0;
+                _volume.Value = volume;
+                _readout.Text = volume.ToString();
+                _mute.IsOn = CoreAudio.GetMute(d.Id);
+                _play.Visibility = d.IsOutput || d.IsExcluded ? Visibility.Collapsed : Visibility.Visible;
             }
+            _updating = false;
 
-            MainPanel.Opacity = 1;
-            MainPanel.IsHitTestVisible = true;
-            OutputPicker.IsEnabled = true;
-            _tickFaulted = false;
+            BuildChain();
 
-            Guard("outputs", RefreshOutputs);
-            Guard("effects", BuildEffects);
-            Guard("equalizer", BuildEqualizer);
-            Guard("details", BuildDetails);
+            bool power = ToneEngine.IsAvailable && Settings.Current.Power;
+            _sessionPower.Text = power ? "On" : "Off";
+            _sessionOutput.Text = OutputState.Active is { } a ? OutputState.ShortName(a) : "None";
+            _sessionMode.Text = Settings.Current.Mode;
 
-            if (_timer is null)
+            _recent.Children.Clear();
+            if (OutputState.PreviousActiveId is { } prev && OutputState.LastSwitch is { } when)
             {
-                _timer = DispatcherQueue.CreateTimer();
-                _timer.Interval = TimeSpan.FromMilliseconds(50);
-                _timer.Tick += OnSpectrumTick;
-                _timer.Start();
+                _recent.Children.Add(Ui.Text($"{OutputState.NameOf(prev)} → {OutputState.ActiveId is { } act ? OutputState.NameOf(act) : "none"}"));
+                _recent.Children.Add(Ui.Label(when.ToString("t")));
+                if (OutputState.Outputs.Any(o => o.Id == prev && !o.IsExcluded))
+                {
+                    _recent.Children.Add(Ui.Secondary("Undo", (_, _) => OutputState.Play(prev)));
+                }
+            }
+            else
+            {
+                _recent.Children.Add(Ui.Label("No switches yet"));
             }
         }
         catch (Exception ex)
         {
-            Log.Error("OverviewPage.Refresh", ex);
+            Log.Error("Overview refresh", ex);
         }
     }
 
-    private void Guard(string section, Action action)
+    private void BuildChain()
     {
-        try
+        _chain.Children.Clear();
+        var p = OutputState.EffectiveProfile(OutputState.SelectedId);
+        var stored = OutputState.StoredProfile(OutputState.SelectedId);
+        string[] names = ["Fidelity", "Ambience", "Surround", "Dynamic Boost", "Bass"];
+        var rows = new List<(string, string)> { ("Effects", stored.LinkGlobal ? "Global" : "Custom") };
+        if (p.Preset != null)
         {
-            action();
+            rows.Add(("Preset", p.Preset));
         }
-        catch (Exception ex)
+        if (p.AutoEqOn && p.AutoEqName != null)
         {
-            Log.Error($"Overview {section}", ex);
-            ShowStatus($"{section}: {ex.Message}");
+            rows.Add(("AutoEQ", p.AutoEqName));
+        }
+        rows.Add(("Equalizer", $"{p.Curve} · {p.BandCount} bands"));
+        for (int i = 0; i < names.Length; i++)
+        {
+            if (p.EffectOn[i])
+            {
+                rows.Add((names[i], p.Effects[i].ToString("0.0")));
+            }
+        }
+        rows.Add(("Output", OutputState.Selected is { } d ? OutputState.ShortName(d) : "None"));
+        foreach (var (n, v) in rows)
+        {
+            var r = Ui.Row(n, Ui.Value(v));
+            r.Padding = new Thickness(0, 4, 0, 4);
+            _chain.Children.Add(r);
         }
     }
 
-    private void OnUnloaded(object sender, RoutedEventArgs e)
+    private void OnTick(DispatcherQueueTimer sender, object args)
     {
-        _timer?.Stop();
-        _timer = null;
-    }
-
-    // Output card
-
-    private void RefreshOutputs()
-    {
-        if (!ToneEngine.IsAvailable)
-        {
-            return;
-        }
-        try
-        {
-            var connected = ToneEngine.GetDevices().Where(d => d.IsConnected && !d.IsExcluded).ToList();
-            _updatingOutputs = true;
-            OutputPicker.ItemsSource = connected;
-            var current = connected.FirstOrDefault(d => d.IsOutput) ?? connected.FirstOrDefault(d => d.IsDefault);
-            OutputPicker.SelectedItem = current;
-            ShowOutput(current);
-            OutputStatus.Visibility = Visibility.Collapsed;
-        }
-        catch (ToneEngineException ex)
-        {
-            ShowStatus(ex.Message);
-        }
-        finally
-        {
-            _updatingOutputs = false;
-        }
-    }
-
-    private void ShowOutput(DeviceInfo? device)
-    {
-        OutputName.Text = device?.Name ?? "No output";
-        OutputKind.Text = device?.FormFactor ?? string.Empty;
-        OutputNode.IsActive = device?.IsOutput == true;
-    }
-
-    private void OnOutputChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_updatingOutputs || OutputPicker.SelectedItem is not DeviceInfo device)
-        {
-            return;
-        }
-        try
-        {
-            ToneEngine.SetOutput(device.Id);
-            ShowOutput(device);
-            OutputStatus.Visibility = Visibility.Collapsed;
-        }
-        catch (ToneEngineException ex)
-        {
-            ShowStatus(ex.Message);
-            RefreshOutputs();
-        }
-    }
-
-    private void ShowStatus(string message)
-    {
-        OutputStatus.Text = message;
-        OutputStatus.Visibility = Visibility.Visible;
-    }
-
-    // Spectrum
-
-    private void BuildSpectrum()
-    {
+        Span<float> values = stackalloc float[ToneEngine.SpectrumBands];
+        bool live = ToneEngine.IsAvailable && OutputState.Selected is { IsOutput: true } && ToneEngine.TryGetSpectrum(values);
         for (int i = 0; i < _bars.Length; i++)
         {
-            _bars[i] = new Rectangle
-            {
-                Width = 8,
-                Height = 2,
-                RadiusX = 2,
-                RadiusY = 2,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Fill = ToneBrushes.Get("ToneTextSecondaryBrush"),
-            };
-            SpectrumHost.Children.Add(_bars[i]);
+            float target = live ? Math.Clamp(values[i], 0f, 1f) : 0f;
+            _levels[i] = target > _levels[i] ? target : _levels[i] * 0.85f + target * 0.15f;
+            _bars[i].Height = Math.Max(4, _levels[i] * SpectrumHeight);
+            _bars[i].Fill = ToneBrushes.Get(_levels[i] >= 0.98f ? "ToneClippingBrush" : "ToneTextSecondaryBrush");
         }
-    }
-
-    private void OnSpectrumTick(DispatcherQueueTimer sender, object args)
-    {
-        if (!ToneEngine.IsAvailable || _tickFaulted)
-        {
-            return;
-        }
-        try
-        {
-            if (++_tickCount % 20 == 0)
-            {
-                RefreshSession();
-            }
-            if (!ToneEngine.TryGetSpectrum(_levels))
-            {
-                return;
-            }
-            for (int i = 0; i < _bars.Length; i++)
-            {
-                double level = Math.Clamp(_levels[i], 0f, 1f);
-                _bars[i].Height = Math.Max(2, level * SpectrumHeight);
-                _bars[i].Fill = ToneBrushes.Get(level >= 0.98 ? "ToneClippingBrush" : "ToneTextSecondaryBrush");
-            }
-        }
-        catch (Exception ex)
-        {
-            _tickFaulted = true;
-            Log.Error("Spectrum tick (polling stopped)", ex);
-        }
-    }
-}
-
-// Effects
-public sealed partial class OverviewPage
-{
-    private void BuildEffects()
-    {
-        if (!ToneEngine.IsAvailable)
-        {
-            return;
-        }
-        _effects.Clear();
-        var cards = new List<UIElement>();
-        for (int i = 0; i < EffectNames.Length; i++)
-        {
-            int index = i;
-            var toggle = new ToneToggle();
-            var slider = new ToneSlider { Minimum = 0, Maximum = 10, StepFrequency = 0.1 };
-            var valueText = new TextBlock
-            {
-                Style = ToneStyles.Get("ToneValueText"),
-                HorizontalAlignment = HorizontalAlignment.Right,
-            };
-            var row = new EffectRow { Name = EffectNames[i], Toggle = toggle, Slider = slider, ValueText = valueText };
-            _effects.Add(row);
-
-            float value = 0;
-            try
-            {
-                value = ToneEngine.GetEffect(index);
-            }
-            catch (ToneEngineException)
-            {
-            }
-            ApplyEffectToRow(row, value);
-
-            slider.ValueChanged += (_, e) => OnEffectSliderChanged(index, (float)Math.Round(e.NewValue, 1));
-            toggle.Toggled += (_, _) => OnEffectToggled(index);
-
-            var body = new StackPanel { Spacing = 4 };
-            body.Children.Add(slider);
-            body.Children.Add(valueText);
-            cards.Add(new Card { Title = EffectNames[i], HeaderContent = toggle, CardContent = body });
-        }
-        EffectsHost.ItemsSource = cards;
-    }
-
-    private void ApplyEffectToRow(EffectRow row, float value)
-    {
-        row.Updating = true;
-        row.Slider.Value = value;
-        row.Toggle.IsOn = value > 0;
-        row.ValueText.Text = value.ToString("0.0");
-        if (value > 0)
-        {
-            row.LastOnValue = value;
-        }
-        row.Updating = false;
-    }
-
-    private void OnEffectSliderChanged(int index, float value)
-    {
-        var row = _effects[index];
-        if (row.Updating)
-        {
-            return;
-        }
-        try
-        {
-            ToneEngine.SetEffect(index, value);
-            bool wasOn = row.Toggle.IsOn;
-            ApplyEffectToRow(row, value);
-            if (wasOn != row.Toggle.IsOn)
-            {
-                ChainChanged?.Invoke();
-            }
-        }
-        catch (ToneEngineException ex)
-        {
-            ShowStatus(ex.Message);
-        }
-    }
-
-    // The engine has no per-effect switch: off is a value of 0, and on restores the last value.
-    private void OnEffectToggled(int index)
-    {
-        var row = _effects[index];
-        if (row.Updating)
-        {
-            return;
-        }
-        float target = row.Toggle.IsOn ? row.LastOnValue : 0f;
-        try
-        {
-            ToneEngine.SetEffect(index, target);
-            float last = row.LastOnValue;
-            ApplyEffectToRow(row, target);
-            row.LastOnValue = last;
-            ChainChanged?.Invoke();
-        }
-        catch (ToneEngineException ex)
-        {
-            ShowStatus(ex.Message);
-            ApplyEffectToRow(row, row.Slider.Value > 0 ? (float)row.Slider.Value : 0f);
-        }
-    }
-}
-
-// Equalizer
-public sealed partial class OverviewPage
-{
-    private const double MinGain = -12;
-    private const double MaxGain = 12;
-    private static readonly int[] BandCounts = [5, 10, 15, 20, 31];
-    private const int CurveCustom = 3;
-
-    private readonly List<ToneSlider> _bandSliders = [];
-    private bool _updatingEq;
-
-    private void BuildEqualizer()
-    {
-        if (!ToneEngine.IsAvailable)
-        {
-            return;
-        }
-        try
-        {
-            _updatingEq = true;
-            BandCountPicker.ItemsSource = BandCounts;
-            BandCountPicker.SelectedIndex = Array.IndexOf(BandCounts, ToneEngine.GetEqBandCount());
-            RebuildBands();
-        }
-        catch (ToneEngineException ex)
-        {
-            ShowStatus(ex.Message);
-        }
-        finally
-        {
-            _updatingEq = false;
-        }
-    }
-
-    private void RebuildBands()
-    {
-        BandsHost.Children.Clear();
-        BandsHost.ColumnDefinitions.Clear();
-        _bandSliders.Clear();
-
-        int count = ToneEngine.GetEqBandCount();
-        bool flat = true;
-        for (int i = 0; i < count; i++)
-        {
-            int band = i;
-            float gain = ToneEngine.GetEqBandGain(band);
-            flat &= Math.Abs(gain) < 0.05f;
-
-            var slider = new ToneSlider
-            {
-                Orientation = Orientation.Vertical,
-                Minimum = MinGain,
-                Maximum = MaxGain,
-                StepFrequency = 0.5,
-                Value = gain,
-                Height = 140,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            slider.ValueChanged += (_, e) => OnBandChanged(band, (float)e.NewValue);
-            _bandSliders.Add(slider);
-
-            var label = new TextBlock
-            {
-                Style = ToneStyles.Get("ToneLabelText"),
-                Text = FormatFrequency(ToneEngine.GetEqBandFrequency(band)),
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            var column = new StackPanel { Spacing = 6 };
-            column.Children.Add(slider);
-            column.Children.Add(label);
-
-            BandsHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            Grid.SetColumn(column, i);
-            BandsHost.Children.Add(column);
-        }
-        CurveSelector.SelectedIndex = flat ? 0 : CurveCustom;
-    }
-
-    private static string FormatFrequency(float hz) =>
-        hz >= 1000 ? (hz / 1000).ToString("0.#") + "k" : ((int)Math.Round(hz)).ToString();
-
-    private void OnBandChanged(int band, float gain)
-    {
-        if (_updatingEq)
-        {
-            return;
-        }
-        try
-        {
-            ToneEngine.SetEqBandGain(band, gain);
-            CurveSelector.SelectedIndex = CurveCustom;
-        }
-        catch (ToneEngineException ex)
-        {
-            ShowStatus(ex.Message);
-        }
-    }
-
-    private void OnBandCountChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_updatingEq || BandCountPicker.SelectedIndex < 0)
-        {
-            return;
-        }
-        int count = BandCounts[BandCountPicker.SelectedIndex];
-        try
-        {
-            _updatingEq = true;
-            ToneEngine.SetEqBandCount(count);
-            RebuildBands();
-        }
-        catch (ToneEngineException ex)
-        {
-            ShowStatus(ex.Message);
-        }
-        finally
-        {
-            _updatingEq = false;
-        }
-    }
-
-    // Flat, V and U set band gains locally; Custom leaves them as they are.
-    private void OnCurveChanged(object? sender, EventArgs e)
-    {
-        int curve = CurveSelector.SelectedIndex;
-        if (curve >= CurveCustom || _bandSliders.Count == 0)
-        {
-            return;
-        }
-        try
-        {
-            _updatingEq = true;
-            int n = _bandSliders.Count;
-            for (int i = 0; i < n; i++)
-            {
-                double t = n > 1 ? Math.Abs(2.0 * i / (n - 1) - 1) : 0; // 1 at the ends, 0 in the middle
-                double gain = curve switch
-                {
-                    1 => -6 + 12 * t,         // V: straight ramp, ends boosted
-                    2 => -6 + 12 * t * t,     // U: rounder bottom
-                    _ => 0,                   // Flat
-                };
-                gain = Math.Round(Math.Clamp(gain, MinGain, MaxGain) * 2) / 2;
-                ToneEngine.SetEqBandGain(i, (float)gain);
-                _bandSliders[i].Value = gain;
-            }
-        }
-        catch (ToneEngineException ex)
-        {
-            ShowStatus(ex.Message);
-        }
-        finally
-        {
-            _updatingEq = false;
-        }
-    }
-}
-
-// Details column: session and signal chain
-public sealed partial class OverviewPage
-{
-    private TextBlock MakeText(string styleKey, string text) =>
-        new() { Style = ToneStyles.Get(styleKey), Text = text, TextTrimming = TextTrimming.CharacterEllipsis };
-
-    private void BuildDetails()
-    {
-        var session = new StackPanel { Spacing = 6 };
-        session.Children.Add(MakeText("ToneLabelText", "Name"));
-        session.Children.Add(MakeText("ToneValueText", "Tone session"));
-        session.Children.Add(MakeText("ToneLabelText", "Processing"));
-        _sessionPower = MakeText("ToneValueText", "Off");
-        session.Children.Add(_sessionPower);
-        session.Children.Add(MakeText("ToneLabelText", "Output"));
-        _sessionOutput = MakeText("ToneValueText", "None");
-        session.Children.Add(_sessionOutput);
-
-        _chainHost = new StackPanel { Spacing = 6 };
-
-        DetailsPanel.Children.Clear();
-        DetailsPanel.Children.Add(new Card { Title = "Session", CardContent = session });
-        DetailsPanel.Children.Add(new Card { Title = "Signal chain", CardContent = _chainHost });
-
-        ChainChanged -= RebuildChain;
-        ChainChanged += RebuildChain;
-        RebuildChain();
-        RefreshSession();
-    }
-
-    private void RefreshSession()
-    {
-        if (_sessionPower is null || _sessionOutput is null)
-        {
-            return;
-        }
-        try
-        {
-            _sessionPower.Text = ToneEngine.GetPower() ? "On" : "Off";
-        }
-        catch (Exception)
-        {
-            _sessionPower.Text = "Unknown";
-        }
-        _sessionOutput.Text = OutputName.Text;
-    }
-
-    // Active effects in engine order, then the equalizer, then the output.
-    private void RebuildChain()
-    {
-        if (_chainHost is null)
-        {
-            return;
-        }
-        _chainHost.Children.Clear();
-        int step = 1;
-        foreach (var effect in _effects.Where(e => e.Toggle.IsOn))
-        {
-            _chainHost.Children.Add(MakeText("ToneBodyText", $"{step++}  {effect.Name}"));
-        }
-        _chainHost.Children.Add(MakeText("ToneBodyText", $"{step++}  Equalizer"));
-        _chainHost.Children.Add(MakeText("ToneBodyText", $"{step}  Output"));
     }
 }

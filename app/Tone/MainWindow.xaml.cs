@@ -1,8 +1,13 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Tone.Controls;
 using Tone.Diagnostics;
 using Tone.Engine;
+using Tone.Services;
+using Tone.Shell;
 using Tone.Views;
 
 namespace Tone;
@@ -10,6 +15,9 @@ namespace Tone;
 public sealed partial class MainWindow : Window
 {
     private readonly List<(ToggleButton Item, Type Page)> _sections;
+    private readonly ObservableCollection<OutputItem> _outputs = [];
+    private bool _syncingOutputs;
+    private bool _engineConfigured;
 
     public MainWindow()
     {
@@ -17,18 +25,27 @@ public sealed partial class MainWindow : Window
         SystemBackdrop = new TintedMicaBackdrop();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Tone.ico"));
+        AppWindow.Closing += OnClosing;
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter op)
+        {
+            op.IsAlwaysOnTop = Settings.Current.AlwaysOnTop;
+        }
 
         _sections =
         [
             (OverviewItem, typeof(OverviewPage)),
-            (SourcesItem, typeof(SourcesPage)),
             (EffectsItem, typeof(EffectsPage)),
             (PresetsItem, typeof(PresetsPage)),
             (MonitorItem, typeof(MonitorPage)),
             (SettingsItem, typeof(SettingsPage)),
         ];
 
-        EngineBar.Message = "Starting audio engine\u2026";
+        OutputsList.ItemsSource = _outputs;
+        OutputState.DevicesChanged += SyncOutputs;
+        OutputState.SelectionChanged += SyncSelection;
+
+        EngineBar.Message = "Starting audio engine…";
         EngineBar.Severity = InfoBarSeverity.Informational;
         EngineBar.IsOpen = true;
         PowerItem.IsEnabled = false;
@@ -49,8 +66,23 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        if (!DriverSetup.IsDeviceInstalled())
+        {
+            Log.Info("FxSound Audio Enhancer device not found");
+            ToneEngine.MarkFailed("The Tone audio driver is not installed.");
+            ShowDriverMissing();
+            return;
+        }
+
+        if (FxSoundGuard.IsRunning())
+        {
+            Log.Info("FxSound is running; waiting before starting the engine");
+            ShowFxSoundRunning();
+            return;
+        }
+
         Log.Info("Engine init starting");
-        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var watch = Stopwatch.StartNew();
         var init = Task.Run(() =>
         {
             ToneEngine.Initialize();
@@ -81,6 +113,52 @@ public sealed partial class MainWindow : Window
         });
     }
 
+    private void ShowDriverMissing()
+    {
+        EngineBar.Title = "Audio driver not installed";
+        EngineBar.Message = "Tone needs its virtual audio device to process sound.";
+        EngineBar.Severity = InfoBarSeverity.Warning;
+        var button = new Button { Content = "Install audio driver", Style = ToneStyles.GetButton("TonePrimaryButton") };
+        button.Click += async (_, _) =>
+        {
+            button.IsEnabled = false;
+            EngineBar.Message = "Installing… approve the Windows prompt.";
+            bool ok = await DriverSetup.InstallAsync();
+            if (ok && DriverSetup.IsDeviceInstalled())
+            {
+                EngineBar.ActionButton = null;
+                StartEngine(false);
+            }
+            else
+            {
+                button.IsEnabled = true;
+                EngineBar.Message = "The driver was not installed. See %ProgramData%\\Tone\\driver-install.log.";
+            }
+        };
+        EngineBar.ActionButton = button;
+        EngineBar.IsOpen = true;
+        PowerItem.IsEnabled = false;
+    }
+
+    private void ShowFxSoundRunning()
+    {
+        EngineBar.Title = "FxSound is running";
+        EngineBar.Message = "Tone and FxSound share the audio driver; only one can run at a time.";
+        EngineBar.Severity = InfoBarSeverity.Warning;
+        var button = new Button { Content = "Close FxSound", Style = ToneStyles.GetButton("TonePrimaryButton") };
+        button.Click += async (_, _) =>
+        {
+            button.IsEnabled = false;
+            await FxSoundGuard.CloseAsync();
+            EngineBar.ActionButton = null;
+            EngineBar.Title = "Audio engine unavailable";
+            StartEngine(false);
+        };
+        EngineBar.ActionButton = button;
+        EngineBar.IsOpen = true;
+        PowerItem.IsEnabled = false;
+    }
+
     /// <summary>Updates the InfoBar and power toggle, and asks the current page to refresh.</summary>
     public void OnEngineStateChanged()
     {
@@ -94,10 +172,15 @@ public sealed partial class MainWindow : Window
                 {
                     _engineConfigured = true;
                     StartProcessing();
+                    OutputState.Start(DispatcherQueue);
+                    Headroom.Start(DispatcherQueue);
+                    SyncOutputs();
+                    EngineStarted?.Invoke();
                 }
             }
-            else
+            else if (EngineBar.ActionButton == null)
             {
+                EngineBar.Title = "Audio engine unavailable";
                 EngineBar.Message = ToneEngine.UnavailableReason;
                 EngineBar.Severity = InfoBarSeverity.Warning;
                 EngineBar.IsOpen = true;
@@ -111,18 +194,140 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private bool _engineConfigured;
+    private Tray? _tray;
+    private bool _exiting;
 
-    // Like FxSound on launch: turn processing on and route to the preferred output, which makes the
-    // FxSound virtual device the Windows default so system audio flows through the engine.
+    /// <summary>Called once after the window is created: tray icon, hotkeys, update check.</summary>
+    public void InitializeShell()
+    {
+        try
+        {
+            _tray = new Tray(this);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Tray", ex);
+        }
+        try
+        {
+            Hotkeys.Attach(WinRT.Interop.WindowNative.GetWindowHandle(this));
+            RegisterHotkeys();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Hotkeys", ex);
+        }
+        if (Settings.Current.AutoUpdate)
+        {
+            _ = CheckForUpdatesAsync(false);
+        }
+    }
+
+    public List<string> RegisterHotkeys()
+    {
+        if (!Settings.Current.HotkeysEnabled)
+        {
+            return Hotkeys.Register([]);
+        }
+        var h = Settings.Current.Hotkeys;
+        return Hotkeys.Register(
+        [
+            (h.TogglePower, () => SetPower(!Settings.Current.Power)),
+            (h.NextOutput, OutputState.NextOutput),
+            (h.NextMode, () =>
+            {
+                int i = Array.IndexOf(QuickPanel.Modes, Settings.Current.Mode);
+                Settings.Current.Mode = QuickPanel.Modes[(i + 1) % QuickPanel.Modes.Length];
+                QuickPanel.ApplyMode(Settings.Current.Mode);
+            }),
+            (h.OpenTone, ShowFromTray),
+        ]);
+    }
+
+    public async Task CheckForUpdatesAsync(bool userAsked)
+    {
+        var info = await Updater.CheckAsync();
+        if (info == null)
+        {
+            if (userAsked)
+            {
+                ShowBar("Tone is up to date", $"Version {Updater.CurrentVersion}.", InfoBarSeverity.Success, null);
+            }
+            return;
+        }
+        var button = Ui.Primary("Update now");
+        button.Click += async (_, _) =>
+        {
+            button.IsEnabled = false;
+            EngineBar.Message = "Downloading…";
+            if (await Updater.InstallAsync(info, new Progress<double>(v => EngineBar.Message = $"Downloading… {v:P0}")))
+            {
+                ExitApp();
+            }
+            else
+            {
+                button.IsEnabled = true;
+                EngineBar.Message = "The update could not be installed. See tone.log.";
+            }
+        };
+        ShowBar($"Tone {info.Version} is available", "Update now to get the latest fixes.", InfoBarSeverity.Informational, button);
+    }
+
+    private void ShowBar(string title, string message, InfoBarSeverity severity, ButtonBase? action)
+    {
+        EngineBar.Title = title;
+        EngineBar.Message = message;
+        EngineBar.Severity = severity;
+        EngineBar.ActionButton = action;
+        EngineBar.IsOpen = true;
+    }
+
+    public void ShowFromTray()
+    {
+        AppWindow.Show();
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter p && p.State == Microsoft.UI.Windowing.OverlappedPresenterState.Minimized)
+        {
+            p.Restore();
+        }
+        Activate();
+    }
+
+    public void ShowMini() => _tray?.ShowMini();
+
+    private void OnClosing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
+    {
+        if (!_exiting && Settings.Current.CloseToTray && _tray != null)
+        {
+            args.Cancel = true;
+            AppWindow.Hide();
+        }
+    }
+
+    /// <summary>Really quits: hands the default device back to the real output and shuts the engine down.</summary>
+    public void ExitApp()
+    {
+        _exiting = true;
+        _tray?.Dispose();
+        Close();
+        Application.Current.Exit();
+    }
+
+    /// <summary>Raised once the engine is running and outputs are known (tray, hotkeys hook in here).</summary>
+    public event Action? EngineStarted;
+
+    // Like FxSound on launch: turn processing on (if it was on last time) and route to the preferred
+    // output, which makes the virtual device the Windows default so system audio flows through the engine.
     private void StartProcessing()
     {
         try
         {
-            ToneEngine.SetPower(true);
-            PowerItem.IsChecked = true;
+            bool on = Settings.Current.Power;
+            ToneEngine.SetPower(on);
+            PowerItem.IsChecked = on;
+            ToneEngine.SetPrioritizeNewDevices(Settings.Current.PrioritizeNew);
             ToneEngine.SelectPreferredOutput();
-            Log.Info("Processing on, preferred output selected");
+            OutputState.ApplyActive();
+            Log.Info($"Processing {(on ? "on" : "off")}, preferred output selected");
         }
         catch (Exception ex) when (ex is ToneEngineException or DllNotFoundException)
         {
@@ -130,12 +335,19 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnPowerClick(object sender, RoutedEventArgs e)
+    public void SetPower(bool on)
     {
-        bool on = PowerItem.IsChecked == true;
         try
         {
             ToneEngine.SetPower(on);
+            if (on)
+            {
+                ToneEngine.SelectPreferredOutput();
+            }
+            Settings.Current.Power = on;
+            Settings.Save();
+            PowerItem.IsChecked = on;
+            PowerChanged?.Invoke();
         }
         catch (Exception ex) when (ex is ToneEngineException or DllNotFoundException)
         {
@@ -146,9 +358,19 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnRailItemClick(object sender, RoutedEventArgs e)
+    public event Action? PowerChanged;
+
+    private void OnPowerClick(object sender, RoutedEventArgs e) => SetPower(PowerItem.IsChecked == true);
+
+    private void OnRailItemClick(object sender, RoutedEventArgs e) => Select((ToggleButton)sender);
+
+    public void ShowSection(string name)
     {
-        Select((ToggleButton)sender);
+        var match = _sections.FirstOrDefault(s => s.Page.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase));
+        if (match.Item != null)
+        {
+            Select(match.Item);
+        }
     }
 
     // Rail items behave like radio buttons: exactly one section is selected.
@@ -160,6 +382,90 @@ public sealed partial class MainWindow : Window
             if (item == selected && ContentFrame.CurrentSourcePageType != page)
             {
                 ContentFrame.Navigate(page);
+            }
+        }
+    }
+
+    // Outputs column
+
+    private void SyncOutputs()
+    {
+        _syncingOutputs = true;
+        try
+        {
+            var ids = OutputState.Outputs.Select(o => o.Id).ToList();
+            if (!ids.SequenceEqual(_outputs.Select(o => o.Id)))
+            {
+                // Move or insert in place so the list animates instead of rebuilding.
+                for (int i = 0; i < ids.Count; i++)
+                {
+                    int at = -1;
+                    for (int j = i; j < _outputs.Count; j++)
+                    {
+                        if (_outputs[j].Id == ids[i])
+                        {
+                            at = j;
+                            break;
+                        }
+                    }
+                    if (at < 0)
+                    {
+                        _outputs.Insert(i, new OutputItem(ids[i]));
+                    }
+                    else if (at != i)
+                    {
+                        _outputs.Move(at, i);
+                    }
+                }
+                while (_outputs.Count > ids.Count)
+                {
+                    _outputs.RemoveAt(_outputs.Count - 1);
+                }
+            }
+        }
+        finally
+        {
+            _syncingOutputs = false;
+        }
+        SyncSelection();
+    }
+
+    private void SyncSelection()
+    {
+        _syncingOutputs = true;
+        OutputsList.SelectedItem = _outputs.FirstOrDefault(o => o.Id == OutputState.SelectedId);
+        _syncingOutputs = false;
+    }
+
+    private void OnOutputSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_syncingOutputs && OutputsList.SelectedItem is OutputItem item)
+        {
+            OutputState.Select(item.Id);
+        }
+    }
+
+    private void OnOutputDragStarting(object sender, DragItemsStartingEventArgs e) => DragHint.Visibility = Visibility.Visible;
+
+    private void OnOutputDragCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    {
+        DragHint.Visibility = Visibility.Collapsed;
+        var order = _outputs.Select(o => o.Id).ToList();
+        if (!order.SequenceEqual(OutputState.Outputs.Select(o => o.Id)))
+        {
+            OutputState.Reorder(order);
+            // Top plays first: re-pick the output after a reorder.
+            if (Settings.Current.Power)
+            {
+                try
+                {
+                    ToneEngine.SelectPreferredOutput();
+                }
+                catch (ToneEngineException ex)
+                {
+                    Log.Error("Select output after reorder", ex);
+                }
+                OutputState.Refresh();
             }
         }
     }
