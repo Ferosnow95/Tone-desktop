@@ -63,6 +63,16 @@ public static class Eq
         0f, 0.5f, 1.6f, 3.3f, 5.6f, 7.4f, 8.0f, 6.4f, 3.6f, 1.8f, 0.4f, -1.8f, -4.0f, -8.0f,
     ];
 
+    /// <summary>AutoEQ curve shifted so 1 kHz sits at 0 dB; its overall level is handled by the preamp.</summary>
+    public static float[] NormalizedCorrection(float[] c)
+    {
+        float at1k = c.Length == IsoBands31.Length ? c[17] : 0f;
+        return c.Select(v => v - at1k).ToArray();
+    }
+
+    /// <summary>Suggested preamp for a correction: enough cut to keep its largest boost from clipping.</summary>
+    public static float SuggestedPreamp(float[] c) => -Math.Max(0f, NormalizedCorrection(c).Max());
+
     /// <summary>
     /// Approximate combined response of the chain at the ISO bands: the EQ curve, the AutoEQ correction
     /// and the Bass effect's shelf. Good enough for the live preview; it is not a measurement.
@@ -74,10 +84,10 @@ public static class Eq
         for (int i = 0; i < r.Length; i++)
         {
             float f = IsoBands31[i];
-            float v = bandFreqs.Count == p.EqGains.Length ? Interpolate(bandFreqs, p.EqGains, f) : 0f;
+            float v = bandFreqs.Count == p.EqGains.Length ? Interpolate(bandFreqs, p.EqGains, f) * p.EqDepth : 0f;
             if (p.AutoEqOn && p.AutoEqCorrection is { Length: 31 } c)
             {
-                v += c[i];
+                v += NormalizedCorrection(c)[i] + p.AutoEqPreamp;
             }
             v += bass / (1 + MathF.Pow(f / 90f, 2));
             r[i] = v;
@@ -91,10 +101,10 @@ public static class Eq
         var g = new float[p.EqGains.Length];
         for (int i = 0; i < g.Length; i++)
         {
-            float v = p.EqGains[i];
+            float v = p.EqGains[i] * p.EqDepth;
             if (p.AutoEqOn && p.AutoEqCorrection is { Length: 31 } c && i < bandFreqs.Count)
             {
-                v += Interpolate(IsoBands31, c, bandFreqs[i]);
+                v += Interpolate(IsoBands31, NormalizedCorrection(c), bandFreqs[i]);
             }
             g[i] = Math.Clamp(v, MinGain, MaxGain);
         }

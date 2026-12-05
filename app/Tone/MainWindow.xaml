@@ -175,14 +175,34 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Outputs column: connected outputs in failover priority order. Top plays first. -->
-            <Grid Grid.Column="1" Width="{StaticResource ToneOutputsWidth}" Margin="10,6,20,12">
+            <!-- Collapsed sources: a strip of device icons with an expand button. -->
+            <StackPanel x:Name="SourcesStrip" Grid.Column="1" Width="40" Margin="10,8,10,12" Spacing="10" Visibility="Collapsed">
+                <Button Click="OnToggleSources" Width="28" Height="28" Padding="0" HorizontalAlignment="Center"
+                        Background="Transparent" BorderThickness="0" CornerRadius="6"
+                        ToolTipService.ToolTip="Show sources" AutomationProperties.Name="Show sources">
+                    <FontIcon Glyph="&#xE8A0;" FontSize="16" Foreground="{StaticResource ToneTextSecondaryBrush}" />
+                </Button>
+                <StackPanel x:Name="StripIcons" Spacing="8" HorizontalAlignment="Center" />
+            </StackPanel>
+
+            <!-- Sources column: outputs in failover priority order (top plays first), then inputs. -->
+            <Grid x:Name="SourcesPane" Grid.Column="1" Width="{StaticResource ToneOutputsWidth}" Margin="10,6,20,12">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <TextBlock Text="Outputs" Style="{StaticResource ToneCardTitleText}" Height="32" Padding="0,5,0,0" />
+                <Grid Height="32">
+                    <TextBlock Text="Outputs" Style="{StaticResource ToneCardTitleText}" VerticalAlignment="Center" />
+                    <Button Click="OnToggleSources" Width="28" Height="28" Padding="0" HorizontalAlignment="Right"
+                            Background="Transparent" BorderThickness="0" CornerRadius="6"
+                            ToolTipService.ToolTip="Hide sources" AutomationProperties.Name="Hide sources">
+                        <FontIcon Glyph="&#xE89F;" FontSize="16" Foreground="{StaticResource ToneTextSecondaryBrush}" />
+                    </Button>
+                </Grid>
                 <ListView x:Name="OutputsList" Grid.Row="1" SelectionMode="Single"
                           CanReorderItems="True" CanDragItems="True" AllowDrop="True"
                           SelectionChanged="OnOutputSelectionChanged"
@@ -213,7 +233,9 @@
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
-                <TextBlock x:Name="DragHint" Grid.Row="2" Text="Top plays first" Style="{StaticResource ToneLabelText}"
+                <TextBlock x:Name="InputsHeader" Grid.Row="2" Text="Inputs" Style="{StaticResource ToneCardTitleText}" Margin="0,8,0,10" />
+                <StackPanel x:Name="InputsPanel" Grid.Row="3" Spacing="8" />
+                <TextBlock x:Name="DragHint" Grid.Row="5" Text="Top plays first" Style="{StaticResource ToneLabelText}"
                            HorizontalAlignment="Center" Margin="0,0,0,16" Opacity="0.6" Visibility="Collapsed" />
             </Grid>
 

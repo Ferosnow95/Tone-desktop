@@ -77,6 +77,63 @@ public static class DriverSetup
     }
 }
 
+/// <summary>Installs or repairs the Xbox Game Bar widget package shipped in the Widget folder.</summary>
+public static class WidgetSetup
+{
+    private static string ScriptPath => Path.Combine(AppContext.BaseDirectory, "Widget", "install-widget.ps1");
+
+    public static bool IsAvailable => File.Exists(ScriptPath);
+
+    public static bool IsInstalled()
+    {
+        try
+        {
+            var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -Command \"if (Get-AppxPackage -Name ToneGameBarWidget) { exit 0 } else { exit 1 }\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            using var p = Process.Start(psi);
+            p?.WaitForExit(8000);
+            return p?.ExitCode == 0;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    public static async Task<bool> InstallAsync()
+    {
+        if (!IsAvailable)
+        {
+            return false;
+        }
+        try
+        {
+            var psi = new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{ScriptPath}\"")
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                WindowStyle = ProcessWindowStyle.Hidden,
+            };
+            using var p = Process.Start(psi);
+            if (p == null)
+            {
+                return false;
+            }
+            await p.WaitForExitAsync();
+            Log.Info($"Widget install exited with {p.ExitCode}");
+            return p.ExitCode == 0;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Widget install", ex);
+            return false;
+        }
+    }
+}
+
 /// <summary>FxSound and Tone share the driver; only one may process audio at a time.</summary>
 public static class FxSoundGuard
 {

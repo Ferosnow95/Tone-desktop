@@ -22,9 +22,44 @@ public sealed partial class ShellLayout : UserControl
     public static readonly DependencyProperty DetailsContentProperty = DependencyProperty.Register(
         nameof(DetailsContent), typeof(object), typeof(ShellLayout), new PropertyMetadata(null));
 
+    /// <summary>Whether the details column is hidden (shared by every page).</summary>
+    public static bool DetailsCollapsed { get; private set; }
+
+    /// <summary>Space under the shell, set by MainWindow so it matches the space above it (title bar included).</summary>
+    public static double BottomInset { get; private set; } = 8;
+
+    private static event Action? LayoutChanged;
+
+    public static void SetBottomInset(double value)
+    {
+        BottomInset = Math.Max(8, value);
+        LayoutChanged?.Invoke();
+    }
+
     public ShellLayout()
     {
         InitializeComponent();
+        Loaded += (_, _) =>
+        {
+            LayoutChanged += ApplyLayout;
+            ApplyLayout();
+        };
+        Unloaded += (_, _) => LayoutChanged -= ApplyLayout;
+    }
+
+    private void OnToggleDetails(object sender, RoutedEventArgs e)
+    {
+        DetailsCollapsed = !DetailsCollapsed;
+        LayoutChanged?.Invoke();
+    }
+
+    private void ApplyLayout()
+    {
+        DetailsColumn.Width = DetailsCollapsed ? new GridLength(0) : new GridLength(280);
+        DetailsPane.Visibility = DetailsCollapsed ? Visibility.Collapsed : Visibility.Visible;
+        ExpandDetails.Visibility = DetailsCollapsed ? Visibility.Visible : Visibility.Collapsed;
+        Root.ColumnSpacing = DetailsCollapsed ? 0 : 8;
+        Root.Padding = new Thickness(0, 0, 8, BottomInset);
     }
 
     public string Title

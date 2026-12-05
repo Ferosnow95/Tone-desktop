@@ -123,7 +123,7 @@ public static class Headroom
         TrimDb = Math.Clamp(db, -12f, 0f);
         try
         {
-            ToneEngine.SetMasterGain(TrimDb);
+            ToneEngine.SetMasterGain(TrimDb + OutputState.PreampDb);
         }
         catch (ToneEngineException ex)
         {

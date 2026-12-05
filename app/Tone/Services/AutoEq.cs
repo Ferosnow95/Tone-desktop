@@ -91,6 +91,6 @@ public static partial class AutoEq
         {
             return null;
         }
-        return Eq.IsoBands31.Select(f => Math.Clamp(Eq.Interpolate(freqs, gains, f), -12f, 12f)).ToArray();
+        return Eq.IsoBands31.Select(f => Math.Clamp(Eq.Interpolate(freqs, gains, f), -24f, 24f)).ToArray();
     }
 }

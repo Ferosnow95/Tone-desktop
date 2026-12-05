@@ -51,7 +51,7 @@ Root: HKLM; Subkey: "Software\Tone"; ValueType: string; ValueName: "InstallDir";
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Driver\install-driver.ps1"""; StatusMsg: "Installing the audio driver..."; Flags: runhidden waituntilterminated
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Widget\install-widget.ps1"""; StatusMsg: "Installing the Xbox Game Bar widget..."; Flags: runhidden waituntilterminated skipifdoesntexist; Check: WidgetPackaged
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Widget\install-widget.ps1"""; StatusMsg: "Installing the Xbox Game Bar widget..."; Flags: runhidden waituntilterminated
 Filename: "{app}\Tone.exe"; Description: "Open Tone"; Flags: nowait postinstall
 
 [UninstallRun]

@@ -28,6 +28,8 @@ public sealed partial class OutputCard : UserControl
     private readonly TextBlock _meta;
     private readonly ToneToggle _toggle;
     private readonly TextBlock _stats;
+    private readonly ToneSlider _volume = new() { Minimum = 0, Maximum = 100, StepFrequency = 1, Visibility = Visibility.Collapsed };
+    private readonly TextBlock _volumeValue;
     private readonly Border _chip;
     private readonly TextBlock _chipText;
     private readonly Microsoft.UI.Xaml.Shapes.Ellipse _liveDot;
@@ -46,7 +48,7 @@ public sealed partial class OutputCard : UserControl
 
         _toggle = new ToneToggle { VerticalAlignment = VerticalAlignment.Center };
         _toggle.Toggled += OnToggled;
-        ToolTipService.SetToolTip(_toggle, "Use this output");
+        ToolTipService.SetToolTip(_toggle, "On: enabled in Windows. Off: disabled in Windows (it leaves the Windows sound list).");
 
         var top = new Grid { ColumnSpacing = 10 };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -71,6 +73,26 @@ public sealed partial class OutputCard : UserControl
         footer.Children.Add(_chip);
         Grid.SetColumn(_stats, 1);
         footer.Children.Add(_stats);
+        // Only the selected card shows its volume, as a small slider.
+        _volumeValue = new TextBlock { FontSize = 12, FontWeight = FontWeights.Medium, Foreground = ToneBrushes.Get("ToneValueBrush"), VerticalAlignment = VerticalAlignment.Center, Width = 24, TextAlignment = TextAlignment.Right, Visibility = Visibility.Collapsed };
+        var volumeRow = new Grid { ColumnSpacing = 8 };
+        volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        volumeRow.Children.Add(_volume);
+        Grid.SetColumn(_volumeValue, 1);
+        volumeRow.Children.Add(_volumeValue);
+        Grid.SetColumn(volumeRow, 1);
+        footer.Children.Add(volumeRow);
+        _volume.ValueChanged += (_, e) =>
+        {
+            if (_updating || Id is not { } vid)
+            {
+                return;
+            }
+            CoreAudio.SetVolume(vid, (int)e.NewValue);
+            _volumeValue.Text = ((int)e.NewValue).ToString();
+            _node.Volume = e.NewValue / 100.0;
+        };
         Grid.SetColumn(_liveDot, 2);
         footer.Children.Add(_liveDot);
 
@@ -114,17 +136,27 @@ public sealed partial class OutputCard : UserControl
         bool selected = d.Id == OutputState.SelectedId;
         _card.BorderBrush = ToneBrushes.Get(selected ? "ToneSelectedBorderBrush" : "ToneCardBorderBrush");
         _card.Background = ToneBrushes.Get(selected ? "ToneSelectedBrush" : "ToneCardBrush");
-        _card.Opacity = d.IsExcluded ? 0.5 : 1;
+        bool disabled = OutputState.IsDisabled(d);
+        bool dim = disabled || d.IsExcluded;
+        _card.Opacity = dim ? 0.5 : 1;
         _name.Text = OutputState.ShortName(d);
         _meta.Text = OutputState.Meta(d);
-        _toggle.IsOn = !d.IsExcluded;
+        _toggle.IsOn = !disabled;
         int volume = CoreAudio.GetVolume(d.Id) ?? 0;
-        _node.Volume = d.IsExcluded ? 0 : volume / 100.0;
+        _node.Volume = dim ? 0 : volume / 100.0;
         _node.IsActive = d.IsOutput;
         _glyph = OutputState.Glyph(d);
-        _stats.Text = d.IsExcluded ? "Excluded" : $"Volume {volume}";
+        _stats.Text = disabled ? "Disabled in Windows" : d.IsExcluded ? "Not used by Tone" : "";
+        bool showVolume = selected && !dim;
+        _volume.Visibility = _volumeValue.Visibility = showVolume ? Visibility.Visible : Visibility.Collapsed;
+        _stats.Visibility = showVolume ? Visibility.Collapsed : Visibility.Visible;
+        if (showVolume)
+        {
+            _volume.Value = volume;
+            _volumeValue.Text = volume.ToString();
+        }
         _liveDot.Visibility = d.IsOutput ? Visibility.Visible : Visibility.Collapsed;
-        int priority = OutputState.Outputs.Where(o => !o.IsExcluded).ToList().FindIndex(o => o.Id == d.Id);
+        int priority = OutputState.Outputs.Where(o => !o.IsExcluded && !OutputState.IsDisabled(o)).ToList().FindIndex(o => o.Id == d.Id);
         _chipText.Text = priority < 0 ? "—" : (priority + 1).ToString();
         AutomationPropertiesHelper(d, priority);
         UpdateHover();
@@ -133,7 +165,7 @@ public sealed partial class OutputCard : UserControl
 
     private void AutomationPropertiesHelper(DeviceInfo d, int priority) =>
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this,
-            $"{d.Name}, {(d.IsExcluded ? "excluded" : "priority " + (priority + 1))}{(d.IsOutput ? ", playing" : "")}");
+            $"{d.Name}, {(priority < 0 ? "disabled" : "priority " + (priority + 1))}{(d.IsOutput ? ", playing" : "")}");
 
     private void UpdateHover()
     {
@@ -147,6 +179,6 @@ public sealed partial class OutputCard : UserControl
         {
             return;
         }
-        OutputState.SetExcluded(id, !_toggle.IsOn);
+        OutputState.SetEnabled(id, _toggle.IsOn);
     }
 }

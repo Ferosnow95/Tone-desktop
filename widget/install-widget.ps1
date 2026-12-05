@@ -7,6 +7,8 @@ $logDir = Join-Path $env:ProgramData 'Tone'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $log = Join-Path $logDir 'widget-install.log'
 function Write-Log([string]$m) { "$(Get-Date -Format s) $m" | Add-Content -Path $log -Encoding utf8 }
+trap { Write-Log "Error: $_"; continue }
+Write-Log "Widget install started from $root as $([Security.Principal.WindowsIdentity]::GetCurrent().Name)"
 
 $cer = Get-ChildItem (Join-Path $root '*.cer') | Select-Object -First 1
 $pkg = Get-ChildItem (Join-Path $root '*.msix'), (Join-Path $root '*.appx') -ErrorAction SilentlyContinue | Select-Object -First 1

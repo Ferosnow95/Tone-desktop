@@ -21,6 +21,12 @@ public sealed class OutputProfile
     /// <summary>AutoEQ correction in dB at <see cref="Eq.IsoBands31"/>.</summary>
     public float[]? AutoEqCorrection { get; set; }
 
+    /// <summary>Preamp applied with AutoEQ (dB, &lt;= 0), through the output gain.</summary>
+    public float AutoEqPreamp { get; set; }
+
+    /// <summary>Equalizer depth: scales the user's EQ curve (0 to 2, 1 = as drawn).</summary>
+    public float EqDepth { get; set; } = 1f;
+
     /// <summary>Tone's own effects after the FxSound chain: Reverb, Crossfeed, Spatial, Compressor, Limiter.</summary>
     public bool[] PostOn { get; set; } = [false, false, false, false, true];
     public float[][] PostParams { get; set; } = PostDefaults();

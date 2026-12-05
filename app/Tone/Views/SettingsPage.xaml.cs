@@ -111,6 +111,17 @@ public sealed partial class SettingsPage : Page, IEngineAware
             ((Button)s).Content = ok ? "Installed" : "Failed";
         });
         Card("Audio driver", driver ? "FxSound Audio Enhancer virtual device is installed." : "Not installed: Tone can't process sound.", reinstall);
+        var widgetButton = Ui.Secondary("Install or repair", async (s, _) =>
+        {
+            var b = (Button)s;
+            b.IsEnabled = false;
+            b.Content = "Installing\u2026";
+            bool ok = await WidgetSetup.InstallAsync();
+            b.Content = ok && await Task.Run(WidgetSetup.IsInstalled) ? "Installed" : "Failed: see widget-install.log";
+            b.IsEnabled = true;
+        });
+        widgetButton.IsEnabled = WidgetSetup.IsAvailable;
+        Card("Xbox Game Bar widget", WidgetSetup.IsAvailable ? "Adds Tone to Game Bar (Win+G). Log: %ProgramData%\\Tone\\widget-install.log" : "Not included in this build.", widgetButton);
         Card("Engine", ToneEngine.IsAvailable ? "Running." : ToneEngine.UnavailableReason, Ui.Value(ToneEngine.IsAvailable ? "On" : "Off"));
         var logs = Ui.Secondary("Open folder", (_, _) => Open(Settings.Folder));
         Card("Logs", "tone.log and settings live in %LOCALAPPDATA%\\Tone.", logs);

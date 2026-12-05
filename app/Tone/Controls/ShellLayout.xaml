@@ -4,10 +4,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- Main shell panel in the centre, details column on Mica to the right. -->
-    <Grid Padding="0,0,8,8" ColumnSpacing="8">
+    <Grid x:Name="Root" Padding="0,0,8,8" ColumnSpacing="8">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="{StaticResource ToneDetailsColumnWidth}" />
+            <ColumnDefinition x:Name="DetailsColumn" Width="{StaticResource ToneDetailsColumnWidth}" />
         </Grid.ColumnDefinitions>
 
         <Border Grid.Column="0"
@@ -35,14 +35,35 @@
                              FontFamily="{StaticResource ToneFont}" FontSize="22" FontWeight="SemiBold"
                              Foreground="{StaticResource ToneLabelBrush}" />
                     </TextBlock>
-                    <ContentPresenter Grid.Column="1" Content="{x:Bind HeaderControls, Mode=OneWay}"
-                                      VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <ContentPresenter Content="{x:Bind HeaderControls, Mode=OneWay}" VerticalAlignment="Center" />
+                        <Button x:Name="ExpandDetails" Visibility="Collapsed" Click="OnToggleDetails" Width="32" Height="32" Padding="0"
+                                Background="Transparent" BorderThickness="0" CornerRadius="6"
+                                ToolTipService.ToolTip="Show details" AutomationProperties.Name="Show details">
+                            <FontIcon Glyph="&#xE8A0;" FontSize="16" Foreground="{StaticResource ToneTextSecondaryBrush}" RenderTransformOrigin="0.5,0.5">
+                                <FontIcon.RenderTransform><ScaleTransform ScaleX="-1" /></FontIcon.RenderTransform>
+                            </FontIcon>
+                        </Button>
+                    </StackPanel>
                 </Grid>
 
                 <ContentPresenter Grid.Row="1" Content="{x:Bind MainContent, Mode=OneWay}" />
             </Grid>
         </Border>
 
-        <ContentPresenter Grid.Column="1" Content="{x:Bind DetailsContent, Mode=OneWay}" />
+        <Grid x:Name="DetailsPane" Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Button HorizontalAlignment="Right" Click="OnToggleDetails" Width="28" Height="28" Padding="0" Margin="0,6,0,0"
+                    Background="Transparent" BorderThickness="0" CornerRadius="6"
+                    ToolTipService.ToolTip="Hide details" AutomationProperties.Name="Hide details">
+                <FontIcon Glyph="&#xE89F;" FontSize="16" Foreground="{StaticResource ToneTextSecondaryBrush}" RenderTransformOrigin="0.5,0.5">
+                    <FontIcon.RenderTransform><ScaleTransform ScaleX="-1" /></FontIcon.RenderTransform>
+                </FontIcon>
+            </Button>
+            <ContentPresenter Grid.Row="1" Content="{x:Bind DetailsContent, Mode=OneWay}" />
+        </Grid>
     </Grid>
 </UserControl>

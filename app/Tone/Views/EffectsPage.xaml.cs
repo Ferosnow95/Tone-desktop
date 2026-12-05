@@ -22,7 +22,12 @@ public sealed partial class EffectsPage : Page, IEngineAware
 
     private readonly SegmentedControl _scope = new() { Segments = "Custom,Link to Global" };
     private readonly Button _copy;
-    private readonly StackPanel _chainStrip = new() { Orientation = Orientation.Horizontal, Spacing = 0 };
+    private readonly ToneSlider _depth = new() { Minimum = 0, Maximum = 200, StepFrequency = 5, Width = 140 };
+    private readonly TextBlock _depthValue = Ui.Value("100%");
+    private readonly ToneSlider _preamp = new() { Minimum = -20, Maximum = 0, StepFrequency = 0.5 };
+    private readonly TextBlock _preampValue = Ui.Value("0.0 dB");
+    private readonly StackPanel _autoEqPick = new() { Spacing = 10 };
+    private readonly StackPanel _autoEqChosen = new() { Spacing = 10 };
     private readonly (ToneToggle Toggle, ToneSlider Slider, TextBlock Value)[] _fx = new (ToneToggle, ToneSlider, TextBlock)[5];
     private readonly SegmentedControl _curve = new() { Segments = string.Join(",", Eq.Curves) };
     private readonly ComboBox _bands = Ui.Select(Eq.BandCounts.Select(b => b.ToString()), 1, 76);
@@ -249,22 +254,29 @@ public sealed partial class EffectsPage : Page, IEngineAware
             BuildEqSliders();
             RefreshControls();
         };
-        var eqHeader = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _curve, _bands } };
+        _depth.ValueChanged += (_, e) =>
+        {
+            if (_updating)
+            {
+                return;
+            }
+            Editing.EqDepth = (float)(e.NewValue / 100.0);
+            _depthValue.Text = $"{e.NewValue:0}%";
+            Edited();
+        };
+        var depthLabel = Ui.Label("Depth");
+        depthLabel.VerticalAlignment = VerticalAlignment.Center;
+        _depth.VerticalAlignment = VerticalAlignment.Center;
+        _depthValue.VerticalAlignment = VerticalAlignment.Center;
+        _depthValue.Width = 44;
+        var eqHeader = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { depthLabel, _depth, _depthValue, _curve, _bands } };
         var eq = Ui.TitledCard("Equalizer", _eqGrid, eqHeader);
 
-        var strip = new ScrollViewer
-        {
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = _chainStrip,
-        };
-        var field = Ui.Card(strip, 18);
-        field.Background = ToneBrushes.Get("ToneShellBrush");
 
         Shell.MainContent = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = new StackPanel { Spacing = 16, Padding = new Thickness(0, 0, 12, 0), Children = { _note, field, grid, Ui.Label("Tone effects"), postGrid, eq } },
+            Content = new StackPanel { Spacing = 16, Padding = new Thickness(0, 0, 12, 0), Children = { _note, Ui.Label("Effects"), grid, postGrid, eq } },
         };
 
         // Details: chain response first (pinned), then AutoEQ and balance.
@@ -317,6 +329,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
             }
             p.AutoEqName = name;
             p.AutoEqCorrection = correction;
+            p.AutoEqPreamp = Eq.SuggestedPreamp(correction);
             p.AutoEqOn = true;
             Edited();
             RefreshControls();
@@ -332,6 +345,39 @@ public sealed partial class EffectsPage : Page, IEngineAware
             Edited();
             RefreshControls();
         };
+        _preamp.ValueChanged += (_, e) =>
+        {
+            if (_updating)
+            {
+                return;
+            }
+            Editing.AutoEqPreamp = (float)e.NewValue;
+            _preampValue.Text = $"{e.NewValue:0.0} dB";
+            Edited();
+        };
+        var hint = Ui.Label("Pick your headphones to load a correction.");
+        hint.TextWrapping = TextWrapping.Wrap;
+        _autoEqPick.Children.Add(_autoEqSearch);
+        _autoEqPick.Children.Add(hint);
+        var chip = new Grid { ColumnSpacing = 10 };
+        chip.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        chip.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _autoEqName.TextWrapping = TextWrapping.Wrap;
+        chip.Children.Add(_autoEqName);
+        Grid.SetColumn(_autoEqOn, 1);
+        chip.Children.Add(_autoEqOn);
+        _autoEqChosen.Children.Add(Ui.Card(chip, 12));
+        _autoEqChosen.Children.Add(Ui.SliderRow("Preamp", _preamp, _preampValue, 60));
+        _autoEqChosen.Children.Add(Ui.Secondary("Change headphones", (_, _) =>
+        {
+            var p = Editing;
+            p.AutoEqName = null;
+            p.AutoEqCorrection = null;
+            p.AutoEqOn = false;
+            Edited();
+            RefreshControls();
+        }));
+
         _balance.ValueChanged += (_, e) =>
         {
             if (_updating)
@@ -354,7 +400,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
                 {
                     Ui.Section("Chain response", graphCard, legend),
                     Ui.Divider(),
-                    Ui.Section("AutoEQ", Ui.Row("Use AutoEQ", _autoEqOn), Ui.Row("Headphones", _autoEqName), _autoEqSearch),
+                    Ui.Section("AutoEQ", _autoEqPick, _autoEqChosen),
                     Ui.Divider(),
                     Ui.Section("Balance", Ui.SliderRow("Balance", _balance, _balanceValue)),
                     Ui.Divider(),
@@ -547,7 +593,14 @@ public sealed partial class EffectsPage : Page, IEngineAware
                 _post[i].Value.Text = FormatPost(i, 0, v);
             }
             _autoEqOn.IsOn = p.AutoEqOn;
-            _autoEqName.Text = p.AutoEqName ?? "None";
+            _autoEqName.Text = p.AutoEqName ?? "";
+            bool chosen = p.AutoEqName != null && p.AutoEqCorrection != null;
+            _autoEqPick.Visibility = chosen ? Visibility.Collapsed : Visibility.Visible;
+            _autoEqChosen.Visibility = chosen ? Visibility.Visible : Visibility.Collapsed;
+            _preamp.Value = p.AutoEqPreamp;
+            _preampValue.Text = $"{p.AutoEqPreamp:0.0} dB";
+            _depth.Value = p.EqDepth * 100;
+            _depthValue.Text = $"{p.EqDepth * 100:0}%";
             _balance.Value = p.Balance;
             _balanceValue.Text = FormatBalance(p.Balance);
 
@@ -569,47 +622,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
     {
         var p = Editing;
         Ui.Plot(_response, Eq.ChainResponse(p, _freqs), GraphW, GraphH, 15);
-        BuildStrip(p);
     }
 
-    private void BuildStrip(OutputProfile p)
-    {
-        _chainStrip.Children.Clear();
-        var steps = new List<(string Name, bool On)>
-        {
-            ("AutoEQ", p.AutoEqOn),
-            ("Equalizer", p.Curve != "Flat" || p.EqGains.Any(g => Math.Abs(g) > 0.01f)),
-            ("Bass", p.EffectOn[4]),
-            ("Fidelity", p.EffectOn[0]),
-            ("Ambience", p.EffectOn[1]),
-            ("Surround", p.EffectOn[2]),
-            ("Dynamic Boost", p.EffectOn[3]),
-            ("Compressor", p.PostOn.Length > 3 && p.PostOn[3]),
-            ("Crossfeed", p.PostOn.Length > 1 && p.PostOn[1]),
-            ("Spatial", p.PostOn.Length > 2 && p.PostOn[2]),
-            ("Reverb", p.PostOn.Length > 0 && p.PostOn[0]),
-            ("Limiter", p.PostOn.Length > 4 && p.PostOn[4]),
-            ("Output", true),
-        };
-        for (int i = 0; i < steps.Count; i++)
-        {
-            var (name, on) = steps[i];
-            if (i > 0)
-            {
-                _chainStrip.Children.Add(new Rectangle { Width = 18, Height = 2, VerticalAlignment = VerticalAlignment.Center, Fill = ToneBrushes.Get(on ? "ToneTextBrush" : "ToneStrongBorderBrush") });
-            }
-            var port = new Ellipse { Width = 10, Height = 10, Stroke = ToneBrushes.Get(on ? "ToneTextBrush" : "ToneStrongBorderBrush"), StrokeThickness = 2 };
-            var label = new TextBlock { Text = name, FontSize = 12, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center, Foreground = ToneBrushes.Get(on ? "ToneTextBrush" : "ToneLabelBrush") };
-            var step = new Border
-            {
-                Background = ToneBrushes.Get(on ? "ToneRaisedBrush" : "ToneCardBrush"),
-                BorderBrush = ToneBrushes.Get("ToneCardBorderBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(10, 6, 10, 6),
-                Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { port, label } },
-            };
-            _chainStrip.Children.Add(step);
-        }
-    }
+
 }

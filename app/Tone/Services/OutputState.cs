@@ -22,6 +22,20 @@ public static class OutputState
 
     public static string? SelectedId { get; private set; }
 
+    /// <summary>Outputs Windows has disabled (shown dimmed, toggle off).</summary>
+    public static HashSet<string> DisabledIds { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Capture endpoints, enabled or disabled in Windows.</summary>
+    public static IReadOnlyList<Endpoint> Inputs { get; private set; } = [];
+
+    /// <summary>Set while the user drags a card, so the periodic refresh doesn't fight the drag.</summary>
+    public static bool Paused { get; set; }
+
+    /// <summary>AutoEQ preamp of the playing chain, combined with the auto-headroom trim in the output gain.</summary>
+    public static float PreampDb { get; private set; }
+
+    public static bool IsDisabled(DeviceInfo d) => DisabledIds.Contains(d.Id);
+
     /// <summary>The output that played before the last switch (for Undo on Overview).</summary>
     public static string? PreviousActiveId { get; private set; }
 
@@ -56,7 +70,7 @@ public static class OutputState
 
     public static void Refresh()
     {
-        if (!ToneEngine.IsAvailable)
+        if (!ToneEngine.IsAvailable || Paused)
         {
             return;
         }
@@ -64,7 +78,24 @@ public static class OutputState
         {
             var all = ToneEngine.GetDevices();
             var outputs = all.Where(d => d.IsConnected).ToList();
-            bool changed = !SameList(outputs, Outputs);
+            // Outputs disabled in Windows aren't known to the engine as connected: list them at the end.
+            DisabledIds.Clear();
+            foreach (var e in Endpoints.List(false).Where(e => !e.Enabled))
+            {
+                DisabledIds.Add(e.Id);
+                if (outputs.All(o => !Endpoints.SameId(o.Id, e.Id)))
+                {
+                    outputs.Add(new DeviceInfo(e.Id, e.FullName, "", 0));
+                }
+            }
+            var inputs = Endpoints.List(true);
+            if (!inputs.SequenceEqual(Inputs))
+            {
+                Inputs = inputs;
+                changed0 = true;
+            }
+            bool changed = changed0 || !SameList(outputs, Outputs);
+            changed0 = false;
             AllDevices = all;
             Outputs = outputs;
 
@@ -75,7 +106,7 @@ public static class OutputState
             }
 
             string? active = ActiveId;
-            if (Settings.Current.Failover && Settings.Current.Power && active == null && outputs.Any(o => !o.IsExcluded))
+            if (Settings.Current.Failover && Settings.Current.Power && active == null && outputs.Any(o => !o.IsExcluded && !IsDisabled(o)))
             {
                 // The playing output went away: move to the next one in priority order.
                 ToneEngine.SelectPreferredOutput();
@@ -101,6 +132,8 @@ public static class OutputState
             Log.Error("Refresh outputs", ex);
         }
     }
+
+    private static bool changed0;
 
     private static bool SameList(IReadOnlyList<DeviceInfo> a, IReadOnlyList<DeviceInfo> b) =>
         a.Count == b.Count && a.Zip(b).All(p => p.First == p.Second);
@@ -183,6 +216,8 @@ public static class OutputState
                 ToneEngine.SetEqBandGain(i, gains[i]);
             }
             ToneEngine.SetBalance(p.Balance);
+            PreampDb = p.AutoEqOn && p.AutoEqCorrection != null ? Math.Clamp(p.AutoEqPreamp, -20f, 0f) : 0f;
+            ToneEngine.SetMasterGain(PreampDb + Headroom.TrimDb);
             for (int i = 0; i < Engine.NativeMethods.PostCount && i < p.PostOn.Length; i++)
             {
                 float[] prm = i < p.PostParams.Length ? p.PostParams[i] : OutputProfile.PostDefaults()[i];
@@ -225,6 +260,8 @@ public static class OutputState
         try
         {
             // Keep disconnected devices where they are; put the connected ones in their new order.
+            var known = new HashSet<string>(AllDevices.Select(d => d.Id), StringComparer.OrdinalIgnoreCase);
+            connectedOrder = connectedOrder.Where(known.Contains).ToList();
             var full = AllDevices.Select(d => d.Id).ToList();
             var connected = new HashSet<string>(connectedOrder);
             var queue = new Queue<string>(connectedOrder);
@@ -245,6 +282,33 @@ public static class OutputState
         {
             Log.Error("Reorder outputs", ex);
         }
+    }
+
+    /// <summary>Enables or disables an endpoint in Windows (outputs and inputs).</summary>
+    public static void SetEnabled(string id, bool enabled)
+    {
+        bool wasActive = Endpoints.SameId(id, ActiveId ?? "");
+        if (!Endpoints.SetEnabled(id, enabled))
+        {
+            return;
+        }
+        try
+        {
+            if (enabled && AllDevices.Any(d => Endpoints.SameId(d.Id, id) && d.IsExcluded))
+            {
+                ToneEngine.SetDeviceExcluded(id, false);
+            }
+            if (!enabled && wasActive)
+            {
+                ToneEngine.SelectPreferredOutput();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Enable output", ex);
+        }
+        changed0 = true;
+        Refresh();
     }
 
     public static void SetExcluded(string id, bool excluded)
@@ -296,7 +360,7 @@ public static class OutputState
     /// <summary>Picks the next non-excluded output after the playing one (tray and hotkey).</summary>
     public static void NextOutput()
     {
-        var usable = Outputs.Where(o => !o.IsExcluded).ToList();
+        var usable = Outputs.Where(o => !o.IsExcluded && !IsDisabled(o)).ToList();
         if (usable.Count == 0)
         {
             return;

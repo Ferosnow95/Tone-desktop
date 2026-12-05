@@ -42,6 +42,8 @@ public sealed partial class MainWindow : Window
         ];
 
         OutputsList.ItemsSource = _outputs;
+        // Even margins: the space under the shell matches the space above it, title bar included.
+        AppTitleBar.SizeChanged += (_, _) => ShellLayout.SetBottomInset(AppTitleBar.ActualHeight);
         OutputState.DevicesChanged += SyncOutputs;
         OutputState.SelectionChanged += SyncSelection;
 
@@ -429,6 +431,11 @@ public sealed partial class MainWindow : Window
             _syncingOutputs = false;
         }
         SyncSelection();
+        RenderInputs();
+        if (SourcesStrip.Visibility == Visibility.Visible)
+        {
+            RenderStrip();
+        }
     }
 
     private void SyncSelection()
@@ -446,11 +453,86 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnOutputDragStarting(object sender, DragItemsStartingEventArgs e) => DragHint.Visibility = Visibility.Visible;
+    private void OnOutputDragStarting(object sender, DragItemsStartingEventArgs e)
+    {
+        OutputState.Paused = true;
+        DragHint.Visibility = Visibility.Visible;
+    }
+
+    private void OnToggleSources(object sender, RoutedEventArgs e)
+    {
+        bool collapse = SourcesPane.Visibility == Visibility.Visible;
+        SourcesPane.Visibility = collapse ? Visibility.Collapsed : Visibility.Visible;
+        SourcesStrip.Visibility = collapse ? Visibility.Visible : Visibility.Collapsed;
+        RenderStrip();
+    }
+
+    private void RenderStrip()
+    {
+        StripIcons.Children.Clear();
+        foreach (var d in OutputState.Outputs)
+        {
+            var b = new Button
+            {
+                Width = 32,
+                Height = 32,
+                Padding = new Thickness(0),
+                CornerRadius = new CornerRadius(16),
+                Background = ToneBrushes.Get("ToneRaisedBrush"),
+                BorderBrush = ToneBrushes.Get(d.IsOutput ? "ToneAccentBrush" : d.Id == OutputState.SelectedId ? "ToneSelectedBorderBrush" : "ToneStrongBorderBrush"),
+                BorderThickness = new Thickness(2),
+                Opacity = OutputState.IsDisabled(d) ? 0.5 : 1,
+                Content = new FontIcon { Glyph = OutputState.Glyph(d), FontSize = 14, Foreground = ToneBrushes.Get("ToneTextBrush") },
+            };
+            ToolTipService.SetToolTip(b, d.Name);
+            string id = d.Id;
+            b.Click += (_, _) => OutputState.Select(id);
+            StripIcons.Children.Add(b);
+        }
+    }
+
+    private void RenderInputs()
+    {
+        InputsPanel.Children.Clear();
+        var inputs = OutputState.Inputs;
+        InputsHeader.Visibility = inputs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var e in inputs)
+        {
+            var toggle = new ToneToggle { IsOn = e.Enabled, VerticalAlignment = VerticalAlignment.Center };
+            ToolTipService.SetToolTip(toggle, "On: enabled in Windows. Off: disabled in Windows.");
+            string id = e.Id;
+            toggle.Toggled += (_, _) => OutputState.SetEnabled(id, toggle.IsOn);
+            var icon = new Border
+            {
+                Width = 32,
+                Height = 32,
+                CornerRadius = new CornerRadius(16),
+                Background = ToneBrushes.Get("ToneRaisedBrush"),
+                BorderBrush = ToneBrushes.Get("ToneStrongBorderBrush"),
+                BorderThickness = new Thickness(1),
+                Child = new FontIcon { Glyph = "\uE720", FontSize = 14, Foreground = ToneBrushes.Get("ToneTextBrush") },
+            };
+            var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Ui.Text(e.Name, "ToneBodyText"), Ui.Label(e.Adapter) } };
+            ((TextBlock)names.Children[0]).Foreground = ToneBrushes.Get("ToneTextBrush");
+            var row = new Grid { ColumnSpacing = 10 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(icon);
+            Grid.SetColumn(names, 1);
+            row.Children.Add(names);
+            Grid.SetColumn(toggle, 2);
+            row.Children.Add(toggle);
+            var card = Ui.Card(row, 10);
+            card.Opacity = e.Enabled ? 1 : 0.5;
+            InputsPanel.Children.Add(card);
+        }
+    }
 
     private void OnOutputDragCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
     {
         DragHint.Visibility = Visibility.Collapsed;
+        OutputState.Paused = false;
         var order = _outputs.Select(o => o.Id).ToList();
         if (!order.SequenceEqual(OutputState.Outputs.Select(o => o.Id)))
         {

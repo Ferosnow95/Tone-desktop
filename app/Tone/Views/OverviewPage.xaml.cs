@@ -231,7 +231,7 @@ public sealed partial class OverviewPage : Page, IEngineAware
     private void OnTick(DispatcherQueueTimer sender, object args)
     {
         Span<float> values = stackalloc float[ToneEngine.SpectrumBands];
-        bool live = ToneEngine.IsAvailable && OutputState.Selected is { IsOutput: true } && ToneEngine.TryGetSpectrum(values);
+        bool live = ToneEngine.IsAvailable && ToneEngine.TryGetSpectrum(values);
         for (int i = 0; i < _bars.Length; i++)
         {
             float target = live ? Math.Clamp(values[i], 0f, 1f) : 0f;
