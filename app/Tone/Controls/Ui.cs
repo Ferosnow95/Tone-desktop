@@ -157,6 +157,4 @@ public static class Ui
         }
         line.Points = pts;
     }
-
-    public static FontWeight SemiBold => FontWeights.SemiBold;
 }
