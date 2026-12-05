@@ -21,6 +21,10 @@ public static class Headroom
     public static float PeakLeft { get; private set; }
     public static float PeakRight { get; private set; }
     public static float HoldDb { get; private set; } = -96;
+    public static float TruePeakDb { get; private set; } = -96;
+    public static float LufsMomentary { get; private set; } = -70;
+    public static float LufsShort { get; private set; } = -70;
+    public static float LimiterReductionDb { get; private set; }
     public static float TrimDb { get; private set; }
     public static List<ClipEvent> Log { get; } = [];
 
@@ -45,10 +49,26 @@ public static class Headroom
             Updated?.Invoke();
             return;
         }
-        var (l, r) = CoreAudio.GetPeaks(active.Id);
+        float l, r;
+        bool engineClip = false;
+        if (ToneEngine.TryGetMeters(out var m))
+        {
+            // Engine meters see the signal after Tone's whole chain, before the device mixer.
+            l = m.PeakLeft;
+            r = m.PeakRight;
+            TruePeakDb = Math.Max(m.TruePeakDb, TruePeakDb - 0.3f);
+            LufsMomentary = m.LufsMomentary;
+            LufsShort = m.LufsShort;
+            LimiterReductionDb = m.GainReductionDb;
+            engineClip = m.ClippedSamples > 0 || m.GainReductionDb > 3f;
+        }
+        else
+        {
+            (l, r) = CoreAudio.GetPeaks(active.Id);
+        }
         PeakLeft = l;
         PeakRight = r;
-        float peakDb = ToDb(Math.Max(l, r));
+        float peakDb = engineClip ? 0f : ToDb(Math.Max(l, r));
         HoldDb = Math.Max(peakDb, HoldDb - 0.3f);
 
         var s = Settings.Current;

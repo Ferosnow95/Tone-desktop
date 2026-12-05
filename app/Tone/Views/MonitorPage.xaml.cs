@@ -18,6 +18,10 @@ public sealed partial class MonitorPage : Page, IEngineAware
     private readonly Rectangle _left = MakeMeter();
     private readonly Rectangle _right = MakeMeter();
     private readonly TextBlock _peak = Ui.Value("-");
+    private readonly TextBlock _truePeak = Ui.Value("-");
+    private readonly TextBlock _lufsM = Ui.Value("-");
+    private readonly TextBlock _lufsS = Ui.Value("-");
+    private readonly TextBlock _gr = Ui.Value("-");
     private readonly StackPanel _log = new() { Spacing = 0 };
     private readonly TextBlock _trim = Ui.Value("0.0 dB");
     private readonly ToneToggle _auto = new();
@@ -62,7 +66,20 @@ public sealed partial class MonitorPage : Page, IEngineAware
         }
 
         var meters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { Meter(_left, "L"), Meter(_right, "R") } };
-        var meterInfo = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Bottom, Children = { Ui.Label("Peak (dBFS)"), _peak } };
+        var meterInfo = new StackPanel
+        {
+            Spacing = 6,
+            MinWidth = 220,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Children =
+            {
+                Ui.Row("Peak", _peak, "ToneLabelText"),
+                Ui.Row("True peak", _truePeak, "ToneLabelText"),
+                Ui.Row("Momentary", _lufsM, "ToneLabelText"),
+                Ui.Row("Short-term", _lufsS, "ToneLabelText"),
+                Ui.Row("Limiter", _gr, "ToneLabelText"),
+            },
+        };
         var meterRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 32, Children = { meters, meterInfo } };
 
         Shell.MainContent = new ScrollViewer
@@ -166,7 +183,11 @@ public sealed partial class MonitorPage : Page, IEngineAware
         _right.Height = MeterHeight * Math.Clamp(Headroom.PeakRight, 0, 1);
         bool hot = Headroom.HoldDb >= Settings.Current.LimiterCeiling;
         _left.Fill = _right.Fill = ToneBrushes.Get(hot ? "ToneClippingBrush" : "ToneTextBrush");
-        _peak.Text = Headroom.HoldDb <= -95 ? "-∞" : $"{Headroom.HoldDb:0.0}";
+        _peak.Text = Headroom.HoldDb <= -95 ? "-∞ dBFS" : $"{Headroom.HoldDb:0.0} dBFS";
+        _truePeak.Text = Headroom.TruePeakDb <= -95 ? "-∞ dBTP" : $"{Headroom.TruePeakDb:0.0} dBTP";
+        _lufsM.Text = Headroom.LufsMomentary <= -69 ? "—" : $"{Headroom.LufsMomentary:0.0} LUFS";
+        _lufsS.Text = Headroom.LufsShort <= -69 ? "—" : $"{Headroom.LufsShort:0.0} LUFS";
+        _gr.Text = $"-{Headroom.LimiterReductionDb:0.0} dB";
         _trim.Text = $"{Headroom.TrimDb:0.0} dB";
         if (Headroom.Log.Count != _logCount)
         {

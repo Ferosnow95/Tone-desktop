@@ -11,6 +11,11 @@ class AudioPassthru;
 
 namespace tone {
 
+// Post-processing hook registered with DfxDsp (post.cpp).
+DfxDspPostProcessFn PostProcessFn();
+void SetPostPower(bool on);
+
+
 // Runs a task on the engine worker thread (the thread that owns AudioPassthru
 // and its COM apartment) and waits for it. The task runs under the engine lock
 // and must not call WithDsp or RunOnWorker. `power` is the current power state.

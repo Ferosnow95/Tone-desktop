@@ -141,6 +141,7 @@ int32_t RunWorker(std::promise<int32_t>& started, bool& signalled)
         return fail("setDspProcessingModule");
     }
     NativeLog("DSP ready");
+    DfxDsp::setPostProcess(tone::PostProcessFn(), nullptr);
 
     // DfxDsp starts with power on, but the worker only pumps processTimer
     // (which starts the processing thread and makes the FxSound device the
@@ -149,6 +150,7 @@ int32_t RunWorker(std::promise<int32_t>& started, bool& signalled)
         bool dsp_on = false;
         Seh([&] { dsp_on = dsp->isPowerOn(); }, &code);
         g_engine.power = dsp_on;
+        tone::SetPostPower(dsp_on);
         NativeLog("initial power %s", dsp_on ? "on" : "off");
     }
 
@@ -190,6 +192,7 @@ int32_t RunWorker(std::promise<int32_t>& started, bool& signalled)
     }
 
     NativeLog("shutting down");
+    DfxDsp::setPostProcess(nullptr, nullptr);
     dsp->powerOn(false);
     g_engine.power = false;
     g_engine.dsp = nullptr;
@@ -296,6 +299,7 @@ int32_t tone_set_power(int32_t on)
     return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
         dsp.powerOn(on != 0);
         g_engine.power = (on != 0);
+        tone::SetPostPower(on != 0);
         if (on == 0) {
             g_engine.restore_pending = true;
         }

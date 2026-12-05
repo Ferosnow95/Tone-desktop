@@ -39,6 +39,20 @@ public sealed partial class EffectsPage : Page, IEngineAware
     private bool _updating;
     private float[] _freqs = [];
 
+    // Tone's own effects after the FxSound chain.
+    private static readonly string[] PostNames = ["Reverb", "Crossfeed", "Spatial", "Compressor", "Limiter"];
+    private static readonly (string Name, float Min, float Max, float Step, string Unit)[][] PostParamInfo =
+    [
+        [("Mix", 0, 1, 0.01f, "%"), ("Size", 0, 1, 0.01f, "%"), ("Damping", 0, 1, 0.01f, "%")],
+        [("Amount", 0, 1, 0.01f, "%")],
+        [("Width", 0, 1, 0.01f, "%")],
+        [("Threshold", -40, 0, 0.5f, "dB"), ("Ratio", 1, 10, 0.1f, ":1"), ("Attack", 1, 100, 1, "ms"), ("Release", 20, 1000, 10, "ms"), ("Makeup", 0, 12, 0.5f, "dB")],
+        [("Release", 10, 500, 5, "ms")],
+    ];
+    private readonly (ToneToggle Toggle, ToneSlider Slider, TextBlock Value)[] _post = new (ToneToggle, ToneSlider, TextBlock)[5];
+    private readonly ComboBox _postPick = Ui.Select(PostNames, 0, 268);
+    private readonly StackPanel _postParams = new() { Spacing = 8 };
+
     public EffectsPage()
     {
         InitializeComponent();
@@ -150,6 +164,59 @@ public sealed partial class EffectsPage : Page, IEngineAware
             };
         }
 
+        var postGrid = new Grid { ColumnSpacing = 12 };
+        for (int i = 0; i < PostNames.Length; i++)
+        {
+            int index = i;
+            postGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var toggle = new ToneToggle();
+            var info = PostParamInfo[i][0];
+            var slider = new ToneSlider { Minimum = index == 4 ? -6 : info.Min, Maximum = index == 4 ? 0 : info.Max, StepFrequency = index == 4 ? 0.1 : info.Step };
+            var value = Ui.Value("");
+            value.HorizontalAlignment = HorizontalAlignment.Right;
+            var name = new TextBlock { Text = PostNames[i], FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = ToneBrushes.Get("ToneTextBrush") };
+            var top = new Grid { ColumnSpacing = 6 };
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            top.Children.Add(name);
+            Grid.SetColumn(toggle, 1);
+            top.Children.Add(toggle);
+            var card = Ui.Card(new StackPanel { Spacing = 12, Children = { top, slider, value } }, 14);
+            card.Tapped += (_, _) => _postPick.SelectedIndex = index;
+            Grid.SetColumn(card, i);
+            postGrid.Children.Add(card);
+            _post[i] = (toggle, slider, value);
+            toggle.Toggled += (_, _) =>
+            {
+                if (_updating)
+                {
+                    return;
+                }
+                Editing.PostOn[index] = toggle.IsOn;
+                Edited();
+                RefreshControls();
+            };
+            slider.ValueChanged += (_, e) =>
+            {
+                if (_updating)
+                {
+                    return;
+                }
+                if (index == 4)
+                {
+                    // The limiter's main control is the ceiling, shared with Monitor.
+                    Settings.Current.LimiterCeiling = (float)e.NewValue;
+                }
+                else
+                {
+                    Editing.PostParams[index][0] = (float)e.NewValue;
+                }
+                value.Text = FormatPost(index, 0, (float)e.NewValue);
+                Edited();
+            };
+        }
+        _postPick.SelectionChanged += (_, _) => BuildPostParams();
+
         // Equalizer.
         _curve.SelectionChanged += (_, _) =>
         {
@@ -197,7 +264,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
         Shell.MainContent = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = new StackPanel { Spacing = 16, Padding = new Thickness(0, 0, 12, 0), Children = { _note, field, grid, eq } },
+            Content = new StackPanel { Spacing = 16, Padding = new Thickness(0, 0, 12, 0), Children = { _note, field, grid, Ui.Label("Tone effects"), postGrid, eq } },
         };
 
         // Details: chain response first (pinned), then AutoEQ and balance.
@@ -290,10 +357,65 @@ public sealed partial class EffectsPage : Page, IEngineAware
                     Ui.Section("AutoEQ", Ui.Row("Use AutoEQ", _autoEqOn), Ui.Row("Headphones", _autoEqName), _autoEqSearch),
                     Ui.Divider(),
                     Ui.Section("Balance", Ui.SliderRow("Balance", _balance, _balanceValue)),
+                    Ui.Divider(),
+                    Ui.Section("Effect settings", _postPick, _postParams),
                 },
             },
         };
         Ui.Plot(_target, Eq.HarmanTarget, GraphW, GraphH, 15);
+    }
+
+    private static string FormatPost(int effect, int param, float v)
+    {
+        if (effect == 4 && param == 0)
+        {
+            return $"{v:0.0} dB";
+        }
+        var info = PostParamInfo[effect][param];
+        return info.Unit == "%" ? $"{v * 100:0}%" : info.Unit == ":1" ? $"{v:0.0}:1" : $"{v:0.#} {info.Unit}";
+    }
+
+    private void BuildPostParams()
+    {
+        _postParams.Children.Clear();
+        int fx = Math.Max(0, _postPick.SelectedIndex);
+        var p = Editing;
+        if (fx == 4)
+        {
+            _postParams.Children.Add(Ui.Label("Always last in the chain. Ceiling is set here or on Monitor."));
+        }
+        var infos = PostParamInfo[fx];
+        for (int i = 0; i < infos.Length; i++)
+        {
+            int param = fx == 4 ? 1 : i;
+            var info = infos[i];
+            var slider = new ToneSlider { Minimum = info.Min, Maximum = info.Max, StepFrequency = info.Step };
+            float current = param < p.PostParams[fx].Length ? p.PostParams[fx][param] : info.Min;
+            slider.Value = current;
+            var value = Ui.Value(FormatPost(fx, i, current));
+            if (fx == 4)
+            {
+                value.Text = $"{current:0} ms";
+            }
+            slider.ValueChanged += (_, e) =>
+            {
+                var prof = Editing;
+                if (param < prof.PostParams[fx].Length)
+                {
+                    prof.PostParams[fx][param] = (float)e.NewValue;
+                }
+                value.Text = fx == 4 ? $"{e.NewValue:0} ms" : FormatPost(fx, param, (float)e.NewValue);
+                Edited();
+                if (param == 0 && fx != 4)
+                {
+                    _updating = true;
+                    _post[fx].Slider.Value = e.NewValue;
+                    _post[fx].Value.Text = FormatPost(fx, 0, (float)e.NewValue);
+                    _updating = false;
+                }
+            };
+            _postParams.Children.Add(Ui.SliderRow(info.Name, slider, value, 72));
+        }
     }
 
     private static string FormatBalance(double db) =>
@@ -412,6 +534,18 @@ public sealed partial class EffectsPage : Page, IEngineAware
             {
                 _eqSliders[i].Value = p.EqGains[i];
             }
+            if (p.PostOn.Length < 5 || p.PostParams.Length < 5)
+            {
+                p.PostOn = [false, false, false, false, true];
+                p.PostParams = OutputProfile.PostDefaults();
+            }
+            for (int i = 0; i < _post.Length; i++)
+            {
+                _post[i].Toggle.IsOn = p.PostOn[i];
+                float v = i == 4 ? Settings.Current.LimiterCeiling : p.PostParams[i][0];
+                _post[i].Slider.Value = v;
+                _post[i].Value.Text = FormatPost(i, 0, v);
+            }
             _autoEqOn.IsOn = p.AutoEqOn;
             _autoEqName.Text = p.AutoEqName ?? "None";
             _balance.Value = p.Balance;
@@ -428,6 +562,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
             _updating = false;
         }
         RefreshDerived();
+        BuildPostParams();
     }
 
     private void RefreshDerived()
@@ -449,6 +584,11 @@ public sealed partial class EffectsPage : Page, IEngineAware
             ("Ambience", p.EffectOn[1]),
             ("Surround", p.EffectOn[2]),
             ("Dynamic Boost", p.EffectOn[3]),
+            ("Compressor", p.PostOn.Length > 3 && p.PostOn[3]),
+            ("Crossfeed", p.PostOn.Length > 1 && p.PostOn[1]),
+            ("Spatial", p.PostOn.Length > 2 && p.PostOn[2]),
+            ("Reverb", p.PostOn.Length > 0 && p.PostOn[0]),
+            ("Limiter", p.PostOn.Length > 4 && p.PostOn[4]),
             ("Output", true),
         };
         for (int i = 0; i < steps.Count; i++)

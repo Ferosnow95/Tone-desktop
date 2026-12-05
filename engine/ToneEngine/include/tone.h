@@ -78,6 +78,39 @@ TONE_API int32_t tone_set_balance(float db);
 TONE_API int32_t tone_set_filter_q(float multiplier);
 
 /*
+ * Post-processing after the FxSound effects (runs on the audio thread).
+ * Parameters per effect:
+ *   TONE_POST_REVERB      [mix 0..1, size 0..1, damping 0..1]
+ *   TONE_POST_CROSSFEED   [amount 0..1]
+ *   TONE_POST_SPATIAL     [width 0..1]
+ *   TONE_POST_COMPRESSOR  [threshold dB, ratio, attack ms, release ms, makeup dB]
+ *   TONE_POST_LIMITER     [ceiling dBFS (<= 0), release ms]
+ */
+#define TONE_POST_REVERB 0
+#define TONE_POST_CROSSFEED 1
+#define TONE_POST_SPATIAL 2
+#define TONE_POST_COMPRESSOR 3
+#define TONE_POST_LIMITER 4
+#define TONE_POST_COUNT 5
+#define TONE_POST_MAX_PARAMS 6
+
+TONE_API int32_t tone_set_post_effect(int32_t effect, int32_t enabled, const float* params, int32_t count);
+
+/* Output meters after the whole chain. Peaks, true peak, clipped samples and gain reduction
+ * are since the previous call; loudness is momentary (400 ms) and short-term (3 s) LUFS. */
+typedef struct ToneMeters {
+    float peak_l;
+    float peak_r;
+    float true_peak_db;
+    float lufs_momentary;
+    float lufs_short;
+    int32_t clipped_samples;
+    float gain_reduction_db;
+} ToneMeters;
+
+TONE_API int32_t tone_get_meters(ToneMeters* meters);
+
+/*
  * Presets. All strings are UTF-16 (wchar_t on Windows). Preset files are ".fac".
  * tone_save_preset writes <dir>\<name>.fac. tone_export_preset writes a copy of
  * a stored preset into dir. tone_import_preset reads the name from an external

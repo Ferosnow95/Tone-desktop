@@ -21,6 +21,19 @@ public sealed class OutputProfile
     /// <summary>AutoEQ correction in dB at <see cref="Eq.IsoBands31"/>.</summary>
     public float[]? AutoEqCorrection { get; set; }
 
+    /// <summary>Tone's own effects after the FxSound chain: Reverb, Crossfeed, Spatial, Compressor, Limiter.</summary>
+    public bool[] PostOn { get; set; } = [false, false, false, false, true];
+    public float[][] PostParams { get; set; } = PostDefaults();
+
+    public static float[][] PostDefaults() =>
+    [
+        [0.25f, 0.5f, 0.5f],
+        [0.5f],
+        [0.5f],
+        [-18f, 3f, 10f, 150f, 3f],
+        [-1f, 80f],
+    ];
+
     public OutputProfile Clone()
     {
         var c = (OutputProfile)MemberwiseClone();
@@ -28,6 +41,8 @@ public sealed class OutputProfile
         c.EffectOn = (bool[])EffectOn.Clone();
         c.EqGains = (float[])EqGains.Clone();
         c.AutoEqCorrection = (float[]?)AutoEqCorrection?.Clone();
+        c.PostOn = (bool[])PostOn.Clone();
+        c.PostParams = PostParams.Select(a => (float[])a.Clone()).ToArray();
         return c;
     }
 }

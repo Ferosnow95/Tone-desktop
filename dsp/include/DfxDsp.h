@@ -32,9 +32,16 @@ struct DfxPreset {
 };
 
 class DfxDspPrivate;
+
+// Tone: optional hook run after DfxDsp has processed a buffer (32-bit float, interleaved).
+// Runs on the audio thread; the callback must not block or allocate.
+typedef void (*DfxDspPostProcessFn)(float* samples, int num_sample_sets, int num_channels, int sample_rate, void* user);
+
 class DfxDsp
 {
 public:
+	static void setPostProcess(DfxDspPostProcessFn fn, void* user);
+
 	enum Effect { Fidelity = 0, Ambience = 1, Surround = 2, DynamicBoost = 3, Bass = 4, NumEffects = 5 };
 
 	DfxDsp();

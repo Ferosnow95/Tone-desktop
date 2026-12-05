@@ -51,6 +51,26 @@ internal static partial class NativeMethods
     [LibraryImport(Dll)]
     public static partial int tone_set_filter_q(float multiplier);
 
+    public const int PostCount = 5;
+
+    [LibraryImport(Dll)]
+    public static unsafe partial int tone_set_post_effect(int effect, int enabled, float* parameters, int count);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ToneMeters
+    {
+        public float PeakLeft;
+        public float PeakRight;
+        public float TruePeakDb;
+        public float LufsMomentary;
+        public float LufsShort;
+        public int ClippedSamples;
+        public float GainReductionDb;
+    }
+
+    [LibraryImport(Dll)]
+    public static partial int tone_get_meters(out ToneMeters meters);
+
     // Equalizer.
     [LibraryImport(Dll)]
     public static partial int tone_get_eq_band_count(out int count);

@@ -149,6 +149,27 @@ public static class ToneEngine
 
     public static void SetEqBandFrequency(int band, float hz) => Check("Set band frequency", NativeMethods.tone_set_eq_band_frequency(band, hz));
 
+    public static unsafe void SetPostEffect(int effect, bool enabled, float[] parameters)
+    {
+        fixed (float* p = parameters)
+        {
+            Check("Set effect", NativeMethods.tone_set_post_effect(effect, enabled ? 1 : 0, p, parameters.Length));
+        }
+    }
+
+    internal static bool TryGetMeters(out NativeMethods.ToneMeters meters)
+    {
+        meters = default;
+        try
+        {
+            return IsAvailable && NativeMethods.tone_get_meters(out meters) == NativeMethods.ToneOk;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return false;
+        }
+    }
+
     public static int GetEqBandCount()
     {
         Check("Get EQ band count", NativeMethods.tone_get_eq_band_count(out int count));

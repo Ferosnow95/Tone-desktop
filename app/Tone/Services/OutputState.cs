@@ -183,6 +183,17 @@ public static class OutputState
                 ToneEngine.SetEqBandGain(i, gains[i]);
             }
             ToneEngine.SetBalance(p.Balance);
+            for (int i = 0; i < Engine.NativeMethods.PostCount && i < p.PostOn.Length; i++)
+            {
+                float[] prm = i < p.PostParams.Length ? p.PostParams[i] : OutputProfile.PostDefaults()[i];
+                bool on = p.PostOn[i];
+                if (i == 4)
+                {
+                    // The limiter always sits last; its ceiling follows Monitor's setting.
+                    prm = [Math.Min(0f, Settings.Current.LimiterCeiling), prm.Length > 1 ? prm[1] : 80f];
+                }
+                ToneEngine.SetPostEffect(i, on, prm);
+            }
         }
         catch (Exception ex)
         {

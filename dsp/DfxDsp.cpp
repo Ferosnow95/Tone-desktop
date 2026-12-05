@@ -20,6 +20,23 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 #include "DfxDsp.h"
 #include "u_DfxDsp.h"
+#include <atomic>
+
+// Tone post-process hook (see DfxDsp.h).
+namespace
+{
+	std::atomic<DfxDspPostProcessFn> g_post_process{ nullptr };
+	std::atomic<void*> g_post_process_user{ nullptr };
+	std::atomic<int> g_post_bps{ 0 };
+	std::atomic<int> g_post_nch{ 0 };
+	std::atomic<int> g_post_srate{ 0 };
+}
+
+void DfxDsp::setPostProcess(DfxDspPostProcessFn fn, void* user)
+{
+	g_post_process_user.store(user);
+	g_post_process.store(fn);
+}
 
 DfxDsp::DfxDsp()
 {
@@ -99,6 +116,9 @@ int DfxDsp::setSignalFormat(int i_bps, int i_nch, int i_srate, int i_valid_bits)
 		return OKAY;
 	} else
 	{
+		g_post_bps.store(i_bps);
+		g_post_nch.store(i_nch);
+		g_post_srate.store(i_srate);
 		return data_->setSignalFormat(i_bps, i_nch, i_srate, i_valid_bits);
 	}
 }
@@ -111,7 +131,13 @@ int DfxDsp::processAudio(short int *si_input_samples, short int *si_output_sampl
 	}
 	else
 	{
-		return data_->processAudio(si_input_samples, si_output_samples, i_num_sample_sets, i_check_for_duplicate_buffers);
+		int result = data_->processAudio(si_input_samples, si_output_samples, i_num_sample_sets, i_check_for_duplicate_buffers);
+		DfxDspPostProcessFn fn = g_post_process.load();
+		if (fn != nullptr && g_post_bps.load() == 32 && g_post_nch.load() > 0)
+		{
+			fn(reinterpret_cast<float*>(si_output_samples), i_num_sample_sets, g_post_nch.load(), g_post_srate.load(), g_post_process_user.load());
+		}
+		return result;
 	}
 }
 
