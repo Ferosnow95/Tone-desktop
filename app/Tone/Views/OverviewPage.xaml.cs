@@ -177,7 +177,8 @@ public sealed partial class OverviewPage : Page, IEngineAware
             _recent.Children.Clear();
             if (OutputState.PreviousActiveId is { } prev && OutputState.LastSwitch is { } when)
             {
-                _recent.Children.Add(Ui.Text($"{OutputState.NameOf(prev)} → {OutputState.ActiveId is { } act ? OutputState.NameOf(act) : "none"}"));
+                string now = OutputState.ActiveId is { } act ? OutputState.NameOf(act) : "none";
+                _recent.Children.Add(Ui.Text(OutputState.NameOf(prev) + " \u2192 " + now));
                 _recent.Children.Add(Ui.Label(when.ToString("t")));
                 if (OutputState.Outputs.Any(o => o.Id == prev && !o.IsExcluded))
                 {
