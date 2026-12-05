@@ -1,0 +1,9 @@
+<Page
+    x:Class="ToneGameBar.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="Transparent">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="Root" Spacing="12" Padding="16" />
+    </ScrollViewer>
+</Page>

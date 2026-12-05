@@ -174,6 +174,7 @@ public sealed partial class MainWindow : Window
                     StartProcessing();
                     OutputState.Start(DispatcherQueue);
                     Headroom.Start(DispatcherQueue);
+                    LocalApi.Start(DispatcherQueue);
                     SyncOutputs();
                     EngineStarted?.Invoke();
                 }
