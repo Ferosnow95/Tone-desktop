@@ -91,6 +91,12 @@ public static class Updater
             Log.Info($"Update check: current {CurrentVersion}, latest {version}");
             return Core.Versions.Newer(version, CurrentVersion, IsTestBuild) ? info : null;
         }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            // offline or rate limited: nothing is wrong with Tone, and the next start asks again
+            Log.Info("Update check could not reach GitHub: " + ex.Message);
+            return null;
+        }
         catch (Exception ex)
         {
             Log.Error("Update check", ex);
