@@ -44,7 +44,7 @@ LVPSA_RETURN LVPSA_Init(pLVPSA_Handle_t* phInstance, LVPSA_InitParams_t* pInitPa
     LVPSA_InstancePr_t* pLVPSA_Inst;
     LVPSA_RETURN errorCode = LVPSA_OK;
     LVM_UINT32 ii;
-    extern LVM_FLOAT LVPSA_Float_GainTable[];
+    extern const LVM_FLOAT LVPSA_Float_GainTable[];
     LVM_UINT32 BufferLength = 0;
 
     /* Set the instance handle if not already initialised */

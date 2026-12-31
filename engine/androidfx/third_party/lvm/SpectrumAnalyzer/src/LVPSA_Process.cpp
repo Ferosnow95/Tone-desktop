@@ -62,7 +62,7 @@ LVPSA_RETURN LVPSA_Process(pLVPSA_Handle_t hInstance, LVM_FLOAT* pLVPSA_InputSam
     LVM_FLOAT* pScratch;
     LVM_INT16 ii;
     LVM_INT32 AudioTimeInc;
-    extern LVM_UINT32 LVPSA_SampleRateInvTab[];
+    extern const LVM_UINT32 LVPSA_SampleRateInvTab[];
     LVM_UINT8* pWrite_Save; /* Position of the write pointer
                                at the beginning of the process  */
 

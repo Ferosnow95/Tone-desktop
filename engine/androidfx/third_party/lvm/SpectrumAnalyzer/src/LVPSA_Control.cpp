@@ -151,9 +151,9 @@ LVPSA_RETURN LVPSA_ApplyNewSettings(LVPSA_InstancePr_t* pInst) {
     LVM_UINT16 ii;
     LVM_UINT16 Freq;
     LVPSA_ControlParams_t Params;
-    extern LVM_INT16 LVPSA_nSamplesBufferUpdate[];
-    extern LVM_UINT32 LVPSA_SampleRateTab[];
-    extern LVM_UINT16 LVPSA_DownSamplingFactor[];
+    extern const LVM_INT16 LVPSA_nSamplesBufferUpdate[];
+    extern const LVM_UINT32 LVPSA_SampleRateTab[];
+    extern const LVM_UINT16 LVPSA_DownSamplingFactor[];
 
     if (pInst == 0) {
         return (LVPSA_ERROR_NULLADDRESS);
@@ -234,7 +234,7 @@ LVPSA_RETURN LVPSA_ApplyNewSettings(LVPSA_InstancePr_t* pInst) {
 /*                                                                                  */
 /************************************************************************************/
 LVPSA_RETURN LVPSA_SetBPFiltersType(LVPSA_InstancePr_t* pInst, LVPSA_ControlParams_t* pParams) {
-    extern LVM_UINT32 LVPSA_SampleRateTab[]; /* Sample rate table */
+    extern const LVM_UINT32 LVPSA_SampleRateTab[]; /* Sample rate table */
     LVM_UINT16 ii;                           /* Filter band index */
     LVM_UINT32 fs = (LVM_UINT32)LVPSA_SampleRateTab[(LVM_UINT16)pParams->Fs]; /* Sample rate */
     LVM_UINT32 fc;     /* Filter centre frequency */
@@ -367,10 +367,10 @@ LVPSA_RETURN LVPSA_SetQPFCoefficients(LVPSA_InstancePr_t* pInst, LVPSA_ControlPa
     LVM_UINT16 ii;
     LVM_Fs_en Fs = pParams->Fs;
     QPD_FLOAT_Coefs* pCoefficients;
-    extern QPD_FLOAT_Coefs LVPSA_QPD_Float_Coefs[];
+    extern const QPD_FLOAT_Coefs LVPSA_QPD_Float_Coefs[];
 
-    pCoefficients =
-            &LVPSA_QPD_Float_Coefs[(pParams->LevelDetectionSpeed * LVPSA_NR_SUPPORTED_RATE) + Fs];
+    pCoefficients = const_cast<QPD_FLOAT_Coefs*>(
+            &LVPSA_QPD_Float_Coefs[(pParams->LevelDetectionSpeed * LVPSA_NR_SUPPORTED_RATE) + Fs]);
 
     for (ii = 0; ii < pInst->nRelevantFilters; ii++) {
         LVPSA_QPD_Init_Float(&pInst->pQPD_States[ii], &pInst->pQPD_Taps[ii], pCoefficients);
@@ -414,8 +414,8 @@ LVPSA_RETURN LVPSA_SetQPFCoefficients(LVPSA_InstancePr_t* pInst, LVPSA_ControlPa
 /****************************************************************************************/
 LVPSA_RETURN LVPSA_BPSinglePrecCoefs(LVM_UINT16 Fs, LVPSA_FilterParam_t* pFilterParams,
                                      BP_FLOAT_Coefs_t* pCoefficients) {
-    extern LVM_FLOAT LVPSA_Float_TwoPiOnFsTable[];
-    extern LVM_FLOAT LVPSA_Float_CosCoef[];
+    extern const LVM_FLOAT LVPSA_Float_TwoPiOnFsTable[];
+    extern const LVM_FLOAT LVPSA_Float_CosCoef[];
 
     /*
      * Intermediate variables and temporary values
@@ -524,8 +524,8 @@ LVPSA_RETURN LVPSA_BPSinglePrecCoefs(LVM_UINT16 Fs, LVPSA_FilterParam_t* pFilter
 /****************************************************************************************/
 LVPSA_RETURN LVPSA_BPDoublePrecCoefs(LVM_UINT16 Fs, LVPSA_FilterParam_t* pFilterParams,
                                      BP_FLOAT_Coefs_t* pCoefficients) {
-    extern LVM_FLOAT LVPSA_Float_TwoPiOnFsTable[];
-    extern LVM_FLOAT LVPSA_Float_DPCosCoef[];
+    extern const LVM_FLOAT LVPSA_Float_TwoPiOnFsTable[];
+    extern const LVM_FLOAT LVPSA_Float_DPCosCoef[];
 
     /*
      * Intermediate variables and temporary values

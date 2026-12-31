@@ -113,9 +113,9 @@
 
 LVEQNB_ReturnStatus_en LVEQNB_SinglePrecCoefs(LVM_UINT16 Fs, LVEQNB_BandDef_t* pFilterDefinition,
                                               PK_FLOAT_Coefs_t* pCoefficients) {
-    extern LVM_FLOAT LVEQNB_GainTable[];
-    extern LVM_FLOAT LVEQNB_TwoPiOnFsTable[];
-    extern LVM_FLOAT LVEQNB_DTable[];
+    extern const LVM_FLOAT LVEQNB_GainTable[];
+    extern const LVM_FLOAT LVEQNB_TwoPiOnFsTable[];
+    extern const LVM_FLOAT LVEQNB_DTable[];
 
     /*
      * Get the filter definition

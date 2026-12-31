@@ -27,7 +27,8 @@ LVM library (`third_party/lvm`, otherwise as published; `Android.bp` and tests l
 - filters are reused when settings change (`resetBiquad`), so that nothing is allocated while
   processing;
 - `Common/lib/LVM_Types.h` includes `<map>`;
-- two variable length arrays have a fixed size, and `__builtin_ctz` is written out (MSVC).
+- two variable length arrays have a fixed size, and `__builtin_ctz` is written out (MSVC);
+- local `extern` declarations of the constant tables say `const`, as their definitions do (MSVC links by it).
 
 Ported into `src/` (see the header of each file):
 
