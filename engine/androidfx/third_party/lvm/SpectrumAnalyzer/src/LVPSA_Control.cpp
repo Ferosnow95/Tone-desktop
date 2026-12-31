@@ -151,7 +151,7 @@ LVPSA_RETURN LVPSA_ApplyNewSettings(LVPSA_InstancePr_t* pInst) {
     LVM_UINT16 ii;
     LVM_UINT16 Freq;
     LVPSA_ControlParams_t Params;
-    extern const LVM_INT16 LVPSA_nSamplesBufferUpdate[];
+    extern const LVM_UINT16 LVPSA_nSamplesBufferUpdate[];
     extern const LVM_UINT32 LVPSA_SampleRateTab[];
     extern const LVM_UINT16 LVPSA_DownSamplingFactor[];
 
