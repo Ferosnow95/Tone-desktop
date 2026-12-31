@@ -63,11 +63,13 @@
         </Style>
     </UserControl.Resources>
 
-    <Border Background="{StaticResource ToneBaseBrush}"
-            BorderBrush="{StaticResource ToneBorderBrush}"
-            BorderThickness="1"
-            CornerRadius="{StaticResource ToneRadius}"
-            Padding="3">
-        <StackPanel x:Name="Host" Orientation="Horizontal" Spacing="2" />
-    </Border>
+    <!-- The 1 px frame takes no room of its own: a border in the layout is rounded to 1 or 2 pixels at 150 %,
+         which left the gaps around the chosen segment uneven. -->
+    <Grid>
+        <Border Background="{StaticResource ToneBaseBrush}"
+                BorderBrush="{StaticResource ToneBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource ToneRadius}" />
+        <StackPanel x:Name="Host" Margin="4" Orientation="Horizontal" Spacing="2" />
+    </Grid>
 </UserControl>

@@ -140,9 +140,18 @@ internal static partial class Pixels
         Thread.Sleep(500);
         var card = a.Id("card:vbass").BoundingRectangle;
         using var rest = Shot(card);
-        PointAt(card.Left + card.Width / 3, card.Top + card.Height / 2);
-        Thread.Sleep(800);
-        using var hover = Shot(card);
+        // the first real pointer input of a session can be swallowed, so it comes in again until the card answers
+        Bitmap? lit = null;
+        for (var attempt = 0; attempt < 5 && (lit == null || Light(lit.GetPixel(2, card.Height / 2)) - Light(rest.GetPixel(2, card.Height / 2)) < 5); attempt++)
+        {
+            Away();
+            Thread.Sleep(200);
+            PointAt(card.Left + card.Width / 3, card.Top + card.Height / 2);
+            Thread.Sleep(800);
+            lit?.Dispose();
+            lit = Shot(card);
+        }
+        using var hover = lit!;
         foreach (var (where, x, y) in new[] { ("left", 1, card.Height / 2), ("right", card.Width - 2, card.Height / 2), ("top", card.Width / 2, 1), ("bottom", card.Width / 2, card.Height - 2) })
         {
             var change = Light(hover.GetPixel(x, y)) - Light(rest.GetPixel(x, y));

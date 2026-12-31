@@ -19,7 +19,7 @@ public sealed partial class SegmentedControl : UserControl
     public SegmentedControl()
     {
         InitializeComponent();
-        // 1 px frame and 3 px inside it around 28 px segments
+        // 4 px around 28 px segments, the outermost of them the frame
         Height = Ui.ControlHeight;
     }
 
