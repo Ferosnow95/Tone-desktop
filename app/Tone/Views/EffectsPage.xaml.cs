@@ -52,6 +52,9 @@ public sealed partial class EffectsPage : Page, IEngineAware
     {
         InitializeComponent();
         _detailScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _details };
+        AutomationProperties.SetAutomationId(_detailScroll, "details");
+        AutomationProperties.SetName(_detailScroll, "Effect settings");
+        AutomationProperties.SetAutomationId(_detailSwitch, "detail-on");
         Build();
         Loaded += (_, _) =>
         {
@@ -79,6 +82,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
         Shell.HeaderControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _scope, _copy } };
 
         AutomationProperties.SetName(_shape, "Curve");
+        AutomationProperties.SetAutomationId(_original, "original");
         _shape.SelectionChanged += (_, _) => SetShape((EqShape)_shape.SelectedIndex);
         AutomationProperties.SetName(_depth.Slider, "Depth");
         _depth.ValueChanged += (_, e) =>
@@ -160,6 +164,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
             Live.Edit(p => p.With(s_group == 1 ? Toggle.Space : Toggle.Tone, on));
         };
         _preamp.Click += (_, _) => LowerOrUndo();
+        AutomationProperties.SetAutomationId(_preamp, "preamp");
         var groupRow = new Grid { ColumnSpacing = 12 };
         foreach (var w in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto })
         {
@@ -240,6 +245,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
         }
         _graph.Comparing = on;
         SessionHost.Session?.Compare(on);
+        AutomationProperties.SetItemStatus(_original, on ? "Playing the original" : "");
         _original.Background = ToneBrushes.Get(on ? "ToneRaisedBrush" : "ToneTransparentBrush");
     }
 
@@ -350,6 +356,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
             trouble.MaxLines = 2;
             var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { title, value, trouble } };
             var open = Form.RowButton(texts, () => Select(effect), effect.Title);
+            AutomationProperties.SetAutomationId(open, "card:" + effect.Id);
             open.Padding = new Thickness(0);
             open.VerticalAlignment = VerticalAlignment.Stretch;
             ToneToggle? toggle = null;
@@ -361,6 +368,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
             {
                 toggle = new ToneToggle { VerticalAlignment = VerticalAlignment.Center };
                 AutomationProperties.SetName(toggle, effect.Title);
+                AutomationProperties.SetAutomationId(toggle, "on:" + effect.Id);
                 toggle.Toggled += (_, _) =>
                 {
                     s_selected[s_group] = effect.Id;
@@ -544,7 +552,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
             _before = null;
             Live.Edit(p => p with { Capture = p.Capture with { TrimDb = old.TrimDb, TrimOn = old.TrimOn } });
         }
-        SessionHost.Session?.ResetMeters();
+        Live.ResetMeters();
         UpdatePreamp();
     }
 }

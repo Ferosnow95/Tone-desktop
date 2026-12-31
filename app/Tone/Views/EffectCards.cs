@@ -17,8 +17,8 @@ internal static class Effects
 {
     public static readonly string[] Groups = ["Tone", "Space", "Dynamics"];
 
-    /// <summary>The added delay of the multiband compander at every setting, as measured on the engine.</summary>
-    private const int CompanderDelayMs = 46;
+    /// <summary>The delay the multiband compander adds, as the engine measured it; null before the engine runs.</summary>
+    private static int? CompanderDelayMs => Live.State?.Chain is { CompanderFrames: > 0 } c ? (int)Math.Round(c.CompanderFrames * 1000.0 / c.Rate) : null;
 
     private static Profile P => Live.Profile;
     private static ToneConfig T => P.Tone;
@@ -165,7 +165,7 @@ internal static class Effects
             }),
         new("compander", "Multiband compander", "Seven bands: below zero evens a band out, above zero adds punch.", Compander,
             () => Fx.Compander.On, on => SetFx(x => x with { Compander = x.Compander with { On = on } }, true),
-            () => $"{CompanderDelayMs} ms delay", () => Live.Trouble(FxId.Compander)),
+            () => CompanderDelayMs is { } ms ? $"{ms} ms delay" : "Adds delay", () => Live.Trouble(FxId.Compander)),
         new("tube", "Vacuum tube", "Soft, even harmonics.", f =>
                 f.Slider("Drive", TubeConfig.Min, TubeConfig.Max, 0.5, Fx.Tube.DriveDb, v => Fmt.Db1((float)v), v => SetFx(x => x with { Tube = x.Tube with { DriveDb = (float)v } })),
             () => Fx.Tube.On, on => SetFx(x => x with { Tube = x.Tube with { On = on } }, true), () => Fmt.Db1(Fx.Tube.DriveDb),
@@ -366,7 +366,7 @@ internal static class Effects
     {
         var c = Fx.Compander;
         void Set(Func<CompanderConfig, CompanderConfig> g, bool rebuild = false) => SetFx(x => x with { Compander = g(x.Compander) }, rebuild);
-        f.Note($"Adds about {CompanderDelayMs} ms of delay. Turn it off for games and video calls.", "ToneTextSecondaryBrush");
+        f.Note($"Adds {(CompanderDelayMs is { } ms ? $"about {ms} ms of " : "")}delay. Turn it off for games and video calls.", "ToneTextSecondaryBrush");
         for (var i = 0; i < c.Freqs.Count && i < c.Gains.Count; i++)
         {
             var band = i;
@@ -436,6 +436,8 @@ internal static class Effects
 
     /// <summary>The script whose parameters are open.</summary>
     private static string s_open = "";
+    /// <summary>A script moved with the keyboard, whose row takes the focus again once the list is rebuilt.</summary>
+    private static string? s_focus;
 
     private static void Scripts(Form f)
     {
@@ -478,14 +480,21 @@ internal static class Effects
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(10, 6, 4, 6),
             };
-            list.Items.Add(new ListViewItem
+            var row = new ListViewItem
             {
                 Content = cards[r.Id],
                 Tag = r.Id,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Padding = new Thickness(0, 0, 0, 6),
                 MinHeight = 0,
-            });
+            };
+            AutomationProperties.SetName(row, Name(r.Id));
+            if (r.Id == s_focus)
+            {
+                s_focus = null;
+                row.Loaded += (_, _) => row.Focus(FocusState.Keyboard);
+            }
+            list.Items.Add(row);
         }
         list.SelectedIndex = l.Stack.Select(x => x.Id).ToList().IndexOf(s_open);
         list.SelectionChanged += (_, _) =>
@@ -510,6 +519,7 @@ internal static class Effects
             if (alt && by != 0 && s_open.Length > 0)
             {
                 e.Handled = true;
+                s_focus = s_open;
                 Change(c => c.Move(s_open, by));
             }
         };

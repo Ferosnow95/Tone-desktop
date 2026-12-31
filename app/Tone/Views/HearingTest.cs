@@ -149,7 +149,7 @@ internal static class HearingTest
             wait.Stop();
             player.Stop();
         };
-        if (App.Demo)
+        if (App.DemoPage == "hearing")
         {
             say.Visibility = Visibility.Collapsed;
             running.Visibility = skip.Visibility = Visibility.Visible;

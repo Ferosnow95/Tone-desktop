@@ -95,7 +95,8 @@ public sealed class HearingTonePlayer(string deviceId) : IDisposable
                     Thread.Sleep(10);
                 }
             }
-            catch (Exception e) when (e is COMException or InvalidCastException)
+            // an id Windows does not know throws ArgumentException, which would end the program from this thread
+            catch (Exception e) when (e is COMException or InvalidCastException or ArgumentException)
             {
                 ReassertLog.Add("hearing", null, null, "the test tone could not be played", e.Message);
             }

@@ -38,6 +38,7 @@ struct ChainStatus {
     uint32_t missed_blocks;
     float load_percent;
     int delay_frames;  // of the FIFO and the engine's limiter and resampler together
+    int compander_frames;  // added by the compander while it is on, measured when the engine was built
 };
 
 class Chain {
@@ -98,6 +99,7 @@ private:
         int delay_plain;
         tone_afx* afx;  // null above 192 kHz
         bool dynamics = false;  // on: the only session effect that delays
+        int compander = 0;      // the compander's own delay in frames
     };
 
     int EngineDelay(const Engine& engine) const;
@@ -109,7 +111,8 @@ private:
     void Finish(const float* mixed) noexcept;
     void Builder();
     void Build(int rate);
-    int MeasureDelay(ToneJdsp* handle);
+    int MeasureDelay(ToneJdsp* handle, int blocks = 16);
+    int MeasureCompander(int rate, int without);
     void Delayed(const float* history, int delay, float* out) const noexcept;
 
     JdspApi api_;

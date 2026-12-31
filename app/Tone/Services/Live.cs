@@ -177,6 +177,16 @@ public static class Live
         }
     }
 
+    public static void ResetMeters()
+    {
+        if (App.Demo)
+        {
+            Demo.ResetMeters();
+            return;
+        }
+        SessionHost.Session?.ResetMeters();
+    }
+
     public static void SetState(SessionState state)
     {
         State = state;

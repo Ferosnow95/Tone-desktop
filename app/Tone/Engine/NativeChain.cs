@@ -5,7 +5,8 @@ namespace Tone.Engine;
 
 /// <summary>What the chain says about itself, for the interface.</summary>
 public sealed record ChainInfo(
-    int Rate, int Channels, bool Ready, bool EngineMissing, bool Invalid, int MissedBlocks, float LoadPercent, int DelayFrames);
+    int Rate, int Channels, bool Ready, bool EngineMissing, bool Invalid, int MissedBlocks, float LoadPercent, int DelayFrames,
+    int CompanderFrames = 0);
 
 /// <summary>The native chain over tone_chain_*. Every call belongs to one control thread.</summary>
 public sealed unsafe partial class NativeChain : INativeChain
@@ -20,7 +21,7 @@ public sealed unsafe partial class NativeChain : INativeChain
         public uint Generation;
         public int Rate, Channels, EngineReady, EngineError, Invalid, MissedBlocks;
         public float LoadPercent;
-        public int DelayFrames;
+        public int DelayFrames, CompanderFrames;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -97,7 +98,7 @@ public sealed unsafe partial class NativeChain : INativeChain
     public ChainInfo Read()
     {
         if (tone_chain_status(out var s) != Ok) return new ChainInfo(48000, 2, false, false, false, 0, 0, 0);
-        return new ChainInfo(s.Rate, s.Channels, s.EngineReady != 0, s.EngineError != 0, s.Invalid != 0, s.MissedBlocks, s.LoadPercent, s.DelayFrames);
+        return new ChainInfo(s.Rate, s.Channels, s.EngineReady != 0, s.EngineError != 0, s.Invalid != 0, s.MissedBlocks, s.LoadPercent, s.DelayFrames, s.CompanderFrames);
     }
 
     public ChainStatus Status() => tone_chain_status(out var s) == Ok

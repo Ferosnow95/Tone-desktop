@@ -234,19 +234,6 @@
                 </ListView>
                 <TextBlock x:Name="InputsHeader" Grid.Row="2" Text="Inputs" Style="{StaticResource ToneCardTitleText}" Margin="0,8,0,10" />
                 <StackPanel x:Name="InputsPanel" Grid.Row="3" Spacing="8" />
-                <Border x:Name="SwitchNotice" Grid.Row="4" VerticalAlignment="Bottom" Margin="0,0,0,10" Padding="12,8"
-                        Background="{StaticResource ToneCardBrush}" BorderBrush="{StaticResource ToneCardBorderBrush}"
-                        BorderThickness="1" CornerRadius="{StaticResource ToneRadius}" Visibility="Collapsed"
-                        AutomationProperties.LiveSetting="Polite">
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="SwitchText" Style="{StaticResource ToneBodyText}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Content="Undo" Click="OnUndoSwitch" />
-                    </Grid>
-                </Border>
                 <TextBlock x:Name="DragHint" Grid.Row="5" Text="Top plays first" Style="{StaticResource ToneLabelText}"
                            HorizontalAlignment="Center" Margin="0,0,0,16" Visibility="Collapsed" />
             </Grid>
@@ -259,6 +246,20 @@
                 <InfoBar x:Name="EngineBar" Severity="Warning" IsOpen="False" IsClosable="True"
                          Title="Audio engine unavailable" Margin="0,0,8,8" />
                 <Frame x:Name="ContentFrame" Grid.Row="1" />
+                <!-- beside the Outputs column, so it shows while that column is folded too -->
+                <Border x:Name="SwitchNotice" Grid.RowSpan="2" VerticalAlignment="Bottom" HorizontalAlignment="Left" Width="240" Margin="0,0,0,16" Padding="12,8"
+                        Background="{StaticResource ToneCardBrush}" BorderBrush="{StaticResource ToneCardBorderBrush}"
+                        BorderThickness="1" CornerRadius="{StaticResource ToneRadius}" Visibility="Collapsed"
+                        AutomationProperties.LiveSetting="Polite">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="SwitchText" Style="{StaticResource ToneBodyText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="Undo" Click="OnUndoSwitch" />
+                    </Grid>
+                </Border>
             </Grid>
         </Grid>
     </Grid>

@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 
@@ -32,6 +33,15 @@ public sealed partial class SegmentedControl : UserControl
     {
         get => (int)GetValue(SelectedIndexProperty);
         set => SetValue(SelectedIndexProperty, value);
+    }
+
+    // keeps the control's name ("Curve", "This output") around its segments for screen readers
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed partial class Peer(SegmentedControl owner) : FrameworkElementAutomationPeer(owner)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
+        protected override string GetClassNameCore() => nameof(SegmentedControl);
     }
 
     private void Rebuild()

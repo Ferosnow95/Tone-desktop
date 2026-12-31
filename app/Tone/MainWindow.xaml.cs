@@ -107,6 +107,11 @@ public sealed partial class MainWindow : Window
         }
         SwitchText.Text = $"Switched to {OutputState.ShortName(now)}";
         SwitchNotice.Visibility = Visibility.Visible;
+        // the bar is only seen while Tone is in front
+        if (!IsActive || !AppWindow.IsVisible)
+        {
+            Notify.Show("Output changed", SwitchText.Text);
+        }
         _switchTimer.Stop();
         _switchTimer.Start();
     }

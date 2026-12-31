@@ -426,7 +426,12 @@ static void CompanderDelay(const JdspApi* api)
     size_t peak = 0;
     for (size_t f = 0; f < out.size() / 2; f++)
         if (std::fabs(out[2 * f]) > std::fabs(out[2 * peak])) peak = f;
-    std::printf("       with the compander alone the delay is %.2f ms\n", (double(peak) - 1000) / 48.0);
+    const double ms = (double(peak) - 1000) / 48.0;
+    const double reported = chain.Status().compander_frames / 48.0;
+    std::printf("       with the compander alone the delay is %.2f ms\n", ms);
+    // the measured figure leaves out the chain's own block
+    Check(std::fabs(chain.Status().delay_frames / 48.0 + reported - ms) < 0.5, "the status reports the compander's delay",
+          F("(%.2f ms)", reported));
 }
 
 static void Heavy(const JdspApi* api)

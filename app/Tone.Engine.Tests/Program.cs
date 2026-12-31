@@ -54,6 +54,7 @@ if (only.Length == 0)
     // ---------------------------------------------------------------- everything at once
     Console.WriteLine();
     Console.WriteLine($"{"everything on",-30} {"delay ms",9} {"CPU % of a core",16}  result");
+    var without = new Dictionary<int, double>();
     foreach (var compander in new[] { false, true })
         foreach (var rate in new[] { 44100, 48000, 96000, 192000 })
         {
@@ -85,11 +86,16 @@ if (only.Length == 0)
             // the compander's analysis window adds about 40 ms in the sound engine, as on Android: held where it is
             var known = rate switch { 44100 => 62.0, 48000 => 57.7, 96000 => 60.4, _ => 61.8 };
             var inTime = compander ? Math.Abs(delay - known) <= 3 : delay >= 0 && delay < 40;
+            // what the interface shows for the compander is what it adds to an impulse here
+            var info = harness.Chain.Read();
+            var shown = info.CompanderFrames * 1000.0 / rate;
+            if (compander) inTime &= Math.Abs(delay - without[rate] - shown) <= 3;
+            else without[rate] = delay;
             var ok = finite && inTime && failed.Count == 0 && harness.Control.Failed == null && cpu < 100;
             if (!ok) failures++;
             Console.WriteLine($"{$"{rate / 1000.0} kHz{(compander ? " + compander" : "")}",-30} {delay,9:0.0} {cpu,16:0.0}  {(ok ? compander ? "ok, over 40 ms: known, the compander itself" : "ok" : "FAIL")}" +
                 $"{(finite ? "" : " not finite or over full scale")}{string.Concat(failed.Select(x => " " + x))} " +
-                $"(chain delay {harness.Chain.Read().DelayFrames * 1000.0 / rate:0.0} ms)");
+                $"(chain delay {info.DelayFrames * 1000.0 / rate:0.0} ms, compander reported {info.CompanderFrames * 1000.0 / rate:0.0} ms)");
         }
     harness.SwitchRate(48000);
     harness.Apply(Cases.Dry, new FxEnv());

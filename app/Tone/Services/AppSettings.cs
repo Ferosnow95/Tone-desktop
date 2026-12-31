@@ -42,7 +42,12 @@ internal sealed partial class SettingsJsonContext : JsonSerializerContext;
 
 public static class Settings
 {
-    public static string Folder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tone");
+    /// <summary>With --demo everything is written under one throwaway folder (TONE_DEMO_DIR to choose it); else null.</summary>
+    public static string? DemoFolder { get; } = App.Demo
+        ? Environment.GetEnvironmentVariable("TONE_DEMO_DIR") ?? Path.Combine(Path.GetTempPath(), "tone-demo-" + Environment.ProcessId)
+        : null;
+
+    public static string Folder { get; } = DemoFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tone");
     private static readonly string FilePath = Path.Combine(Folder, "settings.json");
 
     public static AppSettings Current { get; private set; } = Load();

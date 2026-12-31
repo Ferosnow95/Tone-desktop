@@ -19,17 +19,17 @@ public static class SessionHost
     public static string Assets { get; } = Path.Combine(AppContext.BaseDirectory, "Assets", "Sound");
 
     public static string UserFolder { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tone");
+        Settings.DemoFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tone");
 
     /// <summary>The stores work without the engine; <see cref="Start"/> adds the running sound.</summary>
-    public static void Init(string? folder = null)
+    public static void Init()
     {
         if (Store != null)
         {
             return;
         }
-        var data = folder ?? Settings.Folder;
-        var user = folder ?? UserFolder;
+        var data = Settings.Folder;
+        var user = UserFolder;
         Store = new ProfileStore(data, user);
         Repo = new FxRepo(data, Assets, userFolder: user);
         Impulses = new Convolvers(user, Assets);

@@ -8,7 +8,7 @@ using Grid = Microsoft.UI.Xaml.Controls.Grid;
 using Tone.Diagnostics;
 using Tone.Engine;
 using Tone.Services;
-using Windows.Storage.Pickers;
+using Microsoft.Windows.Storage.Pickers;
 
 namespace Tone.Views;
 
@@ -83,7 +83,7 @@ public sealed partial class MonitorPage : Page, IEngineAware
             numbers.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Ui.Label(label), value } });
         }
         meters.Children.Add(numbers);
-        var reset = Ui.Secondary("Reset", (_, _) => SessionHost.Session?.ResetMeters());
+        var reset = Ui.Secondary("Reset", (_, _) => Live.ResetMeters());
 
         AutomationProperties.SetName(_vizOn, "Visualizer");
         _vizOn.Toggled += (_, _) =>
@@ -200,6 +200,7 @@ public sealed partial class MonitorPage : Page, IEngineAware
         "Dynamics" or "Night" => (2, "comp"),
         "Dyn bass" => (2, "dynbass"),
         "Warmth" => (2, "warmth"),
+        // the ten-point curve is the graph at the top of the page
         "EQ" => null,
         _ => (2, "scripts"),
     };
@@ -213,14 +214,15 @@ public sealed partial class MonitorPage : Page, IEngineAware
         _pipeline.Children.Clear();
         foreach (var stage in stages)
         {
-            _pipeline.Children.Add(Form.RowButton(Ui.Text(stage.Name), () =>
+            var title = PipelineStages.Title(stage.Name);
+            _pipeline.Children.Add(Form.RowButton(Ui.Text(title), () =>
             {
                 if (CardOf(stage.Name) is { } c)
                 {
                     EffectsPage.Open(c.Group, c.Card);
                 }
                 App.Main?.ShowSection("Effects");
-            }, "Open " + stage.Name));
+            }, "Open " + title));
         }
         if (stages.Count == 0)
         {
@@ -247,9 +249,8 @@ public sealed partial class MonitorPage : Page, IEngineAware
     {
         try
         {
-            var picker = new FileSavePicker { SuggestedFileName = "tone-events" };
+            var picker = new FileSavePicker(App.Main!.AppWindow.Id) { SuggestedFileName = "tone-events" };
             picker.FileTypeChoices.Add("Text", [".txt"]);
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.Main));
             if (await picker.PickSaveFileAsync() is { } file)
             {
                 await File.WriteAllTextAsync(file.Path, ReassertLog.Export());
@@ -258,6 +259,7 @@ public sealed partial class MonitorPage : Page, IEngineAware
         catch (Exception ex)
         {
             Log.Error("Export the event log", ex);
+            await Pickers.Show(Pickers.Dialog("Export", new TextBlock { Text = "The log could not be saved: " + ex.Message, TextWrapping = TextWrapping.Wrap }, "OK"));
         }
     }
 

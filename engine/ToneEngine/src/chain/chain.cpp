@@ -89,6 +89,7 @@ void Chain::Build(int rate)
     const int without = MeasureDelay(handle);
 
     Engine* fresh = new Engine{handle, rate, with_true_peak, without, tone_afx_create(rate)};
+    fresh->compander = MeasureCompander(rate, without);
     Engine* old = nullptr;
     {
         std::lock_guard<std::mutex> guard(control_);
@@ -107,13 +108,36 @@ void Chain::Build(int rate)
     delete old;
 }
 
+// The compander's analysis window delays by more than the dry path keeps, so it is only reported. Measured on an
+// engine of its own, so that nothing of it is left in the one that plays.
+int Chain::MeasureCompander(int rate, int without)
+{
+    ToneJdsp* handle = api_.alloc();
+    if (!handle) return 0;
+    api_.set_sampling_rate(handle, float(rate), 0);
+    api_.set_limiter_true_peak(handle, 0);
+    const double bands[14] = {95, 200, 400, 800, 1600, 3400, 7500};
+    int delay = 0;
+    if (api_.set_compander(handle, 1, 0.22f, 2, 0, bands, 14)) {
+        const int blocks = rate / kChainBlock / 4;
+        // silence first: it sizes the engine's buffers and lets the switch-on settle
+        const std::vector<float> silence(kChainBlock * 2);
+        std::vector<float> scratch(kChainBlock * 2);
+        for (int block = 0; block < blocks; block++)
+            api_.try_process(handle, silence.data(), scratch.data(), kChainBlock);
+        delay = MeasureDelay(handle, blocks);
+    }
+    api_.free(handle);
+    return std::max(0, delay - without);
+}
+
 // Where an impulse comes out of the engine; leaves it silent again.
-int Chain::MeasureDelay(ToneJdsp* handle)
+int Chain::MeasureDelay(ToneJdsp* handle, int blocks)
 {
     std::vector<float> in(kChainBlock * 2), out(kChainBlock * 2);
     int delay = 0;
     float peak = 0;
-    for (int block = 0; block < 16; block++) {
+    for (int block = 0; block < blocks; block++) {
         in[0] = in[1] = block == 0 ? 0.5f : 0.0f;
         if (!api_.try_process(handle, in.data(), out.data(), kChainBlock)) break;
         for (int f = 0; f < kChainBlock; f++) {
@@ -123,7 +147,7 @@ int Chain::MeasureDelay(ToneJdsp* handle)
             }
         }
     }
-    return std::min(delay, kChainHistory - kChainBlock - 1);
+    return blocks > 16 ? delay : std::min(delay, kChainHistory - kChainBlock - 1);
 }
 
 bool Chain::SetTruePeak(bool on)
@@ -236,7 +260,8 @@ ChainStatus Chain::Status() const
     std::lock_guard<std::mutex> guard(control_);
     const Engine* e = current_.load();
     return {generation_.load(), wanted_rate_.load(), channels_.load(), e && e->rate == wanted_rate_.load(),
-            ChainEngineError(engine_error_.load()), invalid_.load(), missed_.load(), load_.load(), kChainBlock + delay_.load()};
+            ChainEngineError(engine_error_.load()), invalid_.load(), missed_.load(), load_.load(), kChainBlock + delay_.load(),
+            e ? e->compander : 0};
 }
 
 bool Chain::Active() const { return NowMs() - last_block_ms_.load() <= 200; }

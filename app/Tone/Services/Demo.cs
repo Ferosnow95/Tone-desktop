@@ -20,8 +20,14 @@ public static class Demo
         new("Moondrop Aria", "crinacle/in-ear/Moondrop%20Aria", "crinacle", "in-ear", ""),
     ];
 
-    /// <summary>Before the window exists: settings go to a throwaway folder.</summary>
-    public static void Prepare() => SessionHost.Init(Path.Combine(Path.GetTempPath(), "tone-demo-" + Environment.ProcessId));
+    /// <summary>Before the window exists: settings go to a throwaway folder (<see cref="Settings.DemoFolder"/>).</summary>
+    public static void Prepare() => SessionHost.Init();
+
+    /// <summary>What a meter reset does with a running session.</summary>
+    public static void ResetMeters()
+    {
+        if (Live.State is { } s) Live.SetState(s with { Meters = s.Meters with { ExcessDb = 0, Clip = [false, false] } });
+    }
 
     public static void Load(MainWindow window, string page)
     {
@@ -67,7 +73,7 @@ public static class Demo
             spectrum[i] = Math.Clamp(0.75f - 0.55f * x + 0.14f * MathF.Sin(i * 0.9f), 0f, 1f);
         }
         var meters = new MeterSnapshot([-12f, -13f], [1.2f, -0.6f], [-1.1f, -2f], [1.8f, -0.4f], [true, false], -2.4f, 0, 1.8f);
-        Live.SetState(new SessionState(route, Live.Profile, new ChainInfo(48000, page == "surround" ? 8 : 2, true, false, false, 0, 3.4f, 384),
+        Live.SetState(new SessionState(route, Live.Profile, new ChainInfo(48000, page == "surround" ? 8 : 2, true, false, false, 0, 3.4f, 400, 2208),
             meters, 2.4f, new DoseSnapshot(18, 7, 52, 68), 68, 0, spectrum, [], null, null, null));
     }
 

@@ -10,7 +10,8 @@ public static class Presets
 {
     public static string FactoryDir { get; } = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "Presets");
     public static string UserDir { get; } = System.IO.Path.Combine(SessionHost.UserFolder, "Presets");
-    public static string ExportDir { get; } = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Tone", "Presets");
+    public static string ExportDir { get; } = System.IO.Path.Combine(
+        Settings.DemoFolder ?? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Tone"), "Presets" + (App.Demo ? " export" : ""));
 
     public static List<PresetInfo> List()
     {

@@ -34,7 +34,7 @@ int32_t tone_chain_status(ToneChainStatus* status)
     return WithChain([&](Chain& chain) -> int32_t {
         const tone::ChainStatus s = chain.Status();
         *status = {s.generation, s.rate, s.channels, s.engine_ready, static_cast<int32_t>(s.engine_error), s.invalid,
-                   static_cast<int32_t>(s.missed_blocks), s.load_percent, s.delay_frames};
+                   static_cast<int32_t>(s.missed_blocks), s.load_percent, s.delay_frames, s.compander_frames};
         return TONE_OK;
     });
 }

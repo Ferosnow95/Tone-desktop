@@ -5,7 +5,7 @@ using Tone.Controls;
 using Tone.Core;
 using Tone.Diagnostics;
 using Tone.Services;
-using Windows.Storage.Pickers;
+using Microsoft.Windows.Storage.Pickers;
 
 namespace Tone.Views;
 
@@ -51,17 +51,18 @@ internal static class Pickers
     {
         try
         {
-            var picker = new FileOpenPicker();
+            // the Windows App SDK picker also works when Tone runs as administrator
+            var picker = new FileOpenPicker(App.Main!.AppWindow.Id);
             foreach (var t in types)
             {
                 picker.FileTypeFilter.Add(t);
             }
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.Main));
             return (await picker.PickSingleFileAsync())?.Path;
         }
         catch (Exception ex)
         {
             Log.Error("Open file", ex);
+            await Tell("Open a file", "The file window could not be opened: " + ex.Message);
             return null;
         }
     }

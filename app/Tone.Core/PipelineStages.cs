@@ -19,6 +19,18 @@ public static class PipelineStages
         return rest.EndsWith(".eel", StringComparison.Ordinal) ? rest[..^4] : rest;
     }
 
+    private static readonly Dictionary<string, string> Titles = new()
+    {
+        ["Param EQ"] = "Parametric EQ", ["Hearing"] = "Hearing match", ["Tube"] = "Vacuum tube", ["Compander"] = "Multiband compander",
+        ["V. bass"] = "Virtual bass", ["Target"] = "Target and tilt", ["EQ"] = "Equalizer", ["Loud"] = "Loudness", ["Widen"] = "Stereo widening",
+        ["Studio"] = "Studio reverb", ["Vol. loud"] = "Volume-aware loudness", ["Limit"] = "Limiter", ["Dynamics"] = "Compressor",
+        ["Night"] = "Night mode", ["Dyn bass"] = "Dynamic bass", ["Warmth"] = "Analog warmth", ["Virtual"] = "Virtualizer", ["Depth"] = "Depth surround",
+    };
+
+    /// <summary>The full name of a stage, for places with more room than a tile.</summary>
+    public static string Title(string stage) => Titles.GetValueOrDefault(stage)
+        ?? (TileNames.FirstOrDefault(x => x.Value == stage) is { Key: { } id } ? ScriptName(id) : stage);
+
     private static List<Stage> Scripts(LiveProgConfig c, bool on)
     {
         var running = on ? c.Slots().Values.Select(x => x == LiveProgConfig.DepthId ? "Depth" : TileNames.GetValueOrDefault(x) ?? ScriptName(x)).ToList() : [];

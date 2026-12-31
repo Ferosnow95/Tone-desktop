@@ -56,6 +56,7 @@ public sealed partial class SettingsPage : Page, IEngineAware
                 }
                 BuildOutputs();
             });
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(forget, $"Forget {d.Name}");
             var state = $"{(d.IsConnected ? "Connected" : "Not connected")} · {(store.Linked(route.Key) ? "Global settings" : "Own settings")}";
             _outputs.Children.Add(new SettingsCard
             {
@@ -78,6 +79,11 @@ public sealed partial class SettingsPage : Page, IEngineAware
 
     private void Card(string header, string? description, FrameworkElement content)
     {
+        // a SettingsCard does not hand its header to the control inside it
+        if (content is ToneToggle or TextBox)
+        {
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(content, header);
+        }
         _main.Children.Add(new SettingsCard { Header = header, Description = description, Content = content });
     }
 
@@ -96,6 +102,7 @@ public sealed partial class SettingsPage : Page, IEngineAware
     {
         Group("General");
         Card("Start with Windows", "Starts in the tray.", Toggle(Startup.IsEnabled, Startup.Set));
+
         Card("Start minimized", "Open to the tray instead of the window.", Toggle(S.StartMinimized, v => S.StartMinimized = v));
         Card("Close to the tray", "The close button keeps Tone running.", Toggle(S.CloseToTray, v => S.CloseToTray = v));
         Card("Always on top", null, Toggle(S.AlwaysOnTop, v =>
@@ -106,7 +113,7 @@ public sealed partial class SettingsPage : Page, IEngineAware
                 p.IsAlwaysOnTop = v;
             }
         }));
-        Card("Notifications", "Show a message when the output changes, and the listening reminder.", Toggle(S.Notifications, v => S.Notifications = v));
+        Card("Notifications", "A Windows notification when the output changes while Tone is not in front, and the listening reminder.", Toggle(S.Notifications, v => S.Notifications = v));
         var mini = Ui.Secondary("Open", (_, _) => App.Main?.ShowMini());
         Card("Mini window", "A small always-on-top window with the quick controls.", mini);
 

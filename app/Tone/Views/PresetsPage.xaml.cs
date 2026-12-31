@@ -4,7 +4,7 @@ using Tone.Controls;
 using Tone.Diagnostics;
 using Tone.Engine;
 using Tone.Services;
-using Windows.Storage.Pickers;
+using Microsoft.Windows.Storage.Pickers;
 
 namespace Tone.Views;
 
@@ -87,8 +87,15 @@ public sealed partial class PresetsPage : Page, IEngineAware
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var name = Ui.Text(p.Name, "ToneBodyText");
-            name.Foreground = ToneBrushes.Get("ToneTextBrush");
+            var text = Ui.Text(p.Name, "ToneBodyText");
+            text.Foreground = ToneBrushes.Get("ToneTextBrush");
+            // a button, so that a preset can be chosen with the keyboard
+            var name = Form.RowButton(text, () =>
+            {
+                _selected = p;
+                Refresh();
+            }, p.Name);
+            name.Padding = new Thickness(0, 4, 0, 4);
             row.Children.Add(name);
             var type = Ui.Label(p.Factory ? "Factory" : "Yours");
             Grid.SetColumn(type, 1);
@@ -102,6 +109,7 @@ public sealed partial class PresetsPage : Page, IEngineAware
             row.Children.Add(used);
             var apply = Ui.Secondary(p.Name == current ? "Applied" : "Apply", (_, _) => Run(() => Presets.Apply(p)));
             Grid.SetColumn(apply, 3);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(apply, "Apply " + p.Name);
             row.Children.Add(apply);
             foreach (FrameworkElement c in row.Children)
             {
@@ -178,10 +186,9 @@ public sealed partial class PresetsPage : Page, IEngineAware
     {
         try
         {
-            var picker = new FileOpenPicker();
+            var picker = new FileOpenPicker(App.Main!.AppWindow.Id);
             picker.FileTypeFilter.Add(".json");
             picker.FileTypeFilter.Add(".fac");
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.Main));
             var file = await picker.PickSingleFileAsync();
             if (file != null)
             {

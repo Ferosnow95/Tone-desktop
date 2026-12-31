@@ -101,6 +101,7 @@ typedef struct ToneChainStatus {
     int32_t missed_blocks;  /* blocks passed dry because a settings change held the engine */
     float load_percent;     /* share of real time the chain takes */
     int32_t delay_frames;   /* the chain's own constant delay */
+    int32_t compander_frames; /* further delay of the multiband compander while it is on, measured on the engine */
 } ToneChainStatus;
 
 TONE_API int32_t tone_chain_status(ToneChainStatus* status);
