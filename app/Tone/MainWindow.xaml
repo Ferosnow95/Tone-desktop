@@ -149,26 +149,26 @@
 
                 <StackPanel Spacing="8">
                     <ToggleButton x:Name="EffectsItem" Style="{StaticResource ToneRailItem}"
-                                  Tag="&#xE9E9;" Click="OnRailItemClick"
+                                  Tag="&#xE9E9;" Checked="OnRailItemClick" Click="OnRailItemClick"
                                   ToolTipService.ToolTip="Effects"
                                   AutomationProperties.Name="Effects" />
                     <ToggleButton x:Name="PresetsItem" Style="{StaticResource ToneRailItem}"
-                                  Tag="&#xE8FD;" Click="OnRailItemClick"
+                                  Tag="&#xE8FD;" Checked="OnRailItemClick" Click="OnRailItemClick"
                                   ToolTipService.ToolTip="Presets"
                                   AutomationProperties.Name="Presets" />
                     <ToggleButton x:Name="MonitorItem" Style="{StaticResource ToneRailItem}"
-                                  Tag="&#xE9D2;" Click="OnRailItemClick"
+                                  Tag="&#xE9D2;" Checked="OnRailItemClick" Click="OnRailItemClick"
                                   ToolTipService.ToolTip="Monitor"
                                   AutomationProperties.Name="Monitor" />
                 </StackPanel>
 
                 <StackPanel Grid.Row="1" Spacing="8">
                     <ToggleButton x:Name="PowerItem" Style="{StaticResource TonePowerItem}"
-                                  Click="OnPowerClick"
+                                  Checked="OnPowerClick" Unchecked="OnPowerClick" Click="OnPowerClick"
                                   ToolTipService.ToolTip="Processing on or off"
                                   AutomationProperties.Name="Processing" />
                     <ToggleButton x:Name="SettingsItem" Style="{StaticResource ToneRailItem}"
-                                  Tag="&#xE713;" Click="OnRailItemClick"
+                                  Tag="&#xE713;" Checked="OnRailItemClick" Click="OnRailItemClick"
                                   ToolTipService.ToolTip="Settings"
                                   AutomationProperties.Name="Settings" />
                 </StackPanel>

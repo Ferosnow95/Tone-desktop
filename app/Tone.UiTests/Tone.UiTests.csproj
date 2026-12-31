@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Drives the built app over UI Automation: Tone.UiTests <Tone.exe> <folder for failure pictures> [name part ...] -->
+  <PropertyGroup>
+    <CoreTfm Condition="'$(CoreTfm)' == ''">net11.0</CoreTfm>
+    <TargetFramework>$(CoreTfm)-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
+    <ProjectReference Include="..\Tone.Core\Tone.Core.csproj" />
+    <Using Include="Tone.Core" />
+    <Using Include="FlaUI.Core.AutomationElements" />
+    <Using Include="FlaUI.Core.Definitions" />
+    <Using Include="FlaUI.Core.Input" />
+    <Using Include="FlaUI.Core.WindowsAPI" />
+  </ItemGroup>
+</Project>

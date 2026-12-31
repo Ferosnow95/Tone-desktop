@@ -1,5 +1,10 @@
 using System.Diagnostics;
 
+// the engine's own start, on a machine with no audio device and no driver: it has to say so, not crash
+if (args is ["noaudio"]) return NoAudio.Run();
+if (args is ["soak", var length, var withCompander])
+    return Soak.Run(new Harness(), double.Parse(length, System.Globalization.CultureInfo.InvariantCulture), withCompander == "1");
+
 var harness = new Harness();
 var failures = 0;
 void Check(bool ok, string what)

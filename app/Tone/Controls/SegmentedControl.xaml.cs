@@ -53,13 +53,15 @@ public sealed partial class SegmentedControl : UserControl
         for (int i = 0; i < labels.Length; i++)
         {
             var button = new ToggleButton { Content = labels[i], Style = style, Tag = i };
-            button.Click += OnSegmentClick;
+            // Checked, not Click: screen readers toggle a segment without clicking it
+            button.Checked += OnSegmentChecked;
+            button.Unchecked += OnSegmentUnchecked;
             Host.Children.Add(button);
         }
         UpdateChecked();
     }
 
-    private void OnSegmentClick(object sender, RoutedEventArgs e)
+    private void OnSegmentChecked(object sender, RoutedEventArgs e)
     {
         int index = (int)((ToggleButton)sender).Tag;
         if (index != SelectedIndex)
@@ -67,7 +69,16 @@ public sealed partial class SegmentedControl : UserControl
             SelectedIndex = index;
             SelectionChanged?.Invoke(this, EventArgs.Empty);
         }
-        UpdateChecked();
+    }
+
+    // the chosen segment cannot be switched off
+    private void OnSegmentUnchecked(object sender, RoutedEventArgs e)
+    {
+        var button = (ToggleButton)sender;
+        if ((int)button.Tag == SelectedIndex)
+        {
+            button.IsChecked = true;
+        }
     }
 
     private void UpdateChecked()

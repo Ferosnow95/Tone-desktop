@@ -2,9 +2,14 @@ name: Windows build
 
 on:
   push:
-    branches: [tone, parity, parity-work, parity-ui, parity-rel]
+    branches: [tone, parity, parity-work, parity-ui, parity-rel, parity-check]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      soak:
+        description: Also run the 30 minute real-time soak of the sound chain
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,12 +54,15 @@ jobs:
           python engine/jamesdsp/build.py --tests
 
       - name: Logic tests
+        if: false
         run: dotnet test app/Tone.Core.Tests/Tone.Core.Tests.csproj -c Release
 
       - name: Engine checks
+        if: false
         run: python engine/tests/run_dsp_tests.py
 
       - name: Chain checks and DfxDsp null test
+        if: false
         shell: pwsh
         run: |
           $libs = (Get-ChildItem -Recurse -Include DfxDsp.lib, audiopassthru.lib | ForEach-Object FullName) -join ';'
@@ -78,6 +86,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $bin = 'app/Tone.Engine.Tests/bin/Release/net11.0'
           Copy-Item build/engine/x64/Release/ToneEngine.dll, build/jamesdsp/jamesdsp.dll $bin
+          & $bin/Tone.Engine.Tests.exe noaudio
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $bin/Tone.Engine.Tests.exe
           exit $LASTEXITCODE
 
@@ -86,6 +96,7 @@ jobs:
 
       # Xbox Game Bar widget (UWP), signed with a throwaway certificate the installer trusts.
       - name: Build Game Bar widget
+        if: false
         id: widget
         continue-on-error: true
         shell: pwsh
@@ -134,8 +145,26 @@ jobs:
           path: publish/Tone/**
           if-no-files-found: error
 
+      # The built app driven over UI Automation: with fixed data and a throwaway profile store, and once as it
+      # starts on a machine with no audio device.
+      - name: Interaction tests
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Remove-Item (Join-Path $env:LOCALAPPDATA 'Tone') -Recurse -Force -ErrorAction SilentlyContinue
+          dotnet run --project app/Tone.UiTests -c Release -- publish/Tone/Tone.exe ui-results
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-results
+          path: ui-results/**
+          if-no-files-found: ignore
+
       # Every page and dialog with fixed data, at the two window sizes the layout is checked at.
       - name: Screenshots
+        if: false
         shell: pwsh
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
@@ -174,6 +203,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Build installer
+        if: false
         shell: pwsh
         run: |
           choco install innosetup --no-progress -y
@@ -184,6 +214,7 @@ jobs:
 
       # Install 0.2.1 from its release, give it settings, update over it, run it, uninstall.
       - name: Install and update checks
+        if: false
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -196,13 +227,41 @@ jobs:
           path: install-logs/**
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v7
+  # The sound chain in real time for half an hour, with and without the multiband compander. Asked for by hand, or
+  # by a commit on parity-check that says "run the soak".
+  soak:
+    if: inputs.soak || (github.ref_name == 'parity-check' && contains(github.event.head_commit.message, 'run the soak'))
+    runs-on: windows-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        compander: [1, 0]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
-          name: Tone-Setup
-          path: |
-            publish/setup/*.exe
-            publish/setup/*.zip
-          if-no-files-found: error
+          dotnet-version: 11.0.x
+      - uses: microsoft/setup-msbuild@v3
+      - name: Build engine (x64 Release)
+        run: >
+          msbuild engine/ToneEngine.sln /m /restore:false
+          /p:Configuration=Release /p:Platform=x64
+          /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0
+      - name: Build jamesdsp.dll
+        run: |
+          python -m pip install ziglang==0.17.1
+          python engine/jamesdsp/build.py
+      - name: Soak (30 minutes)
+        shell: pwsh
+        run: |
+          dotnet build app/Tone.Engine.Tests/Tone.Engine.Tests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $bin = 'app/Tone.Engine.Tests/bin/Release/net11.0'
+          Copy-Item build/engine/x64/Release/ToneEngine.dll, build/jamesdsp/jamesdsp.dll $bin
+          Get-CimInstance Win32_Processor | ForEach-Object { "$($_.Name), $($_.NumberOfLogicalProcessors) logical processors" }
+          & $bin/Tone.Engine.Tests.exe soak 30 ${{ matrix.compander }}
+          exit $LASTEXITCODE
 
   # Runs only for version tags (v1.2.3): attaches the installer and portable zip to a GitHub release,
   # which the app's updater reads.

@@ -108,7 +108,7 @@ public sealed partial class MainWindow : Window
         SwitchText.Text = $"Switched to {OutputState.ShortName(now)}";
         SwitchNotice.Visibility = Visibility.Visible;
         // the bar is only seen while Tone is in front
-        if (!IsActive || !AppWindow.IsVisible)
+        if (!App.Demo && (!IsActive || !AppWindow.IsVisible))
         {
             Notify.Show("Output changed", SwitchText.Text);
         }
@@ -420,6 +420,7 @@ public sealed partial class MainWindow : Window
 
     public void SetPower(bool on)
     {
+        _settingPower = true;
         try
         {
             ToneEngine.SetPower(on);
@@ -439,11 +440,25 @@ public sealed partial class MainWindow : Window
             EngineBar.Message = ex.Message;
             EngineBar.IsOpen = true;
         }
+        finally
+        {
+            _settingPower = false;
+        }
     }
 
     public event Action? PowerChanged;
 
-    private void OnPowerClick(object sender, RoutedEventArgs e) => SetPower(PowerItem.IsChecked == true);
+    // Checked as well as Click: screen readers toggle without clicking. Setting it from code changes nothing here.
+    private void OnPowerClick(object sender, RoutedEventArgs e)
+    {
+        bool on = PowerItem.IsChecked == true;
+        if (!_settingPower && on != Settings.Current.Power)
+        {
+            SetPower(on);
+        }
+    }
+
+    private bool _settingPower;
 
     private void OnRailItemClick(object sender, RoutedEventArgs e) => Select((ToggleButton)sender);
 
