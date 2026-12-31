@@ -31,6 +31,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
     private readonly Button _original = Ui.Secondary("Hold for original");
     private readonly SegmentedControl _tabs = new() { Segments = string.Join(",", Effects.Groups) };
     private readonly ToneToggle _master = new();
+    private readonly TextBlock _masterLabel = Ui.Label("");
     private readonly TextBlock _over = Ui.Value("");
     private readonly Button _preamp = Ui.Secondary("Lower preamp");
     private readonly Grid _cards = new() { ColumnSpacing = 10, RowSpacing = 10 };
@@ -157,7 +158,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
 
         AutomationProperties.SetName(_tabs, "Effect group");
         _tabs.SelectionChanged += (_, _) => SelectGroup(_tabs.SelectedIndex);
-        AutomationProperties.SetName(_master, "All effects of this group");
+        AutomationProperties.SetAutomationId(_master, "group-on");
         _master.Toggled += (_, _) =>
         {
             var on = _master.IsOn;
@@ -173,12 +174,11 @@ public sealed partial class EffectsPage : Page, IEngineAware
         groupRow.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         groupRow.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         groupRow.RowSpacing = 8;
-        var all = Ui.Label("All");
         AutomationProperties.SetLiveSetting(_over, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         Place(groupRow, _tabs, 0);
         Place(groupRow, _over, 1);
         Place(groupRow, _preamp, 2);
-        Place(groupRow, all, 4);
+        Place(groupRow, _masterLabel, 4);
         Place(groupRow, _master, 5);
 
         var main = new StackPanel { Spacing = 14, Padding = new Thickness(0, 0, 12, 0), Children = { graphCard, groupRow, _cards } };
@@ -207,8 +207,8 @@ public sealed partial class EffectsPage : Page, IEngineAware
             depthRow.Visibility = beside >= 60 ? Visibility.Visible : Visibility.Collapsed;
 
             // the button and the group switch stay whole: the text goes first, then the button moves down
-            var wrap = width < 440;
-            _narrowGroup = width < 560;
+            var wrap = width < 540;
+            _narrowGroup = width < 660;
             Grid.SetRow(_preamp, wrap ? 1 : 0);
             Grid.SetColumn(_preamp, wrap ? 0 : 2);
             UpdatePreamp();
@@ -487,7 +487,11 @@ public sealed partial class EffectsPage : Page, IEngineAware
             _depth.Value = p.Tone.Depth;
         }
         _depthValue.Text = p.Tone.Depth + "%";
-        _master.IsOn = s_group == 1 ? p.Switches.Space : p.Switches.Tone;
+        // Tone and Dynamics share one switch, as on the phone
+        var master = s_group == 1 ? 1 : 0;
+        _masterLabel.Text = Presets.Masters[master];
+        AutomationProperties.SetName(_master, Presets.Masters[master]);
+        _master.IsOn = Presets.MasterOn(p, master);
         var current = Current();
         foreach (var v in _views)
         {

@@ -34,6 +34,7 @@ internal static class Tests
         ("pipeline-and-self-check", "effects", "1440x900", Monitor),
         ("event-log-export", "effects", "1440x900", LogExport),
         ("narrow-window", "effects", "1100x700", Narrow),
+        ("mini-window-masters", "mini", "1440x900", Mini),
         ("no-audio-device", null, "", NoDevice),
     ];
 
@@ -48,9 +49,11 @@ internal static class Tests
         var problems = new List<string>();
         a.Segment("Effect group", group);
         Thread.Sleep(500);
-        var master = a.Named("All effects of this group");
-        a.Changes("the group switch", () => App.Toggle(master));
-        a.Changes("the group switch back", () => App.Toggle(a.Named("All effects of this group")));
+        var label = g == 1 ? "Space" : "Tone and Dynamics";
+        Check(a.Id("group-on").Name == label, "the group switch is called " + a.Id("group-on").Name);
+        a.Changes("the group switch", () => App.Toggle(a.Id("group-on")));
+        Check((g == 1 ? a.Profile.Switches.Space : a.Profile.Switches.Tone) == false, "the group switch did not switch its master off");
+        a.Changes("the group switch back", () => App.Toggle(a.Id("group-on")));
 
         foreach (var (id, title) in cards)
         {
@@ -375,6 +378,19 @@ internal static class Tests
         a.Named("Hide sources", ControlType.Button);
         a.Press("Hide sources");
         a.Named("Show sources", ControlType.Button);
+    }
+
+    private static void Mini(App a)
+    {
+        var mini = a.Other("Tone mini");
+        var switches = App.Wait(() => mini.FindAllDescendants(c => c.ByClassName("ToneToggle")) is { Length: > 0 } s ? s : null, "no switches");
+        var names = switches.Select(s => s.Name).Where(n => n is "Tone and Dynamics" or "Space" or "Dynamics" or "Tone").ToList();
+        Check(names.SequenceEqual(["Tone and Dynamics", "Space"]), "masters: " + string.Join(", ", names));
+        foreach (var name in names)
+        {
+            a.Changes(name, () => App.Toggle(a.Named(name, scope: a.Other("Tone mini"))));
+            Check((name == "Space" ? a.Profile.Switches.Space : a.Profile.Switches.Tone) == false, name + " did not switch off");
+        }
     }
 
     private static void NoDevice(App a)

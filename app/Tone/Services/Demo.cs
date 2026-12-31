@@ -111,6 +111,7 @@ public static class Demo
                 case "hearing": HearingTest.Show(); break;
                 case "licences": SettingsPage.Licences(); break;
                 case "copy": (window.PageContent as EffectsPage)?.ShowCopyMenu(); break;
+                case "mini": new Shell.QuickWindow(true).ShowMini(); break;
             }
         }
         catch (Exception ex)

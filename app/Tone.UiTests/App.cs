@@ -28,7 +28,8 @@ internal sealed class App : IDisposable
             start.Environment["TONE_DEMO_DIR"] = Folder;
         }
         _process = Process.Start(start)!;
-        _app = FlaUI.Core.Application.Attach(_process);
+        // by id: FlaUI disposes a Process object that is handed to it
+        _app = FlaUI.Core.Application.Attach(_process.Id);
         Window = _app.GetMainWindow(_automation, TimeSpan.FromSeconds(30)) ?? throw new Exception("Tone showed no window");
         Id("card:bass", 30);
         // the demo builds its page a moment after the window, and saves its starting profile
@@ -134,16 +135,20 @@ internal sealed class App : IDisposable
 
     public AutomationElement Focused => _automation.FocusedElement();
 
+    /// <summary>Another window of this Tone.</summary>
+    public AutomationElement Other(string title) => Wait(() => _automation.GetDesktop().FindFirstChild(c => c.ByName(title).And(c.ByProcessId(_process.Id))),
+        "no window " + title, 15);
+
     /// <summary>Types a path into the Windows file window that has just been opened.</summary>
     public void PickFile(string path)
     {
-        Wait(() => _automation.GetDesktop().FindFirstDescendant(c => c.ByClassName("#32770")), "no file window", 15);
-        Thread.Sleep(1500);
+        // the file window opens with its name box focused
+        Until(() => Focused.Properties.Name.ValueOrDefault?.StartsWith("File name", StringComparison.Ordinal) == true, "no file window", 15);
+        Thread.Sleep(1000);
         Keyboard.Type(path);
         Thread.Sleep(300);
         Keyboard.Type(VirtualKeyShort.RETURN);
-        Until(() => _automation.GetDesktop().FindFirstDescendant(c => c.ByClassName("#32770")) == null, "the file window stayed open", 15);
-        Thread.Sleep(500);
+        Thread.Sleep(1500);
     }
 
     // What is stored

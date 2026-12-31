@@ -172,7 +172,7 @@ jobs:
           Add-Type -Name Dpi -Namespace Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
           [Native.Dpi]::SetProcessDPIAware() | Out-Null
           $out = New-Item -ItemType Directory -Force screenshots
-          $pages = 'effects','effects-space','effects-dynamics','parametric','multiband','surround','autoeq','editor','ddc','ir','scripts','reorder','hearing','styles','copy','presets','monitor','settings','licences'
+          $pages = 'effects','effects-space','effects-dynamics','parametric','multiband','surround','autoeq','editor','ddc','ir','scripts','reorder','hearing','styles','copy','presets','monitor','settings','licences','mini'
           $failed = @()
           Remove-Item (Join-Path $env:LOCALAPPDATA 'Tone') -Recurse -Force -ErrorAction SilentlyContinue
           foreach ($size in '1440x900','1100x700') {

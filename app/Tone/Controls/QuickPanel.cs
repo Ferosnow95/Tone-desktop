@@ -79,6 +79,7 @@ public sealed partial class QuickPanel : UserControl
                 bool on = _fx[index].IsOn;
                 Live.Edit(p => Presets.MasterSet(p, index, on));
             };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_fx[i], Presets.Masters[i]);
             var label = Ui.Label(Presets.Masters[i]);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             var col = new StackPanel { Spacing = 6, Children = { _fx[i], label } };

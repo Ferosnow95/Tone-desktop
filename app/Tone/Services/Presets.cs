@@ -142,16 +142,10 @@ public static class Presets
         }
     }
 
-    /// <summary>The master switches of the tray panel, its menu and the Game Bar widget.</summary>
-    public static readonly string[] Masters = ["Tone", "Space", "Dynamics"];
+    /// <summary>The master switches of the tray panel, its menu and the Game Bar widget: as on the phone, Tone covers Dynamics.</summary>
+    public static readonly string[] Masters = ["Tone and Dynamics", "Space"];
 
-    public static bool MasterOn(Profile p, int i) => i switch { 0 => p.Switches.Tone, 1 => p.Switches.Space, _ => CardState.IsOn("comp", p) && p.Switches.Tone };
+    public static bool MasterOn(Profile p, int i) => i == 0 ? p.Switches.Tone : p.Switches.Space;
 
-    public static Profile MasterSet(Profile p, int i, bool on) => i switch
-    {
-        0 => p.With(Toggle.Tone, on),
-        1 => p.With(Toggle.Space, on),
-        // the compressor runs under the Tone master
-        _ => CardState.Set("comp", on ? p.With(Toggle.Tone, true) : p, on),
-    };
+    public static Profile MasterSet(Profile p, int i, bool on) => p.With(i == 0 ? Toggle.Tone : Toggle.Space, on);
 }
