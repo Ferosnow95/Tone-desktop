@@ -359,3 +359,7 @@ MigrationBackup/
 
 /build/
 /dist/
+
+# Headers of the ported effects library live in folders named lib.
+!engine/androidfx/third_party/lvm/*/lib/
+!engine/androidfx/compat/log/

@@ -43,7 +43,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <ConformanceMode>true</ConformanceMode>
       <PreprocessorDefinitions>TONE_ENGINE_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\jamesdsp\include;$(ProjectDir)..\..\audiopassthru\include;$(ProjectDir)..\..\dsp\include;$(ProjectDir)..\..\dsp;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\jamesdsp\include;$(ProjectDir)..\androidfx\include;$(ProjectDir)..\..\audiopassthru\include;$(ProjectDir)..\..\dsp\include;$(ProjectDir)..\..\dsp;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -90,6 +90,361 @@
     <ClCompile Include="src\post.cpp" />
     <ClCompile Include="src\presets.cpp" />
     <ClCompile Include="src\tone.cpp" />
+  </ItemGroup>
+  <!-- The session effects, engine/androidfx: the files of its sources.txt. Their include folders are theirs alone:
+       BIQUAD.h there and chain/biquad.h differ in case only. -->
+  <PropertyGroup>
+    <AfxIncludes>$(ProjectDir)..\androidfx\compat;$(ProjectDir)..\androidfx\src;$(ProjectDir)..\androidfx\third_party\lvm\Bass\src;$(ProjectDir)..\androidfx\third_party\lvm\Bundle\src;$(ProjectDir)..\androidfx\third_party\lvm\Common\src;$(ProjectDir)..\androidfx\third_party\lvm\Eq\src;$(ProjectDir)..\androidfx\third_party\lvm\Reverb\src;$(ProjectDir)..\androidfx\third_party\lvm\SpectrumAnalyzer\src;$(ProjectDir)..\androidfx\third_party\lvm\StereoWidening\src</AfxIncludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <ClCompile Include="..\androidfx\src\dynamics.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\src\loudness.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\src\reverb.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\src\tone_afx.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\src\virtualizer.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Bass\src\LVDBE_Control.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Bass\src\LVDBE_Init.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Bass\src\LVDBE_Process.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Bass\src\LVDBE_Tables.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Bundle\src\LVM_API_Specials.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Bundle\src\LVM_Buffers.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Bundle\src\LVM_Control.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Bundle\src\LVM_Init.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Bundle\src\LVM_Process.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Bundle\src\LVM_Tables.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\AGC_MIX_VOL_2St1Mon_D32_WRA.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\Add2_Sat_32x32.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\Copy_16.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\Core_MixHard_2St_D32C31_SAT.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\Core_MixInSoft_D32C31_SAT.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\Core_MixSoft_1St_D32C31_WRA.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\DC_2I_D16_TRC_WRA_01.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\DC_2I_D16_TRC_WRA_01_Init.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\DelayMix_16x16.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\From2iToMS_16x16.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\From2iToMono_32.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\JoinTo2i_32x32.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVC_Core_MixHard_1St_2i_D16C31_SAT.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVC_Core_MixHard_2St_D16C31_SAT.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVC_Core_MixInSoft_D16C31_SAT.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVC_Core_MixSoft_1St_2i_D16C31_WRA.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVC_Core_MixSoft_1St_D16C31_WRA.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVC_MixInSoft_D16C31_SAT.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVC_MixSoft_1St_2i_D16C31_SAT.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVC_MixSoft_1St_D16C31_SAT.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVC_MixSoft_2St_D16C31_SAT.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVC_Mixer_GetCurrent.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVC_Mixer_GetTarget.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVC_Mixer_Init.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVC_Mixer_SetTarget.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVC_Mixer_SetTimeConstant.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVC_Mixer_VarSlope_SetTimeConstant.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVM_FO_HPF.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVM_FO_LPF.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVM_GetOmega.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVM_Mixer_TimeConstant.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVM_Polynomial.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVM_Power10.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVM_Timer.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\LVM_Timer_Init.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\MSTo2i_Sat_16x16.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\Mac3s_Sat_32x16.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\MixInSoft_D32C31_SAT.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\MixSoft_1St_D32C31_WRA.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\MixSoft_2St_D32C31_SAT.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\MonoTo2I_32.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\Mult3s_32x16.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\NonLinComp_D16.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\Shift_Sat_v16xv16.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\Shift_Sat_v32xv32.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Common\src\dB_to_Lin32.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Eq\src\LVEQNB_CalcCoef.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Eq\src\LVEQNB_Control.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Eq\src\LVEQNB_Init.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Eq\src\LVEQNB_Process.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Eq\src\LVEQNB_Tables.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Reverb\src\LVREV_ApplyNewSettings.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Reverb\src\LVREV_ClearAudioBuffers.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Reverb\src\LVREV_GetControlParameters.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Reverb\src\LVREV_GetInstanceHandle.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Reverb\src\LVREV_Process.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Reverb\src\LVREV_SetControlParameters.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\Reverb\src\LVREV_Tables.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\SpectrumAnalyzer\src\LVPSA_Control.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\SpectrumAnalyzer\src\LVPSA_Init.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\SpectrumAnalyzer\src\LVPSA_Process.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\SpectrumAnalyzer\src\LVPSA_QPD_Init.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\SpectrumAnalyzer\src\LVPSA_QPD_Process.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\SpectrumAnalyzer\src\LVPSA_Tables.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\StereoWidening\src\LVCS_BypassMix.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\StereoWidening\src\LVCS_Control.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\StereoWidening\src\LVCS_Equaliser.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\StereoWidening\src\LVCS_Init.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\StereoWidening\src\LVCS_Process.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\StereoWidening\src\LVCS_ReverbGenerator.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\StereoWidening\src\LVCS_StereoEnhancer.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\androidfx\third_party\lvm\StereoWidening\src\LVCS_Tables.cpp">
+      <AdditionalIncludeDirectories>$(AfxIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\audiopassthru\audiopassthru.vcxproj">

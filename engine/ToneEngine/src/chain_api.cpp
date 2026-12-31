@@ -239,6 +239,47 @@ int32_t tone_chain_take_liveprog_invalid(int32_t slot, int32_t* invalid)
     });
 }
 
+int32_t tone_chain_set_session_reverb(const tone_reverb* params, int32_t on)
+{
+    return WithChain([&](Chain& chain) -> int32_t {
+        return chain.SetSessionReverb(params, on != 0) ? TONE_OK : TONE_ERR_NOT_INITIALIZED;
+    });
+}
+
+int32_t tone_chain_set_session_virtualizer(int32_t on, int32_t strength)
+{
+    return WithChain([&](Chain& chain) -> int32_t {
+        return chain.SetSessionVirtualizer(on != 0, strength) ? TONE_OK : TONE_ERR_NOT_INITIALIZED;
+    });
+}
+
+int32_t tone_chain_set_session_loudness(int32_t on, int32_t gain_mb)
+{
+    return WithChain([&](Chain& chain) -> int32_t {
+        return chain.SetSessionLoudness(on != 0, gain_mb) ? TONE_OK : TONE_ERR_NOT_INITIALIZED;
+    });
+}
+
+int32_t tone_chain_set_session_dynamics(const tone_dynamics* params, int32_t on)
+{
+    return WithChain([&](Chain& chain) -> int32_t {
+        return chain.SetSessionDynamics(params, on != 0) ? TONE_OK : TONE_ERR_NOT_INITIALIZED;
+    });
+}
+
+int32_t tone_chain_test_create(void)
+{
+    tone::CreateChain();
+    return tone::EngineChain() ? TONE_OK : TONE_ERR_INIT_FAILED;
+}
+
+int32_t tone_chain_test_process(float* samples, int32_t frames, int32_t channels, int32_t rate)
+{
+    if (!samples || frames <= 0 || channels <= 0 || rate < 8000 || rate > 384000) return TONE_ERR_INVALID_ARG;
+    tone::PostProcessFn()(samples, frames, channels, rate, nullptr);
+    return TONE_OK;
+}
+
 int32_t tone_chain_read_impulse_response(const char* path_utf8, int32_t target_rate, int32_t* info4, int32_t conv_mode,
                                          const int32_t* advanced6, float** data)
 {

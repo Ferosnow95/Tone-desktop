@@ -71,6 +71,8 @@ on the host, Zig and Wine for the Windows build).
 
 ## Known limits shown by the tests
 
+The tests assert these at their measured values (the same as Android), not at the textbook target.
+
 - Reverb decay: measured RT60 is longer than asked for (+21 %, +22 %, +64 % in the three rooms).
   This is the LVM algorithm, which is left as Android has it.
 - Compressor, lowest band (up to 140 Hz): only two FFT bins wide at 48 kHz, so a low tone leaks

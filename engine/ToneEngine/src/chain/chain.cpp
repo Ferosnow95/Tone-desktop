@@ -49,6 +49,7 @@ Chain::~Chain()
     if (builder_.joinable()) builder_.join();
     if (Engine* e = current_.exchange(nullptr)) {
         api_.free(e->handle);
+        tone_afx_destroy(e->afx);
         delete e;
     }
 }
@@ -87,14 +88,14 @@ void Chain::Build(int rate)
     api_.set_limiter_true_peak(handle, 0);
     const int without = MeasureDelay(handle);
 
-    Engine* fresh = new Engine{handle, rate, with_true_peak, without};
+    Engine* fresh = new Engine{handle, rate, with_true_peak, without, tone_afx_create(rate)};
     Engine* old = nullptr;
     {
         std::lock_guard<std::mutex> guard(control_);
         api_.set_limiter_true_peak(handle, true_peak_);
         if (hook_) hook_(api_, handle, hook_user_);
         old = current_.exchange(fresh);
-        delay_ = true_peak_ ? with_true_peak : without;
+        delay_ = EngineDelay(*fresh);
         engine_error_ = int(ChainEngineError::None);
         invalid_ = false;
         generation_++;
@@ -102,6 +103,7 @@ void Chain::Build(int rate)
     if (!old) return;
     while (engine_in_use_.load() == old) std::this_thread::sleep_for(std::chrono::milliseconds(1));
     api_.free(old->handle);
+    tone_afx_destroy(old->afx);
     delete old;
 }
 
@@ -130,8 +132,50 @@ bool Chain::SetTruePeak(bool on)
     true_peak_ = on;
     Engine* engine = current_.load();
     if (!engine || !api_.set_limiter_true_peak(engine->handle, on)) return false;
-    delay_ = on ? engine->delay_true_peak : engine->delay_plain;
+    delay_ = EngineDelay(*engine);
     return true;
+}
+
+// Caller holds the control lock.
+int Chain::EngineDelay(const Engine& engine) const
+{
+    const int own = true_peak_ ? engine.delay_true_peak : engine.delay_plain;
+    const int session = engine.dynamics && engine.afx ? tone_afx_latency_frames(engine.afx) : 0;
+    return std::min(own + session, kChainHistory - kChainBlock - 1);
+}
+
+template <typename Fn>
+bool Chain::WithAfx(Fn&& fn)
+{
+    std::lock_guard<std::mutex> guard(control_);
+    Engine* engine = current_.load();
+    if (!engine || !engine->afx) return false;
+    fn(*engine);
+    delay_ = EngineDelay(*engine);
+    return true;
+}
+
+bool Chain::SetSessionReverb(const tone_reverb* params, bool on)
+{
+    return WithAfx([&](Engine& e) { tone_afx_set_reverb(e.afx, params, on); });
+}
+
+bool Chain::SetSessionVirtualizer(bool on, int strength)
+{
+    return WithAfx([&](Engine& e) { tone_afx_set_virtualizer(e.afx, on, strength); });
+}
+
+bool Chain::SetSessionLoudness(bool on, int gain_mb)
+{
+    return WithAfx([&](Engine& e) { tone_afx_set_loudness(e.afx, on, gain_mb); });
+}
+
+bool Chain::SetSessionDynamics(const tone_dynamics* params, bool on)
+{
+    return WithAfx([&](Engine& e) {
+        e.dynamics = on;
+        tone_afx_set_dynamics(e.afx, params, on);
+    });
 }
 
 void Chain::SetGain(float left_db, float right_db)
@@ -352,6 +396,8 @@ void Chain::RunBlock(int rate) noexcept
     if (usable && !(gating && dry_ >= 1)) {
         processed = api_.try_process(engine->handle, pre_, wet_, n) != 0;
         if (!processed) missed_.fetch_add(1, std::memory_order_relaxed);
+        // where Android's output session has them: after the capture engine, ahead of the clamp
+        if (processed && engine->afx) tone_afx_process(engine->afx, wet_, n);
     }
     // An engine that is new, or was left out while gated, first gives out what it still holds (limiter look-ahead,
     // reverb tail). It runs unheard until that is gone. A block missed because it was busy does not count.
@@ -392,7 +438,8 @@ void Chain::RunBlock(int rate) noexcept
         ms_out_ += (MeanSquare(mixed_, n) - ms_out_) * step;
         ms_in_ += (MeanSquare(in_, n) - ms_in_) * step;
     }
-    peak_hold_ = std::max(peak, peak_hold_ * 0.98f);
+    // Android's 0.98 is per 1024 frames at 48 kHz
+    peak_hold_ = std::max(peak, peak_hold_ * std::pow(0.98f, n * 48000.0f / (1024.0f * rate)));
     const float want_ab = compare_.load() ? 1.0f : 0.0f;
     if (ab_ > 0 || want_ab > 0) {
         const float next = CompareGain(ms_out_, ms_in_, peak_hold_);

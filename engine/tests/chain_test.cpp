@@ -210,6 +210,15 @@ static void Everything(Chain& chain, int rate, bool heavy)
     }
     chain.SetFilters(k.data(), count, k.data(), count);
     chain.SetGain(-3, -3);
+    // the session effects, all four
+    const tone_reverb room = {-200, -600, 2000, 800, -9000, 0, -600, 20, 800, 800};
+    chain.SetSessionReverb(&room, true);
+    chain.SetSessionVirtualizer(true, 800);
+    chain.SetSessionLoudness(true, 300);
+    tone_dynamics dynamics;
+    tone_afx_dynamics_neutral(&dynamics, nullptr);
+    dynamics.limiter_on = 1;
+    chain.SetSessionDynamics(&dynamics, true);
 
     const std::vector<float> ir = ImpulseResponse(heavy ? rate * 2 : rate / 5);
     const double compander[14] = {95, 200, 400, 800, 1600, 3400, 7500, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1};

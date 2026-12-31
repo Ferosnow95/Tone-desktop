@@ -1,4 +1,5 @@
-// The audio path after DfxDsp: a fixed-block FIFO around preamp, filters, Tone's sound engine and the fades
+// The audio path after DfxDsp: a fixed-block FIFO around preamp, filters, Tone's sound engine, the session effects
+// (engine/androidfx, where Android's output session has them) and the fades
 // (the audio-thread half of CaptureEngine.kt and FxStage.kt). Portable C++20.
 //
 // Process belongs to the audio thread and never allocates, locks or waits (the engine itself is entered with a
@@ -15,6 +16,7 @@
 
 #include "biquad.h"
 #include "jdsp_api.h"
+#include "tone_afx.h"
 
 namespace tone {
 
@@ -64,6 +66,11 @@ public:
     // The limiter's true-peak mode, which decides whether the engine delays the signal (3 ms look-ahead). Kept
     // for later engines too.
     bool SetTruePeak(bool on);
+    // The session effects of the current engine; false when there is none (no engine, or a rate above 192 kHz).
+    bool SetSessionReverb(const tone_reverb* params, bool on);
+    bool SetSessionVirtualizer(bool on, int strength);
+    bool SetSessionLoudness(bool on, int gain_mb);
+    bool SetSessionDynamics(const tone_dynamics* params, bool on);
     // Linear peaks since the last call: input L R, before the limiter L R, output L R.
     void TakePeaks(float* out6);
     float LimiterReductionDb() const { return reduction_db_.load(); }
@@ -89,8 +96,13 @@ private:
         int rate;
         int delay_true_peak;  // the engine's own delay in frames, measured when it was built
         int delay_plain;
+        tone_afx* afx;  // null above 192 kHz
+        bool dynamics = false;  // on: the only session effect that delays
     };
 
+    int EngineDelay(const Engine& engine) const;
+    template <typename Fn>
+    bool WithAfx(Fn&& fn);
     void RunBlock(int rate) noexcept;
     void Filter(float* buf, int fade) noexcept;
     bool Guard(float* buf) noexcept;

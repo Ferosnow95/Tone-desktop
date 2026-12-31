@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "tone_afx.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -78,26 +80,6 @@ TONE_API int32_t tone_set_balance(float db);
 TONE_API int32_t tone_set_filter_q(float multiplier);
 
 /*
- * Post-processing after the FxSound effects. Kept for the current app: the limiter is the sound engine's limiter,
- * crossfeed, spatial (stereo enhancement) and reverb are the engine's effects, and the compressor does nothing.
- * Parameters per effect:
- *   TONE_POST_REVERB      [mix 0..1, size 0..1, damping 0..1]
- *   TONE_POST_CROSSFEED   [amount 0..1]
- *   TONE_POST_SPATIAL     [width 0..1]
- *   TONE_POST_COMPRESSOR  [threshold dB, ratio, attack ms, release ms, makeup dB]
- *   TONE_POST_LIMITER     [ceiling dBFS (<= 0), release ms]
- */
-#define TONE_POST_REVERB 0
-#define TONE_POST_CROSSFEED 1
-#define TONE_POST_SPATIAL 2
-#define TONE_POST_COMPRESSOR 3
-#define TONE_POST_LIMITER 4
-#define TONE_POST_COUNT 5
-#define TONE_POST_MAX_PARAMS 6
-
-TONE_API int32_t tone_set_post_effect(int32_t effect, int32_t enabled, const float* params, int32_t count);
-
-/*
  * The chain after the FxSound effects: preamp and balance, the filter bank, Tone's sound engine (jamesdsp.dll,
  * next to this DLL) and the fades. All tone_chain_* functions are to be called from one control thread.
  * They return TONE_ERR_NOT_INITIALIZED before tone_init (and, for engine functions, when there is no engine)
@@ -164,6 +146,20 @@ TONE_API int32_t tone_chain_take_liveprog_invalid(int32_t slot, int32_t* invalid
 TONE_API int32_t tone_chain_read_impulse_response(const char* path_utf8, int32_t target_rate, int32_t* info4,
                                                   int32_t conv_mode, const int32_t* advanced6, float** data);
 TONE_API int32_t tone_chain_free_buffer(float* buffer);
+
+/*
+ * The session effects (engine/androidfx), after the sound engine. params may be NULL to keep the previous ones.
+ * TONE_ERR_NOT_INITIALIZED when there is no engine, or its rate is above 192 kHz.
+ */
+TONE_API int32_t tone_chain_set_session_reverb(const tone_reverb* params, int32_t on);
+TONE_API int32_t tone_chain_set_session_virtualizer(int32_t on, int32_t strength);
+TONE_API int32_t tone_chain_set_session_loudness(int32_t on, int32_t gain_mb);
+TONE_API int32_t tone_chain_set_session_dynamics(const tone_dynamics* params, int32_t on);
+
+/* For tests without a device: makes the chain (no tone_init), and runs audio through it and its meters on the
+ * calling thread. */
+TONE_API int32_t tone_chain_test_create(void);
+TONE_API int32_t tone_chain_test_process(float* samples, int32_t frames, int32_t channels, int32_t rate);
 
 /* Output meters after the whole chain. Peaks, true peak, clipped samples and gain reduction
  * are since the previous call; loudness is momentary (400 ms) and short-term (3 s) LUFS. */

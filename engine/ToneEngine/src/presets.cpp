@@ -49,7 +49,6 @@ int32_t tone_load_preset(const wchar_t* path)
         }
         dsp.powerOn(false);  // DfxDsp stays a pass-through, see engine.cpp
         dsp.eqOn(false);
-        tone::SyncEq(dsp);
         return TONE_OK;
     });
 }

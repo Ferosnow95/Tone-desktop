@@ -2,7 +2,6 @@
 
 #include "DfxDsp.h"
 #include "engine.h"
-#include "chain/graphic_eq.h"
 #include "chain/spectrum.h"
 
 #include <algorithm>
@@ -20,32 +19,10 @@ bool ValidBand(DfxDsp& dsp, int32_t band)
     return band >= 0 && band < dsp.getNumEqBands();
 }
 
-// Output gain and balance as last set; balance attenuates one side (negative is towards the left), as in DfxDsp.
-// Guarded by the engine lock.
+// Stored only: DfxDsp carries the audio untouched, and the sound is set through tone_chain_*.
 float g_master_db = 0;
-float g_balance_db = 0;
-
-void ApplyGain()
-{
-    tone::SetEngineGain(g_master_db - std::max(g_balance_db, 0.0f), g_master_db + std::min(g_balance_db, 0.0f));
-}
 
 }  // namespace
-
-namespace tone {
-
-void SyncEq(DfxDsp& dsp)
-{
-    const int count = dsp.getNumEqBands();
-    std::vector<float> hz, db;
-    for (int band = 0; band < count; band++) {
-        hz.push_back(dsp.getEqBandFrequency(band));
-        db.push_back(dsp.getEqBandBoostCut(band));
-    }
-    SetEngineEq(GraphicEqText(hz.data(), db.data(), count));
-}
-
-}  // namespace tone
 
 extern "C" {
 
@@ -89,7 +66,6 @@ int32_t tone_set_eq_band_count(int32_t count)
     }
     return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
         dsp.setNumBands(count);
-        tone::SyncEq(dsp);
         return TONE_OK;
     });
 }
@@ -121,7 +97,6 @@ int32_t tone_set_eq_band_frequency(int32_t band, float hz)
             return TONE_ERR_INVALID_ARG;
         }
         dsp.setEqBandFrequency(band, hz);
-        tone::SyncEq(dsp);
         return TONE_OK;
     });
 }
@@ -161,7 +136,6 @@ int32_t tone_set_eq_band_gain(int32_t band, float db)
             return TONE_ERR_INVALID_ARG;
         }
         dsp.setEqBandBoostCut(band, db);
-        tone::SyncEq(dsp);
         return TONE_OK;
     });
 }
@@ -214,7 +188,6 @@ int32_t tone_set_master_gain(float db)
     return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
         dsp.setMasterGain(db);
         g_master_db = db;
-        ApplyGain();
         return TONE_OK;
     });
 }
@@ -226,8 +199,6 @@ int32_t tone_set_balance(float db)
     }
     return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
         dsp.setBalance(db);
-        g_balance_db = db;
-        ApplyGain();
         return TONE_OK;
     });
 }

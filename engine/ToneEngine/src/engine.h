@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <functional>
 #include <mutex>
-#include <string>
 
 #include "DfxDsp.h"
 #include "chain/chain.h"
@@ -20,12 +19,6 @@ void SetPostPower(bool on);
 // thread must not be joined while the DLL unloads.
 void CreateChain();
 Chain* EngineChain();  // null before CreateChain
-
-// The app's equalizer (graphic EQ text, empty for flat) and output gain with balance, as the chain applies them.
-void SetEngineEq(const std::string& graphic_eq);
-void SetEngineGain(float left_db, float right_db);
-// Hands DfxDsp's equalizer bands to the sound engine. Caller holds the engine lock.
-void SyncEq(DfxDsp& dsp);
 
 // Runs a task on the engine worker thread (the thread that owns AudioPassthru
 // and its COM apartment) and waits for it. The task runs under the engine lock
