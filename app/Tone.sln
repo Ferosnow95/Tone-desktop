@@ -5,6 +5,10 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tone", "Tone\Tone.csproj", "{9C4E7A10-3B52-4D8F-A6E1-71D2C5B08F34}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tone.Core", "Tone.Core\Tone.Core.csproj", "{5B1D2E3A-7C41-4F0B-9A5E-1E6B2C8D4F11}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tone.Core.Tests", "Tone.Core.Tests\Tone.Core.Tests.csproj", "{8A2F4C9D-3E57-4B6A-8D12-6F0A9B7C5E22}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|ARM64 = Debug|ARM64
@@ -21,6 +25,22 @@ Global
 		{9C4E7A10-3B52-4D8F-A6E1-71D2C5B08F34}.Release|ARM64.Build.0 = Release|ARM64
 		{9C4E7A10-3B52-4D8F-A6E1-71D2C5B08F34}.Release|x64.ActiveCfg = Release|x64
 		{9C4E7A10-3B52-4D8F-A6E1-71D2C5B08F34}.Release|x64.Build.0 = Release|x64
+		{5B1D2E3A-7C41-4F0B-9A5E-1E6B2C8D4F11}.Debug|ARM64.ActiveCfg = Debug|Any CPU
+		{5B1D2E3A-7C41-4F0B-9A5E-1E6B2C8D4F11}.Debug|ARM64.Build.0 = Debug|Any CPU
+		{5B1D2E3A-7C41-4F0B-9A5E-1E6B2C8D4F11}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5B1D2E3A-7C41-4F0B-9A5E-1E6B2C8D4F11}.Debug|x64.Build.0 = Debug|Any CPU
+		{5B1D2E3A-7C41-4F0B-9A5E-1E6B2C8D4F11}.Release|ARM64.ActiveCfg = Release|Any CPU
+		{5B1D2E3A-7C41-4F0B-9A5E-1E6B2C8D4F11}.Release|ARM64.Build.0 = Release|Any CPU
+		{5B1D2E3A-7C41-4F0B-9A5E-1E6B2C8D4F11}.Release|x64.ActiveCfg = Release|Any CPU
+		{5B1D2E3A-7C41-4F0B-9A5E-1E6B2C8D4F11}.Release|x64.Build.0 = Release|Any CPU
+		{8A2F4C9D-3E57-4B6A-8D12-6F0A9B7C5E22}.Debug|ARM64.ActiveCfg = Debug|Any CPU
+		{8A2F4C9D-3E57-4B6A-8D12-6F0A9B7C5E22}.Debug|ARM64.Build.0 = Debug|Any CPU
+		{8A2F4C9D-3E57-4B6A-8D12-6F0A9B7C5E22}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8A2F4C9D-3E57-4B6A-8D12-6F0A9B7C5E22}.Debug|x64.Build.0 = Debug|Any CPU
+		{8A2F4C9D-3E57-4B6A-8D12-6F0A9B7C5E22}.Release|ARM64.ActiveCfg = Release|Any CPU
+		{8A2F4C9D-3E57-4B6A-8D12-6F0A9B7C5E22}.Release|ARM64.Build.0 = Release|Any CPU
+		{8A2F4C9D-3E57-4B6A-8D12-6F0A9B7C5E22}.Release|x64.ActiveCfg = Release|Any CPU
+		{8A2F4C9D-3E57-4B6A-8D12-6F0A9B7C5E22}.Release|x64.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

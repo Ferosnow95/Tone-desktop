@@ -128,8 +128,8 @@ public static class Pct
             {
                 o.WriteByte((byte)hex); i += 3; continue;
             }
-            var len = char.IsHighSurrogate(ch) && i + 1 < s.Length ? 2 : 1;
-            o.Write(Encoding.UTF8.GetBytes(s.Substring(i, len))); i += len;
+            // one UTF-16 unit at a time, as the phone does: half a surrogate pair becomes "?"
+            o.Write(char.IsSurrogate(ch) ? "?"u8 : Encoding.UTF8.GetBytes(ch.ToString())); i++;
         }
         return Encoding.UTF8.GetString(o.ToArray());
     }
