@@ -29,8 +29,8 @@ public static class SessionHost
         }
         try
         {
-            Store = new ProfileStore(AppSettings.Folder, UserFolder);
-            Repo = new FxRepo(AppSettings.Folder, Assets, userFolder: UserFolder);
+            Store = new ProfileStore(Settings.Folder, UserFolder);
+            Repo = new FxRepo(Settings.Folder, Assets, userFolder: UserFolder);
             Impulses = new Convolvers(UserFolder, Assets);
             Session = new ToneSession(new NativeChain(), Store, Repo, Impulses, Assets, s_output.Volume);
             Session.SetPower(power);
