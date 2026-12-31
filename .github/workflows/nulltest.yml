@@ -1,0 +1,25 @@
+name: Null test
+on:
+  push:
+    branches: [parity]
+    paths: ['engine/tests/null_test.cpp', '.github/workflows/nulltest.yml']
+permissions:
+  contents: read
+jobs:
+  null-test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: microsoft/setup-msbuild@v3
+      - name: Build DfxDsp
+        run: msbuild dsp/DfxDsp.vcxproj /m /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0
+      - name: Build and run
+        shell: pwsh
+        run: |
+          $lib = (Get-ChildItem -Recurse -Filter DfxDsp.lib | Select-Object -First 1).FullName
+          cmake -S engine/tests -B build/tests -A x64 "-DDFXDSP_LIB=$lib"
+          cmake --build build/tests --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & build/tests/Release/null_test.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
