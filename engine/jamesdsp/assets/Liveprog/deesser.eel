@@ -1,0 +1,68 @@
+desc: De-esser
+author: Ali
+// License: GPL-3.0
+
+amount:50<0,100,1>Amount
+frequency:6800<5000,9000,100>Frequency (Hz)
+sensitivity:50<0,100,1>Sensitivity
+@init
+amount = 50;
+frequency = 6800;
+sensitivity = 50;
+// two pole state variable filter
+function svf_set(f q) instance(a1 a2 a3 k) local(g) (
+  g = tan($pi * min(f, srate * 0.45) / srate);
+  k = 1 / q;
+  a1 = 1 / (1 + g * (g + k));
+  a2 = g * a1;
+  a3 = g * a2;
+);
+function svf_run(x) instance(a1 a2 a3 s1 s2 bp lp) local(v3) (
+  v3 = x - s2;
+  bp = a1 * s1 + a2 * v3;
+  lp = s2 + a2 * s1 + a3 * v3;
+  s1 = 2 * bp - s1;
+  s2 = 2 * lp - s2;
+);
+function svf_lp(x) instance(lp) ( this.svf_run(x); lp; );
+function svf_hp(x) instance(lp bp k) ( this.svf_run(x); x - k * bp - lp; );
+function svf_bp(x) instance(bp k) ( this.svf_run(x); k * bp; );
+// rounds off what would otherwise pass full scale
+function softtop(x) local(a) (
+  a = abs(x);
+  a > 0.9 ? sign(x) * (0.9 + 0.099 * tanh((a - 0.9) / 0.099)) : x;
+);
+
+left.svf_set(frequency, 1.6);
+right.svf_set(frequency, 1.6);
+// how much of the whole signal the band has to be before it counts as harsh
+threshold = -3 - 0.08 * sensitivity;
+most = 0.18 * amount;
+att = exp(-1 / (0.001 * srate));
+rel = exp(-1 / (0.060 * srate));
+gain = target = 1;
+count = 0;
+// a signal far below hearing, at a quarter of the sample rate, keeps silent filters out of denormal numbers
+tiny = 0.000000000001;
+odd = 0;
+
+@sample
+odd = 1 - odd;
+odd ? tiny = -tiny;
+bl = left.svf_bp(spl0 + tiny);
+br = right.svf_bp(spl1 + tiny);
+band = max(bl * bl, br * br);
+full = max(spl0 * spl0, spl1 * spl1);
+benv = band > benv ? att * benv + (1 - att) * band : rel * benv + (1 - rel) * band + 0.000000000000000001;
+fenv = full > fenv ? att * fenv + (1 - att) * full : rel * fenv + (1 - rel) * full + 0.000000000000000001;
+count += 1;
+count >= 16 ? (
+  count = 0;
+  over = 10 * log10((benv + 0.000000000001) / (fenv + 0.000000000001)) - threshold;
+  // nothing below -60 dBFS is worth turning down
+  cut = benv > 0.000001 ? min(most, max(0, over) * 2) : 0;
+  target = exp(-0.1151292546 * cut);
+);
+gain = target < gain ? att * gain + (1 - att) * target : rel * gain + (1 - rel) * target;
+spl0 = softtop(spl0 - (1 - gain) * bl);
+spl1 = softtop(spl1 - (1 - gain) * br);

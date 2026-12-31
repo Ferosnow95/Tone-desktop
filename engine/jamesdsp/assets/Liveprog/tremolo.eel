@@ -1,0 +1,50 @@
+desc: Tremolo and auto-pan
+author: Ali
+// License: GPL-3.0
+
+rate:4<0.5,12,0.1>Rate (Hz)
+depth:50<0,100,1>Depth
+mode:0<0,1,1{Tremolo,Auto-pan}>Mode
+shape:0<0,2,1{Sine,Triangle,Square}>Shape
+@init
+rate = 4;
+depth = 50;
+mode = 0;
+shape = 0;
+// rounds off what would otherwise pass full scale
+function softtop(x) local(a) (
+  a = abs(x);
+  a > 0.9 ? sign(x) * (0.9 + 0.099 * tanh((a - 0.9) / 0.099)) : x;
+);
+
+amount = 0.01 * depth;
+length = floor(srate / rate);
+// rounds the corners, so the square shape does not click
+soft = 1 - exp(-1 / (0.004 * srate));
+// makes up the average level a tremolo takes away
+second = shape == 0 ? 0.375 : shape == 1 ? 0.33333333 : 0.5;
+makeup = 1 / sqrt(1 - amount + amount * amount * second);
+hold = exp(-1 / (2 * srate));
+ease = 1 - exp(-1 / (0.001 * srate));
+boost = 1;
+
+@sample
+step += 1;
+step >= length ? step = 0;
+x = step / length;
+// wave runs from -1 to 1
+wave = shape == 0 ? sin(2 * $pi * x) : shape == 1 ? (x < 0.25 ? 4 * x : x < 0.75 ? 2 - 4 * x : 4 * x - 4) : (x < 0.5 ? 1 : -1);
+lfo += soft * (wave - lfo);
+peak = max(max(abs(spl0), abs(spl1)), peak * hold) + 0.000000000000000001;
+mode == 0 ? (
+  // as much make up as the loudest recent peak leaves room for, and never less than 3 dB
+  room = min(makeup, max(1.41, 0.99 / peak));
+  boost += ease * (room - boost);
+  g = boost * (1 - amount * 0.5 * (1 - lfo));
+  spl0 = softtop(spl0 * g);
+  spl1 = softtop(spl1 * g);
+) : (
+  pan = max(-1, min(1, amount * lfo));
+  spl0 = softtop(spl0 * sqrt(1 - pan));
+  spl1 = softtop(spl1 * sqrt(1 + pan));
+);

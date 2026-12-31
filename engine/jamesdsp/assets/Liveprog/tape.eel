@@ -1,0 +1,91 @@
+desc: Tape
+author: Ali
+// License: GPL-3.0
+
+drive:35<0,100,1>Drive
+wobble:25<0,100,1>Wobble
+tone:50<0,100,1>Tone
+@init
+drive = 35;
+wobble = 25;
+tone = 50;
+// two pole state variable filter
+function svf_set(f q) instance(a1 a2 a3 k) local(g) (
+  g = tan($pi * min(f, srate * 0.45) / srate);
+  k = 1 / q;
+  a1 = 1 / (1 + g * (g + k));
+  a2 = g * a1;
+  a3 = g * a2;
+);
+function svf_run(x) instance(a1 a2 a3 s1 s2 bp lp) local(v3) (
+  v3 = x - s2;
+  bp = a1 * s1 + a2 * v3;
+  lp = s2 + a2 * s1 + a3 * v3;
+  s1 = 2 * bp - s1;
+  s2 = 2 * lp - s2;
+);
+function svf_lp(x) instance(lp) ( this.svf_run(x); lp; );
+function svf_hp(x) instance(lp bp k) ( this.svf_run(x); x - k * bp - lp; );
+function svf_bp(x) instance(bp k) ( this.svf_run(x); k * bp; );
+// rounds off what would otherwise pass full scale
+function softtop(x) local(a) (
+  a = abs(x);
+  a > 0.9 ? sign(x) * (0.9 + 0.099 * tanh((a - 0.9) / 0.099)) : x;
+);
+// reads a delay line 'd' samples behind the write position, with cubic interpolation
+function tap(base pos d) local(r i f y0 y1 y2 y3 c1 c2 c3) (
+  r = pos - d;
+  r < 0 ? r += 4096;
+  i = floor(r);
+  f = r - i;
+  y0 = base[(i + 4095) % 4096];
+  y1 = base[i % 4096];
+  y2 = base[(i + 1) % 4096];
+  y3 = base[(i + 2) % 4096];
+  c1 = 0.5 * (y2 - y0);
+  c2 = y0 - 2.5 * y1 + 2 * y2 - 0.5 * y3;
+  c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+  ((c3 * f + c2) * f + c1) * f + y1;
+);
+
+bumpL.svf_set(80, 0.9);
+bumpR.svf_set(80, 0.9);
+push = 0.4 + 0.026 * drive;
+makeup = 1 + 0.0022 * drive;
+top = 1 - exp(-2 * $pi * min(7000 * exp(0.0115 * tone), srate * 0.45) / srate);
+// wow and flutter as a moving delay: the peak pitch change at full wobble is about 0.35 % and 0.12 %
+wowLength = floor(srate / 0.7);
+flutterLength = floor(srate / 7.3);
+wowSize = 0.000008 * wobble * srate;
+flutterSize = 0.00000027 * wobble * srate;
+base = 0.002 * srate;
+lineL = 0;
+lineR = 4096;
+pos = 0;
+// a signal far below hearing, at a quarter of the sample rate, keeps silent filters out of denormal numbers
+tiny = 0.000000000001;
+odd = 0;
+
+@sample
+odd = 1 - odd;
+odd ? tiny = -tiny;
+// head bump
+xl = spl0 + 0.26 * bumpL.svf_bp(spl0 + tiny);
+xr = spl1 + 0.26 * bumpR.svf_bp(spl1 + tiny);
+// saturation that grows with level; quiet sound passes as it is
+xl = tanh(push * xl) / push * makeup;
+xr = tanh(push * xr) / push * makeup;
+// top loss
+lossL += top * (xl - lossL);
+lossR += top * (xr - lossR);
+lineL[pos] = lossL;
+lineR[pos] = lossR;
+wow += 1;
+wow >= wowLength ? wow = 0;
+flutter += 1;
+flutter >= flutterLength ? flutter = 0;
+d = base + wowSize * sin(2 * $pi * wow / wowLength) + flutterSize * sin(2 * $pi * flutter / flutterLength);
+spl0 = softtop(tap(lineL, pos, d));
+spl1 = softtop(tap(lineR, pos, d));
+pos += 1;
+pos >= 4096 ? pos = 0;

@@ -1,0 +1,73 @@
+desc: Air
+author: Ali
+// License: GPL-3.0
+
+amount:35<0,100,1>Amount
+frequency:5000<3000,7000,100>Frequency (Hz)
+@init
+amount = 35;
+frequency = 5000;
+// two pole state variable filter
+function svf_set(f q) instance(a1 a2 a3 k) local(g) (
+  g = tan($pi * min(f, srate * 0.45) / srate);
+  k = 1 / q;
+  a1 = 1 / (1 + g * (g + k));
+  a2 = g * a1;
+  a3 = g * a2;
+);
+function svf_run(x) instance(a1 a2 a3 s1 s2 bp lp) local(v3) (
+  v3 = x - s2;
+  bp = a1 * s1 + a2 * v3;
+  lp = s2 + a2 * s1 + a3 * v3;
+  s1 = 2 * bp - s1;
+  s2 = 2 * lp - s2;
+);
+function svf_lp(x) instance(lp) ( this.svf_run(x); lp; );
+function svf_hp(x) instance(lp bp k) ( this.svf_run(x); x - k * bp - lp; );
+function svf_bp(x) instance(bp k) ( this.svf_run(x); k * bp; );
+// rounds off what would otherwise pass full scale
+function softtop(x) local(a) (
+  a = abs(x);
+  a > 0.9 ? sign(x) * (0.9 + 0.099 * tanh((a - 0.9) / 0.099)) : x;
+);
+
+// The source ends below a quarter of the sample rate (an elliptic low pass), so its second harmonic cannot fold back.
+// The coefficients are fixed fractions of the sample rate: flat to 0.19 of it, 66 dB down from 0.22.
+function section(x b0 b1 a1 a2) instance(s1 s2) local(y) (
+  y = b0 * x + s1;
+  s1 = b1 * x - a1 * y + s2;
+  s2 = b0 * x - a2 * y;
+  y;
+);
+function source_set() (
+  this.h1.svf_set(frequency, 0.5412); this.h2.svf_set(frequency, 1.3066);
+  this.o1.svf_set(frequency * 1.6, 0.5412); this.o2.svf_set(frequency * 1.6, 1.3066);
+);
+function source(x) local(y) (
+  y = this.h2.svf_hp(this.h1.svf_hp(x));
+  y = this.s1.section(y, 0.005217221, 0.008713259, -1.28971, 0.4785717);
+  y = this.s2.section(y, 1, 0.4601233, -1.034644, 0.6663766);
+  y = this.s3.section(y, 1, -0.1423403, -0.8089289, 0.8444458);
+  this.s4.section(y, 1, -0.3434302, -0.7135965, 0.956436);
+);
+function harmonics(x) instance(peak env b) (
+  b = this.source(x);
+  peak = max(abs(b), peak * fall) + 0.000000000000000001;
+  env += glide * (peak - env);
+  // squaring gives the octave above; dividing by the envelope keeps it in step with the level
+  this.o2.svf_hp(this.o1.svf_hp(b * b / (env + 0.000001)));
+);
+left.source_set();
+right.source_set();
+fall = exp(-1 / (0.010 * srate));
+glide = 1 - exp(-1 / (0.002 * srate));
+mix = 0.008 * amount;
+// a signal far below hearing, at a quarter of the sample rate, keeps silent filters out of denormal numbers
+tiny = 0.000000000001;
+odd = 0;
+
+@sample
+odd = 1 - odd;
+odd ? tiny = -tiny;
+spl0 = softtop(spl0 + mix * left.harmonics(spl0 + tiny));
+spl1 = softtop(spl1 + mix * right.harmonics(spl1 + tiny));
