@@ -16,6 +16,10 @@
     <Content Include="Reference\ddc\*.vdc;Reference\upgrade0311.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- the bundled sound assets, as the app ships them -->
     <Content Include="..\Tone\Assets\Sound\**\*" Link="Assets\Sound\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- the factory presets and the .fac files they are built from -->
+    <Content Include="..\Tone\Assets\Presets\*.tone.json" Link="Assets\Presets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\Installer\Resources\Factsoft\*.fac" Link="Factsoft\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Reference\settings-0.2.1-*.json" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
     <Using Include="Tone.Core" />
     <Using Include="System.Text.Json.Nodes" />

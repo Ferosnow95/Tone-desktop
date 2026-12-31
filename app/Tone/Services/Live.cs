@@ -20,7 +20,7 @@ public static class Live
 
     public static RouteInfo Route { get; private set; } = RouteInfo.Unknown;
     public static DeviceClass Cls { get; private set; } = DeviceClass.Speaker;
-    public static Profile Profile { get; private set; } = new();
+    public static Profile Profile { get; private set; } = WindowsStart.Profile;
     public static bool Linked { get; private set; } = true;
     public static UiSettings Ui { get; private set; } = new();
     /// <summary>The running sound; null until audio has gone through.</summary>

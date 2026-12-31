@@ -37,7 +37,7 @@ public sealed class ToneSession : IDisposable
 
     private RouteInfo _route = RouteInfo.Unknown;
     private DeviceClass _cls = DeviceClass.Speaker;
-    private Profile _profile = new();
+    private Profile _profile = WindowsStart.Profile;
     private long? _applyAt, _saveAt;
     private long _tickAt, _volumeAt, _doseAt = -1, _signalAt = long.MinValue / 2;
     private bool _power = true, _stop, _hasOutput, _checking;

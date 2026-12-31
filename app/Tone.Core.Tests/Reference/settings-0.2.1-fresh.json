@@ -1,0 +1,93 @@
+{
+  "Power": true,
+  "Global": {
+    "LinkGlobal": false,
+    "Effects": [
+      5,
+      3,
+      3,
+      3,
+      5
+    ],
+    "EffectOn": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "BandCount": 10,
+    "EqGains": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "Curve": "Flat",
+    "Preset": null,
+    "Balance": 0,
+    "AutoEqOn": false,
+    "AutoEqName": null,
+    "AutoEqCorrection": null,
+    "AutoEqPreamp": 0,
+    "EqDepth": 1,
+    "PostOn": [
+      false,
+      false,
+      false,
+      false,
+      true
+    ],
+    "PostParams": [
+      [
+        0.25,
+        0.5,
+        0.5
+      ],
+      [
+        0.5
+      ],
+      [
+        0.5
+      ],
+      [
+        -18,
+        3,
+        10,
+        150,
+        3
+      ],
+      [
+        -1,
+        80
+      ]
+    ]
+  },
+  "Outputs": {},
+  "Mode": "Music",
+  "Failover": true,
+  "PrioritizeNew": false,
+  "StartWithWindows": false,
+  "StartMinimized": false,
+  "CloseToTray": true,
+  "AlwaysOnTop": false,
+  "Notifications": true,
+  "AutoUpdate": true,
+  "HandheldLayout": false,
+  "AutoHeadroom": true,
+  "LimiterCeiling": -1,
+  "LearningSpeed": 1,
+  "Hotkeys": {
+    "TogglePower": "Ctrl\u002BAlt\u002BP",
+    "NextOutput": "Ctrl\u002BAlt\u002BO",
+    "NextMode": "Ctrl\u002BAlt\u002BM",
+    "OpenTone": "Ctrl\u002BAlt\u002BT"
+  },
+  "HotkeysEnabled": true
+}

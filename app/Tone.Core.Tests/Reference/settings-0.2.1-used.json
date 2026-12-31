@@ -1,0 +1,386 @@
+{
+  "Power": true,
+  "Global": {
+    "LinkGlobal": false,
+    "Effects": [
+      6,
+      3,
+      3,
+      3,
+      7
+    ],
+    "EffectOn": [
+      true,
+      false,
+      false,
+      false,
+      true
+    ],
+    "BandCount": 10,
+    "EqGains": [
+      6,
+      4,
+      2,
+      0,
+      -1,
+      -2,
+      0,
+      2,
+      3,
+      4
+    ],
+    "Curve": "Custom",
+    "Preset": null,
+    "Balance": 6,
+    "AutoEqOn": true,
+    "AutoEqName": "Sony WH-1000XM4",
+    "AutoEqCorrection": [
+      0,
+      1.7,
+      3.2,
+      4.3,
+      4.9,
+      4.9,
+      4.3,
+      3.2,
+      1.7,
+      -0,
+      -1.8,
+      -3.3,
+      -4.4,
+      -4.9,
+      -4.9,
+      -4.3,
+      -3.2,
+      -1.6,
+      0.1,
+      1.8,
+      3.3,
+      4.4,
+      4.9,
+      4.9,
+      4.3,
+      0.1,
+      -1.4,
+      -3.1,
+      -4.8,
+      -6.3,
+      -7.4
+    ],
+    "AutoEqPreamp": -5.5,
+    "EqDepth": 0.5,
+    "PostOn": [
+      true,
+      true,
+      true,
+      true,
+      false
+    ],
+    "PostParams": [
+      [
+        0.25,
+        0.6,
+        0.3
+      ],
+      [
+        0.8
+      ],
+      [
+        0.4
+      ],
+      [
+        -18,
+        3,
+        10,
+        150,
+        3
+      ],
+      [
+        -1,
+        80
+      ]
+    ]
+  },
+  "Outputs": {
+    "{0.0.0.00000000}.{22222222-aaaa-bbbb-cccc-000000000002}": {
+      "LinkGlobal": false,
+      "Effects": [
+        5,
+        3,
+        3,
+        3,
+        5
+      ],
+      "EffectOn": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "BandCount": 31,
+      "EqGains": [
+        12,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        6
+      ],
+      "Curve": "Flat",
+      "Preset": null,
+      "Balance": -12,
+      "AutoEqOn": true,
+      "AutoEqName": "Moondrop Aria",
+      "AutoEqCorrection": [
+        0,
+        1.7,
+        3.2,
+        4.3,
+        4.9,
+        4.9,
+        4.3,
+        3.2,
+        1.7,
+        -0,
+        -1.8,
+        -3.3,
+        -4.4,
+        -4.9,
+        -4.9,
+        -4.3,
+        -3.2,
+        -1.6,
+        0.1,
+        1.8,
+        3.3,
+        4.4,
+        4.9,
+        4.9,
+        4.3,
+        0.1,
+        -1.4,
+        -3.1,
+        -4.8,
+        -6.3,
+        -7.4
+      ],
+      "AutoEqPreamp": -4,
+      "EqDepth": 1,
+      "PostOn": [
+        false,
+        false,
+        false,
+        false,
+        true
+      ],
+      "PostParams": [
+        [
+          0.25,
+          0.5,
+          0.5
+        ],
+        [
+          0.5
+        ],
+        [
+          0.5
+        ],
+        [
+          -18,
+          3,
+          10,
+          150,
+          3
+        ],
+        [
+          -1,
+          80
+        ]
+      ]
+    },
+    "{0.0.0.00000000}.{33333333-aaaa-bbbb-cccc-000000000003}": {
+      "LinkGlobal": true,
+      "Effects": [
+        5,
+        3,
+        3,
+        3,
+        5
+      ],
+      "EffectOn": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "BandCount": 10,
+      "EqGains": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "Curve": "Flat",
+      "Preset": null,
+      "Balance": 0,
+      "AutoEqOn": false,
+      "AutoEqName": null,
+      "AutoEqCorrection": null,
+      "AutoEqPreamp": 0,
+      "EqDepth": 1,
+      "PostOn": [
+        false,
+        false,
+        false,
+        false,
+        true
+      ],
+      "PostParams": [
+        [
+          0.25,
+          0.5,
+          0.5
+        ],
+        [
+          0.5
+        ],
+        [
+          0.5
+        ],
+        [
+          -18,
+          3,
+          10,
+          150,
+          3
+        ],
+        [
+          -1,
+          80
+        ]
+      ]
+    },
+    "{0.0.0.00000000}.{11111111-aaaa-bbbb-cccc-000000000001}": {
+      "LinkGlobal": true,
+      "Effects": [
+        5,
+        3,
+        3,
+        3,
+        5
+      ],
+      "EffectOn": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "BandCount": 10,
+      "EqGains": [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+      ],
+      "Curve": "Flat",
+      "Preset": null,
+      "Balance": 0,
+      "AutoEqOn": false,
+      "AutoEqName": null,
+      "AutoEqCorrection": null,
+      "AutoEqPreamp": 0,
+      "EqDepth": 1,
+      "PostOn": [
+        false,
+        false,
+        false,
+        false,
+        true
+      ],
+      "PostParams": [
+        [
+          0.25,
+          0.5,
+          0.5
+        ],
+        [
+          0.5
+        ],
+        [
+          0.5
+        ],
+        [
+          -18,
+          3,
+          10,
+          150,
+          3
+        ],
+        [
+          -1,
+          80
+        ]
+      ]
+    }
+  },
+  "Mode": "Gaming",
+  "Failover": true,
+  "PrioritizeNew": false,
+  "StartWithWindows": false,
+  "StartMinimized": false,
+  "CloseToTray": true,
+  "AlwaysOnTop": false,
+  "Notifications": true,
+  "AutoUpdate": true,
+  "HandheldLayout": false,
+  "AutoHeadroom": true,
+  "LimiterCeiling": -1,
+  "LearningSpeed": 1,
+  "Hotkeys": {
+    "TogglePower": "Ctrl\u002BAlt\u002BP",
+    "NextOutput": "Ctrl\u002BAlt\u002BO",
+    "NextMode": "Ctrl\u002BAlt\u002BM",
+    "OpenTone": "Ctrl\u002BAlt\u002BT"
+  },
+  "HotkeysEnabled": true
+}

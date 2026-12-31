@@ -70,11 +70,33 @@ public sealed class ProfileStore
 
     private string PathOf(string? key) => Path.Combine(_dir, key == null ? Global + ".json" : FileName(key));
 
-    private JsonObject? Read(string? key) => Store.ReadJson(PathOf(key)) is { } t ? Json.Parse(t) : null;
+    /// <summary>Where settings brought over from 0.2 wait: that version knew an output by its endpoint id alone.</summary>
+    public static string OldKey(string endpointId) => "legacy:" + endpointId.ToLowerInvariant();
 
-    public static Profile Default(DeviceClass cls) => cls == DeviceClass.Speaker
-        ? new Profile { Space = new SpaceConfig(RoomPreset.Studio, RoomPreset.Studio.Controls(), VirtMode.Auto, .6f, 50, null) }
-        : new Profile();
+    private static string? OldKeyOf(string key) =>
+        key.IndexOf(':') is var i and >= 0 && !key.StartsWith("legacy:") && i + 1 < key.Length ? OldKey(key[(i + 1)..]) : null;
+
+    private JsonObject? Read(string? key)
+    {
+        if (Store.ReadJson(PathOf(key)) is { } t) return Json.Parse(t);
+        return key != null && OldKeyOf(key) is { } old && Store.ReadJson(PathOf(old)) is { } o ? Json.Parse(o) : null;
+    }
+
+    public static Profile Default(DeviceClass cls) => WindowsStart.Profile;
+
+    public bool HasFile(string? key) => File.Exists(PathOf(key));
+
+    /// <summary>Writes a migrated profile: Global when the key is null, else an output's own.</summary>
+    public void Import(string? key, Profile p, DeviceClass? cls)
+    {
+        lock (_lock)
+        {
+            var o = ProfileJson.ToJson(p);
+            if (key != null) o["linkGlobal"] = false;
+            if (cls is { } c) o["deviceClass"] = c.ToString().ToLowerInvariant();
+            Store.Write(PathOf(key), o.ToJsonString());
+        }
+    }
 
     public bool Linked(string key)
     {
@@ -150,7 +172,11 @@ public sealed class ProfileStore
     /// <summary>Drops an output's own settings and corrections.</summary>
     public void Forget(string key)
     {
-        lock (_lock) File.Delete(PathOf(key));
+        lock (_lock)
+        {
+            File.Delete(PathOf(key));
+            if (OldKeyOf(key) is { } old) File.Delete(PathOf(old));
+        }
         SaveAutoEq(key, "", null);
         SaveDdc(key, "", null);
     }
@@ -168,7 +194,12 @@ public sealed class ProfileStore
 
     public AutoEqAssign? AutoEqFor(RouteInfo route)
     {
-        lock (_lock) return AutoEqStore.Lookup(AutoEqStore.FromJson(Store.ReadJson(Assigned("autoeq.json"))), route);
+        lock (_lock)
+        {
+            var all = AutoEqStore.FromJson(Store.ReadJson(Assigned("autoeq.json")));
+            return AutoEqStore.Lookup(all, route) ??
+                (route.Cls == DeviceClass.Headphones && OldKeyOf(route.Key) is { } old && all.TryGetValue(old, out var a) ? a : null);
+        }
     }
 
     public DdcAssign? DdcFor(RouteInfo route)
@@ -181,7 +212,7 @@ public sealed class ProfileStore
         lock (_lock)
         {
             var all = AutoEqStore.FromJson(Store.ReadJson(Assigned("autoeq.json")));
-            var next = profile == null ? new EqMap<string, AutoEqAssign>(all.Where(p => p.Key != key)) : all.With(key, new AutoEqAssign(key, deviceName, profile));
+            var next = profile == null ? new EqMap<string, AutoEqAssign>(all.Where(p => p.Key != key && p.Key != OldKeyOf(key))) : all.With(key, new AutoEqAssign(key, deviceName, profile));
             Store.Write(Assigned("autoeq.json"), AutoEqStore.ToJson(next));
         }
         Changed?.Invoke();
