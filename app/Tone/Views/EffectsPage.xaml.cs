@@ -1,644 +1,520 @@
-using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Shapes;
+using Microsoft.UI.Xaml.Input;
 using Tone.Controls;
-using Tone.Diagnostics;
+using Tone.Core;
+using Grid = Microsoft.UI.Xaml.Controls.Grid;
 using Tone.Engine;
 using Tone.Services;
+using Windows.System;
 
 namespace Tone.Views;
 
 /// <summary>
-/// Effect chain of the output selected in the Outputs column. Each output either links to the global
-/// chain or has its own. Edits to the playing output's chain are heard immediately; edits to another
-/// output's chain apply when it starts playing.
+/// The start page: the live graph, one card per effect in three groups, and the selected card's controls in the
+/// details column. Everything edits the output selected in the Outputs column.
 /// </summary>
 public sealed partial class EffectsPage : Page, IEngineAware
 {
-    private static readonly string[] EffectNames = ["Fidelity", "Ambience", "Surround", "Dynamic Boost", "Bass"];
-    private const double GraphW = 268;
-    private const double GraphH = 130;
+    private const int NoticeMs = 8000;
+
+    private static int s_group;
+    private static readonly string[] s_selected = ["bass", "reverb", "preamp"];
 
     private readonly SegmentedControl _scope = new() { Segments = "Custom,Link to Global" };
-    private readonly Button _copy;
-    private readonly ToneSlider _depth = new() { Minimum = 0, Maximum = 200, StepFrequency = 5, Width = 140 };
-    private readonly TextBlock _depthValue = Ui.Value("100%");
-    private readonly ToneSlider _preamp = new() { Minimum = -20, Maximum = 0, StepFrequency = 0.5 };
-    private readonly TextBlock _preampValue = Ui.Value("0.0 dB");
-    private readonly StackPanel _autoEqPick = new() { Spacing = 10 };
-    private readonly StackPanel _autoEqChosen = new() { Spacing = 10 };
-    private readonly (ToneToggle Toggle, ToneSlider Slider, TextBlock Value)[] _fx = new (ToneToggle, ToneSlider, TextBlock)[5];
-    private readonly SegmentedControl _curve = new() { Segments = string.Join(",", Eq.Curves) };
-    private readonly ComboBox _bands = Ui.Select(Eq.BandCounts.Select(b => b.ToString()), 1, 76);
-    private readonly Grid _eqGrid = new() { ColumnSpacing = 4, MinHeight = 220 };
-    private readonly List<ToneSlider> _eqSliders = [];
-    private readonly TextBlock _note = Ui.Label("");
-    private Polyline _response = null!;
-    private Polyline _target = null!;
-    private readonly ToneToggle _autoEqOn = new();
-    private readonly AutoSuggestBox _autoEqSearch = new() { PlaceholderText = "Search headphones", QueryIcon = new SymbolIcon(Symbol.Find) };
-    private readonly TextBlock _autoEqName = Ui.Value("None");
-    private readonly ToneSlider _balance = new() { Minimum = -12, Maximum = 12, StepFrequency = 0.5 };
-    private readonly TextBlock _balanceValue = Ui.Value("C");
-    private bool _updating;
-    private float[] _freqs = [];
+    private readonly Button _copy = Ui.Secondary("Copy to…");
+    private readonly CurveGraph _graph = new() { Height = 250 };
+    private readonly SegmentedControl _shape = new() { Segments = string.Join(",", Enum.GetValues<EqShape>().Select(s => s.Label())) };
+    private readonly ToneSlider _depth = new() { Minimum = 0, Maximum = 100, StepFrequency = 1, Width = 100 };
+    private readonly TextBlock _depthValue = Ui.Value("");
+    private readonly Button _original = Ui.Secondary("Hold for original");
+    private readonly SegmentedControl _tabs = new() { Segments = string.Join(",", Effects.Groups) };
+    private readonly ToneToggle _master = new();
+    private readonly TextBlock _over = Ui.Value("");
+    private readonly Button _preamp = Ui.Secondary("Lower preamp");
+    private readonly Grid _cards = new() { ColumnSpacing = 10, RowSpacing = 10 };
+    private readonly List<CardView> _views = [];
+    private readonly StackPanel _details = new() { Spacing = 14, Padding = new Thickness(6, 12, 8, 16) };
+    private readonly ScrollViewer _detailScroll;
+    private readonly ToneToggle _detailSwitch = new();
+    private readonly TextBlock _trouble = Ui.Label("");
+    private readonly TextBlock _channels = Ui.Label("");
+    private CaptureFx? _before;
+    private long _loweredAt;
+    private int _columns = 3;
 
-    // Tone's own effects after the FxSound chain. The compressor is kept in the settings but not offered.
-    private static readonly string[] PostNames = ["Reverb", "Crossfeed", "Stereo widening", "Compressor", "Limiter"];
-    private static readonly int[] PostShown = [0, 1, 2, 4];
-    // The sound engine's reverb presets, in the order the engine wrapper expects (post.cpp).
-    private static readonly string[] Rooms =
-        ["Modern room", "Modern hall", "Default", "Small hall 1", "Small hall 2", "Medium hall", "Large hall", "Small room 1", "Small room 2", "Medium room", "Large room"];
-    private static readonly (string Name, float Min, float Max, float Step, string Unit)[][] PostParamInfo =
-    [
-        [("Room", 0, 10, 1, "room")],
-        [("Amount", 0, 1, 0.01f, "%")],
-        [("Width", 0, 1, 0.01f, "%")],
-        [("Threshold", -40, 0, 0.5f, "dB"), ("Ratio", 1, 10, 0.1f, ":1"), ("Attack", 1, 100, 1, "ms"), ("Release", 20, 1000, 10, "ms"), ("Makeup", 0, 12, 0.5f, "dB")],
-        [("Release", 10, 500, 5, "ms")],
-    ];
-    private readonly (ToneToggle Toggle, ToneSlider Slider, TextBlock Value)[] _post = new (ToneToggle, ToneSlider, TextBlock)[5];
-    private readonly ComboBox _postPick = Ui.Select([.. PostShown.Select(i => PostNames[i])], 0, 268);
-    private int PickedPost => PostShown[Math.Max(0, _postPick.SelectedIndex)];
-    private readonly StackPanel _postParams = new() { Spacing = 8 };
+    private sealed record CardView(Effect Effect, Border Border, TextBlock Value, TextBlock Trouble, ToneToggle? Toggle);
 
     public EffectsPage()
     {
         InitializeComponent();
-        _copy = Ui.Secondary("Copy to…");
+        _detailScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _details };
         Build();
         Loaded += (_, _) =>
         {
-            OutputState.SelectionChanged += Refresh;
-            OutputState.DevicesChanged += Refresh;
-            Refresh();
+            Live.Changed += OnChanged;
+            Live.StateChanged += UpdatePreamp;
+            Rebuild();
         };
         Unloaded += (_, _) =>
         {
-            OutputState.SelectionChanged -= Refresh;
-            OutputState.DevicesChanged -= Refresh;
+            Live.Changed -= OnChanged;
+            Live.StateChanged -= UpdatePreamp;
+            Compare(false);
         };
     }
 
-    private string? Id => OutputState.SelectedId;
-
-    /// <summary>The chain being edited: the output's own, or the global one when linked.</summary>
-    private OutputProfile Editing => OutputState.EffectiveProfile(Id);
-
-    private void Edited()
-    {
-        OutputState.ProfileEdited(Id);
-        RefreshDerived();
-    }
+    public void Refresh() => Rebuild();
 
     private void Build()
     {
-        _scope.SelectionChanged += (_, _) =>
-        {
-            if (_updating || Id == null)
-            {
-                return;
-            }
-            var stored = OutputState.StoredProfile(Id);
-            bool link = _scope.SelectedIndex == 1;
-            if (!link && stored.LinkGlobal)
-            {
-                // Start the custom chain from the global one.
-                var copy = Settings.Current.Global.Clone();
-                copy.LinkGlobal = false;
-                Settings.Current.Outputs[Id] = copy;
-            }
-            else
-            {
-                stored.LinkGlobal = link;
-            }
-            Edited();
-            Refresh();
-        };
-        _copy.Flyout = new MenuFlyout();
-        ((MenuFlyout)_copy.Flyout).Opening += (_, _) => BuildCopyMenu();
+        AutomationProperties.SetName(_scope, "This output");
+        _scope.SelectionChanged += (_, _) => Live.SetLinked(_scope.SelectedIndex == 1);
+        var menu = new MenuFlyout();
+        menu.Opening += (_, _) => BuildCopyMenu(menu);
+        _copy.Flyout = menu;
         Shell.HeaderControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _scope, _copy } };
 
-        // Effects grid.
-        // The engine does not process these, so the cards stay hidden.
-        var grid = new Grid { ColumnSpacing = 12, Visibility = Visibility.Collapsed };
-        for (int i = 0; i < EffectNames.Length; i++)
-        {
-            int index = i;
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var toggle = new ToneToggle();
-            var slider = new ToneSlider { Minimum = 0, Maximum = 10, StepFrequency = 0.1 };
-            var value = Ui.Value("0.0");
-            value.HorizontalAlignment = HorizontalAlignment.Right;
-            var name = new TextBlock { Text = EffectNames[i], FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = ToneBrushes.Get("ToneTextBrush") };
-            var top = new Grid { ColumnSpacing = 6 };
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            top.Children.Add(name);
-            Grid.SetColumn(toggle, 1);
-            top.Children.Add(toggle);
-            var card = Ui.Card(new StackPanel { Spacing = 12, Children = { top, slider, value } }, 14);
-            Grid.SetColumn(card, i);
-            grid.Children.Add(card);
-            _fx[i] = (toggle, slider, value);
-
-            toggle.Toggled += (_, _) =>
-            {
-                if (_updating)
-                {
-                    return;
-                }
-                var p = Editing;
-                p.EffectOn[index] = toggle.IsOn;
-                if (toggle.IsOn && p.Effects[index] <= 0)
-                {
-                    p.Effects[index] = 5;
-                }
-                Edited();
-                RefreshControls();
-            };
-            slider.ValueChanged += (_, e) =>
-            {
-                if (_updating)
-                {
-                    return;
-                }
-                var p = Editing;
-                p.Effects[index] = (float)e.NewValue;
-                p.EffectOn[index] = e.NewValue > 0;
-                value.Text = e.NewValue.ToString("0.0");
-                Edited();
-                _updating = true;
-                toggle.IsOn = p.EffectOn[index];
-                _updating = false;
-            };
-        }
-
-        var postGrid = new Grid { ColumnSpacing = 12 };
-        for (int i = 0; i < PostNames.Length; i++)
-        {
-            int index = i;
-            if (PostShown.Contains(i))
-            {
-                postGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            }
-            var toggle = new ToneToggle();
-            var info = PostParamInfo[i][0];
-            var slider = new ToneSlider { Minimum = index == 4 ? -6 : info.Min, Maximum = index == 4 ? 0 : info.Max, StepFrequency = index == 4 ? 0.1 : info.Step };
-            var value = Ui.Value("");
-            value.HorizontalAlignment = HorizontalAlignment.Right;
-            var name = new TextBlock { Text = PostNames[i], FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = ToneBrushes.Get("ToneTextBrush") };
-            var top = new Grid { ColumnSpacing = 6 };
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            top.Children.Add(name);
-            Grid.SetColumn(toggle, 1);
-            top.Children.Add(toggle);
-            var card = Ui.Card(new StackPanel { Spacing = 12, Children = { top, slider, value } }, 14);
-            card.Tapped += (_, _) => _postPick.SelectedIndex = Array.IndexOf(PostShown, index);
-            if (PostShown.Contains(index))
-            {
-                Grid.SetColumn(card, postGrid.Children.Count);
-                postGrid.Children.Add(card);
-            }
-            _post[i] = (toggle, slider, value);
-            toggle.Toggled += (_, _) =>
-            {
-                if (_updating)
-                {
-                    return;
-                }
-                Editing.PostOn[index] = toggle.IsOn;
-                Edited();
-                RefreshControls();
-            };
-            slider.ValueChanged += (_, e) =>
-            {
-                if (_updating)
-                {
-                    return;
-                }
-                if (index == 4)
-                {
-                    // The limiter's main control is the ceiling, shared with Monitor.
-                    Settings.Current.LimiterCeiling = (float)e.NewValue;
-                }
-                else
-                {
-                    Editing.PostParams[index][0] = (float)e.NewValue;
-                }
-                value.Text = FormatPost(index, 0, (float)e.NewValue);
-                Edited();
-            };
-        }
-        _postPick.SelectionChanged += (_, _) => BuildPostParams();
-
-        // Equalizer.
-        _curve.SelectionChanged += (_, _) =>
-        {
-            if (_updating)
-            {
-                return;
-            }
-            var p = Editing;
-            p.Curve = Eq.Curves[_curve.SelectedIndex];
-            if (p.Curve != "Custom")
-            {
-                p.EqGains = Eq.CurveGains(p.Curve, _freqs);
-            }
-            p.Preset = null;
-            Edited();
-            RefreshControls();
-        };
-        _bands.SelectionChanged += (_, _) =>
-        {
-            if (_updating || _bands.SelectedIndex < 0)
-            {
-                return;
-            }
-            var p = Editing;
-            p.BandCount = Eq.BandCounts[_bands.SelectedIndex];
-            p.EqGains = new float[p.BandCount];
-            _freqs = Eq.FrequenciesFor(p.BandCount);
-            p.EqGains = Eq.CurveGains(p.Curve == "Custom" ? "Flat" : p.Curve, _freqs);
-            Edited();
-            BuildEqSliders();
-            RefreshControls();
-        };
+        AutomationProperties.SetName(_shape, "Curve");
+        _shape.SelectionChanged += (_, _) => SetShape((EqShape)_shape.SelectedIndex);
+        AutomationProperties.SetName(_depth.Slider, "Depth");
         _depth.ValueChanged += (_, e) =>
         {
-            if (_updating)
-            {
-                return;
-            }
-            Editing.EqDepth = (float)(e.NewValue / 100.0);
-            _depthValue.Text = $"{e.NewValue:0}%";
-            Edited();
+            var d = (int)e.NewValue;
+            Live.Edit(p => p with { Tone = p.Tone with { Depth = d, Shape = p.Tone.Base, Gains = EqMath.ShapeGains(p.Tone.Base, d) } }, false);
         };
+
+        _original.AddHandler(PointerPressedEvent, new PointerEventHandler((_, e) =>
+        {
+            _original.CapturePointer(e.Pointer);
+            Compare(true);
+        }), true);
+        _original.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => Compare(false)), true);
+        _original.PointerCaptureLost += (_, _) => Compare(false);
+        _original.LostFocus += (_, _) => Compare(false);
+        foreach (var target in new UIElement[] { _original, _graph })
+        {
+            target.AddHandler(KeyDownEvent, new KeyEventHandler((_, e) => Space(e, true)), true);
+            target.AddHandler(KeyUpEvent, new KeyEventHandler((_, e) => Space(e, false)), true);
+        }
+        _graph.HoldOriginal += Compare;
+        _graph.BandPicked += () => Rebuild();
+        _graph.TabStep += by => SelectGroup((s_group + by + Effects.Groups.Length) % Effects.Groups.Length);
+
+        var look = new Button
+        {
+            Content = new FontIcon { Glyph = "\uE9E9", FontSize = 14 },
+            Width = 32,
+            Height = 32,
+            Padding = new Thickness(0),
+            Background = ToneBrushes.Get("ToneTransparentBrush"),
+            BorderThickness = new Thickness(0),
+            Flyout = new Flyout { Content = GraphOptions.Build(250) },
+        };
+        AutomationProperties.SetName(look, "Graph and spectrum");
+        ToolTipService.SetToolTip(look, "Graph and spectrum");
+
+        var depthRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var depthLabel = Ui.Label("Depth");
-        depthLabel.VerticalAlignment = VerticalAlignment.Center;
-        _depth.VerticalAlignment = VerticalAlignment.Center;
-        _depthValue.VerticalAlignment = VerticalAlignment.Center;
-        _depthValue.Width = 44;
-        var eqHeader = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { depthLabel, _depth, _depthValue, _curve, _bands } };
-        var eq = Ui.TitledCard("Equalizer", _eqGrid, eqHeader);
+        depthLabel.VerticalAlignment = _depthValue.VerticalAlignment = _depth.VerticalAlignment = VerticalAlignment.Center;
+        _depthValue.Width = 36;
+        depthRow.Children.Add(depthLabel);
+        depthRow.Children.Add(_depth);
+        depthRow.Children.Add(_depthValue);
 
+        var toolbar = new Grid { ColumnSpacing = 12 };
+        foreach (var w in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto })
+        {
+            toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+        }
+        Place(toolbar, _shape, 0);
+        Place(toolbar, depthRow, 1);
+        Place(toolbar, _original, 3);
+        Place(toolbar, look, 4);
 
-        Shell.MainContent = new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = new StackPanel { Spacing = 16, Padding = new Thickness(0, 0, 12, 0), Children = { _note, Ui.Label("Effects"), grid, postGrid, eq } },
-        };
+        var plot = new Grid { ColumnSpacing = 10 };
+        plot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        plot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var meters = new LevelMeters { Margin = new Thickness(0, 0, 0, 0), Height = 228, VerticalAlignment = VerticalAlignment.Top };
+        var meterBox = new StackPanel { Spacing = 4, Children = { meters, Ui.Label(" L    R") } };
+        Place(plot, _graph, 0);
+        Place(plot, meterBox, 1);
+        var graphCard = Ui.Card(new StackPanel { Spacing = 10, Children = { toolbar, plot } }, 14);
 
-        // Details: chain response first (pinned), then AutoEQ and balance.
-        var graph = Ui.Graph(GraphW, GraphH, out _response, out _target);
-        var graphCard = new Border
+        AutomationProperties.SetName(_tabs, "Effect group");
+        _tabs.SelectionChanged += (_, _) => SelectGroup(_tabs.SelectedIndex);
+        AutomationProperties.SetName(_master, "All effects of this group");
+        _master.Toggled += (_, _) =>
         {
-            CornerRadius = new CornerRadius(8),
-            BorderBrush = ToneBrushes.Get("ToneCardBorderBrush"),
-            BorderThickness = new Thickness(1),
-            Child = graph,
+            var on = _master.IsOn;
+            Live.Edit(p => p.With(s_group == 1 ? Toggle.Space : Toggle.Tone, on));
         };
-        var legend = new Grid();
-        legend.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        legend.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var chainLegend = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { new Rectangle { Width = 12, Height = 2, Fill = ToneBrushes.Get("ToneAccentBrush"), VerticalAlignment = VerticalAlignment.Center }, Ui.Label("Chain") } };
-        var harman = Ui.Label("- - Harman");
-        Grid.SetColumn(harman, 1);
-        legend.Children.Add(chainLegend);
-        legend.Children.Add(harman);
+        _preamp.Click += (_, _) => LowerOrUndo();
+        var groupRow = new Grid { ColumnSpacing = 12 };
+        foreach (var w in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto })
+        {
+            groupRow.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+        }
+        var all = Ui.Label("All");
+        AutomationProperties.SetLiveSetting(_over, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        Place(groupRow, _tabs, 0);
+        Place(groupRow, _over, 1);
+        Place(groupRow, _preamp, 2);
+        Place(groupRow, all, 4);
+        Place(groupRow, _master, 5);
 
-        _autoEqSearch.TextChanged += async (s, e) =>
+        var main = new StackPanel { Spacing = 14, Padding = new Thickness(0, 0, 12, 0), Children = { graphCard, groupRow, _cards } };
+        _cards.SizeChanged += (_, e) =>
         {
-            if (e.Reason != AutoSuggestionBoxTextChangeReason.UserInput || s.Text.Length < 2)
+            var columns = e.NewSize.Width < 560 ? 2 : 3;
+            if (columns != _columns)
             {
-                return;
+                _columns = columns;
+                Arrange();
             }
-            string q = s.Text;
-            var index = await AutoEq.GetIndexAsync();
-            if (q != s.Text)
-            {
-                return;
-            }
-            s.ItemsSource = index.Where(x => x.Name.Contains(q, StringComparison.OrdinalIgnoreCase)).Select(x => x.Name).Take(12).ToList();
         };
-        _autoEqSearch.QuerySubmitted += async (s, e) =>
+        // a narrow window has no room for the depth slider beside the shapes: it moves to a second line
+        toolbar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        toolbar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        toolbar.RowSpacing = 8;
+        toolbar.SizeChanged += (_, e) =>
         {
-            string? name = e.ChosenSuggestion as string ?? (s.ItemsSource as List<string>)?.FirstOrDefault();
-            if (name == null)
-            {
-                return;
-            }
-            s.Text = "";
-            _autoEqName.Text = "Loading…";
-            var correction = await AutoEq.GetCorrectionAsync(name);
-            var p = Editing;
-            if (correction == null)
-            {
-                _autoEqName.Text = "Could not load " + name;
-                return;
-            }
-            p.AutoEqName = name;
-            p.AutoEqCorrection = correction;
-            p.AutoEqPreamp = Eq.SuggestedPreamp(correction);
-            p.AutoEqOn = true;
-            Edited();
-            RefreshControls();
+            var narrow = e.NewSize.Width < 650;
+            Grid.SetRow(depthRow, narrow ? 1 : 0);
+            Grid.SetColumn(depthRow, narrow ? 0 : 1);
+            Grid.SetColumnSpan(depthRow, narrow ? 3 : 1);
         };
-        _autoEqOn.Toggled += (_, _) =>
-        {
-            if (_updating)
-            {
-                return;
-            }
-            var p = Editing;
-            p.AutoEqOn = _autoEqOn.IsOn && p.AutoEqCorrection != null;
-            Edited();
-            RefreshControls();
-        };
-        _preamp.ValueChanged += (_, e) =>
-        {
-            if (_updating)
-            {
-                return;
-            }
-            Editing.AutoEqPreamp = (float)e.NewValue;
-            _preampValue.Text = $"{e.NewValue:0.0} dB";
-            Edited();
-        };
-        var hint = Ui.Label("Pick your headphones to load a correction.");
-        hint.TextWrapping = TextWrapping.Wrap;
-        _autoEqPick.Children.Add(_autoEqSearch);
-        _autoEqPick.Children.Add(hint);
-        var chip = new Grid { ColumnSpacing = 10 };
-        chip.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        chip.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _autoEqName.TextWrapping = TextWrapping.Wrap;
-        chip.Children.Add(_autoEqName);
-        Grid.SetColumn(_autoEqOn, 1);
-        chip.Children.Add(_autoEqOn);
-        _autoEqChosen.Children.Add(Ui.Card(chip, 12));
-        _autoEqChosen.Children.Add(Ui.SliderRow("Preamp", _preamp, _preampValue, 60));
-        _autoEqChosen.Children.Add(Ui.Secondary("Change headphones", (_, _) =>
-        {
-            var p = Editing;
-            p.AutoEqName = null;
-            p.AutoEqCorrection = null;
-            p.AutoEqOn = false;
-            Edited();
-            RefreshControls();
-        }));
+        Shell.MainContent = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = main };
+        Shell.DetailsContent = _detailScroll;
 
-        _balance.ValueChanged += (_, e) =>
-        {
-            if (_updating)
-            {
-                return;
-            }
-            Editing.Balance = (float)e.NewValue;
-            _balanceValue.Text = FormatBalance(e.NewValue);
-            Edited();
-        };
+        _trouble.TextWrapping = _channels.TextWrapping = TextWrapping.Wrap;
+        _trouble.Foreground = ToneBrushes.Get("ToneWarningBrush");
+        _detailSwitch.Toggled += (_, _) => Current().Set?.Invoke(_detailSwitch.IsOn);
+    }
 
-        Shell.DetailsContent = new ScrollViewer
+    private static void Place(Grid grid, FrameworkElement element, int column)
+    {
+        element.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(element, column);
+        grid.Children.Add(element);
+    }
+
+    private void Space(KeyRoutedEventArgs e, bool down)
+    {
+        if (e.Key == VirtualKey.Space)
         {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = new StackPanel
+            Compare(down);
+            e.Handled = true;
+        }
+    }
+
+    private void Compare(bool on)
+    {
+        if (_graph.Comparing == on)
+        {
+            return;
+        }
+        _graph.Comparing = on;
+        SessionHost.Session?.Compare(on);
+        _original.Background = ToneBrushes.Get(on ? "ToneRaisedBrush" : "ToneTransparentBrush");
+    }
+
+    private void SetShape(EqShape shape) => Live.Edit(p =>
+    {
+        var t = p.Tone;
+        return p with
+        {
+            Tone = shape switch
             {
-                Spacing = 18,
-                Padding = new Thickness(6, 18, 4, 4),
-                Children =
-                {
-                    Ui.Section("Chain response", graphCard, legend),
-                    Ui.Divider(),
-                    Ui.Section("AutoEQ", _autoEqPick, _autoEqChosen),
-                    Ui.Divider(),
-                    Ui.Section("Balance", Ui.SliderRow("Balance", _balance, _balanceValue)),
-                    Ui.Divider(),
-                    Ui.Section("Effect settings", _postPick, _postParams),
-                },
+                EqShape.Custom => t with { Shape = shape },
+                EqShape.Flat => t with { Shape = shape, Gains = EqMath.ShapeGains(shape, 100) },
+                _ => t with { Shape = shape, Base = shape, Gains = EqMath.ShapeGains(shape, t.Depth) },
             },
         };
-        Ui.Plot(_target, Eq.HarmanTarget, GraphW, GraphH, 15);
-    }
+    });
 
-    private static string FormatPost(int effect, int param, float v)
+    private void BuildCopyMenu(MenuFlyout menu)
     {
-        if (effect == 4 && param == 0)
-        {
-            return $"{v:0.0} dB";
-        }
-        var info = PostParamInfo[effect][param];
-        if (info.Unit == "room")
-        {
-            return Rooms[Math.Clamp((int)MathF.Round(v), 0, Rooms.Length - 1)];
-        }
-        return info.Unit == "%" ? $"{v * 100:0}%" : info.Unit == ":1" ? $"{v:0.0}:1" : $"{v:0.#} {info.Unit}";
-    }
-
-    private void BuildPostParams()
-    {
-        _postParams.Children.Clear();
-        int fx = PickedPost;
-        var p = Editing;
-        if (fx == 4)
-        {
-            _postParams.Children.Add(Ui.Label("Always last in the chain. Ceiling is set here or on Monitor."));
-        }
-        var infos = PostParamInfo[fx];
-        for (int i = 0; i < infos.Length; i++)
-        {
-            int param = fx == 4 ? 1 : i;
-            var info = infos[i];
-            var slider = new ToneSlider { Minimum = info.Min, Maximum = info.Max, StepFrequency = info.Step };
-            float current = param < p.PostParams[fx].Length ? p.PostParams[fx][param] : info.Min;
-            slider.Value = current;
-            var value = Ui.Value(FormatPost(fx, i, current));
-            if (fx == 4)
-            {
-                value.Text = $"{current:0} ms";
-            }
-            slider.ValueChanged += (_, e) =>
-            {
-                var prof = Editing;
-                if (param < prof.PostParams[fx].Length)
-                {
-                    prof.PostParams[fx][param] = (float)e.NewValue;
-                }
-                value.Text = fx == 4 ? $"{e.NewValue:0} ms" : FormatPost(fx, param, (float)e.NewValue);
-                Edited();
-                if (param == 0 && fx != 4)
-                {
-                    _updating = true;
-                    _post[fx].Slider.Value = e.NewValue;
-                    _post[fx].Value.Text = FormatPost(fx, 0, (float)e.NewValue);
-                    _updating = false;
-                }
-            };
-            _postParams.Children.Add(Ui.SliderRow(info.Name, slider, value, 72));
-        }
-    }
-
-    private static string FormatBalance(double db) =>
-        Math.Abs(db) < 0.25 ? "C" : db < 0 ? $"L {-db:0.#}" : $"R {db:0.#}";
-
-    private void BuildCopyMenu()
-    {
-        var menu = (MenuFlyout)_copy.Flyout;
         menu.Items.Clear();
-        var source = Editing;
-        foreach (var o in OutputState.Outputs.Where(o => o.Id != Id))
+        var others = OutputState.Outputs.Where(o => o.Id != OutputState.SelectedId && !OutputState.IsDisabled(o)).ToList();
+        if (others.Count == 0)
+        {
+            menu.Items.Add(new MenuFlyoutItem { Text = "No other output", IsEnabled = false });
+            return;
+        }
+        foreach (var o in others)
         {
             var item = new MenuFlyoutItem { Text = OutputState.ShortName(o) };
-            string target = o.Id;
-            item.Click += (_, _) =>
-            {
-                var copy = source.Clone();
-                copy.LinkGlobal = false;
-                Settings.Current.Outputs[target] = copy;
-                OutputState.ProfileEdited(target);
-            };
+            item.Click += (_, _) => Live.CopyTo([o]);
             menu.Items.Add(item);
         }
-        var global = new MenuFlyoutItem { Text = "Global chain" };
-        global.Click += (_, _) =>
-        {
-            var copy = source.Clone();
-            copy.LinkGlobal = false;
-            Settings.Current.Global = copy;
-            OutputState.ProfileEdited(null);
-        };
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(global);
+        var all = new MenuFlyoutItem { Text = "All other outputs" };
+        all.Click += (_, _) => Live.CopyTo(others);
+        menu.Items.Add(all);
     }
 
-    public void Refresh()
+    internal void ShowCopyMenu() => _copy.Flyout.ShowAt(_copy);
+
+    /// <summary>Opens a card from elsewhere (the pipeline on Monitor).</summary>
+    public static void Open(int group, string card)
     {
+        s_group = group;
+        s_selected[group] = card;
+    }
+
+    private void SelectGroup(int group)
+    {
+        s_group = group;
+        Rebuild();
+    }
+
+    private Effect Current() => Effects.Of(s_group).FirstOrDefault(e => e.Id == s_selected[s_group]) ?? Effects.Of(s_group)[0];
+
+    private void Select(Effect effect)
+    {
+        s_selected[s_group] = effect.Id;
+        _graph.ParametricSelected = effect.Id == "parametric";
+        BuildDetails();
+        Update();
+    }
+
+    private void Rebuild()
+    {
+        if (SessionHost.Store == null)
+        {
+            return;
+        }
+        _tabs.SelectedIndex = s_group;
+        BuildCards();
+        _graph.ParametricSelected = Current().Id == "parametric";
+        BuildDetails();
+        Update();
+    }
+
+    private void OnChanged(bool rebuild)
+    {
+        if (rebuild)
+        {
+            // not from inside the handler of a control that the rebuild replaces
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                BuildDetails();
+                Update();
+            });
+        }
+        else
+        {
+            Update();
+        }
+    }
+
+    private void BuildCards()
+    {
+        _views.Clear();
+        foreach (var effect in Effects.Of(s_group))
+        {
+            var title = Ui.Text(effect.Title);
+            title.Foreground = ToneBrushes.Get("ToneTextBrush");
+            title.FontSize = 14;
+            title.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+            title.TextWrapping = TextWrapping.Wrap;
+            var value = Ui.Label("");
+            var trouble = Ui.Label("");
+            trouble.Foreground = ToneBrushes.Get("ToneWarningBrush");
+            trouble.TextWrapping = TextWrapping.Wrap;
+            trouble.MaxLines = 2;
+            var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { title, value, trouble } };
+            var open = Form.RowButton(texts, () => Select(effect), effect.Title);
+            open.Padding = new Thickness(0);
+            open.VerticalAlignment = VerticalAlignment.Stretch;
+            ToneToggle? toggle = null;
+            var content = new Grid { ColumnSpacing = 8 };
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            content.Children.Add(open);
+            if (effect.Set is { } set)
+            {
+                toggle = new ToneToggle { VerticalAlignment = VerticalAlignment.Center };
+                AutomationProperties.SetName(toggle, effect.Title);
+                toggle.Toggled += (_, _) =>
+                {
+                    s_selected[s_group] = effect.Id;
+                    set(toggle.IsOn);
+                };
+                Grid.SetColumn(toggle, 1);
+                content.Children.Add(toggle);
+            }
+            var border = Ui.Card(content, 12);
+            border.MinHeight = 66;
+            border.Padding = new Thickness(14, 10, 12, 10);
+            border.Tapped += (_, _) => Select(effect);
+            _views.Add(new CardView(effect, border, value, trouble, toggle));
+        }
+        Arrange();
+    }
+
+    private void Arrange()
+    {
+        _cards.Children.Clear();
+        _cards.ColumnDefinitions.Clear();
+        _cards.RowDefinitions.Clear();
+        for (var i = 0; i < _columns; i++)
+        {
+            _cards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        }
+        for (var i = 0; i < _views.Count; i++)
+        {
+            if (i % _columns == 0)
+            {
+                _cards.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            }
+            Grid.SetColumn(_views[i].Border, i % _columns);
+            Grid.SetRow(_views[i].Border, i / _columns);
+            _cards.Children.Add(_views[i].Border);
+        }
+    }
+
+    private void BuildDetails()
+    {
+        var focused = XamlRoot != null && FocusManager.GetFocusedElement(XamlRoot) is FrameworkElement f && IsInDetails(f)
+            ? AutomationProperties.GetName(f) : null;
+        var effect = Current();
+        _details.Children.Clear();
+        var title = Ui.Title(effect.Title);
+        title.TextWrapping = TextWrapping.Wrap;
+        AutomationProperties.SetName(_detailSwitch, effect.Title);
+        _detailSwitch.Visibility = effect.Set == null ? Visibility.Collapsed : Visibility.Visible;
+        _details.Children.Add(Form.Split(title, _detailSwitch));
+        if (effect.About != null)
+        {
+            var about = Ui.Text(effect.About);
+            about.TextWrapping = TextWrapping.Wrap;
+            _details.Children.Add(about);
+        }
+        _details.Children.Add(_trouble);
+        _details.Children.Add(Ui.Divider());
+        var form = new Form();
         try
         {
-            var d = OutputState.Selected;
-            Shell.Qualifier = d != null ? OutputState.ShortName(d) : "Global";
-            var p = Editing;
-            _freqs = Eq.FrequenciesFor(p.BandCount);
-            if (p.EqGains.Length != p.BandCount)
-            {
-                p.EqGains = new float[p.BandCount];
-            }
-            BuildEqSliders();
-            RefreshControls();
+            effect.Details(form);
         }
         catch (Exception ex)
         {
-            Log.Error("Effects refresh", ex);
+            Diagnostics.Log.Error("Details of " + effect.Id, ex);
+            form.Warn(ex.Message);
         }
-    }
-
-    private void BuildEqSliders()
-    {
-        _eqGrid.Children.Clear();
-        _eqGrid.ColumnDefinitions.Clear();
-        _eqSliders.Clear();
-        var p = Editing;
-        // The engine holds one band layout; when this chain has another band count, show its count anyway.
-        int n = p.BandCount;
-        for (int i = 0; i < n; i++)
+        _details.Children.Add(form.Panel);
+        _details.Children.Add(_channels);
+        if (focused is { Length: > 0 })
         {
-            int band = i;
-            _eqGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var slider = new ToneSlider { Orientation = Orientation.Vertical, Minimum = Eq.MinGain, Maximum = Eq.MaxGain, StepFrequency = 0.5, Height = 180, HorizontalAlignment = HorizontalAlignment.Center };
-            slider.ValueChanged += (_, e) =>
-            {
-                if (_updating)
-                {
-                    return;
-                }
-                var prof = Editing;
-                if (band < prof.EqGains.Length)
-                {
-                    prof.EqGains[band] = (float)e.NewValue;
-                }
-                prof.Curve = "Custom";
-                prof.Preset = null;
-                _updating = true;
-                _curve.SelectedIndex = Array.IndexOf(Eq.Curves, "Custom");
-                _updating = false;
-                Edited();
-            };
-            string label = band < _freqs.Length ? Eq.FormatFrequency(_freqs[band]) : "";
-            var text = Ui.Label(label);
-            text.HorizontalAlignment = HorizontalAlignment.Center;
-            text.FontSize = n > 20 ? 10 : 12;
-            var col = new StackPanel { Spacing = 6, Children = { slider, text } };
-            Grid.SetColumn(col, i);
-            _eqGrid.Children.Add(col);
-            _eqSliders.Add(slider);
+            _details.UpdateLayout();
+            Named(form.Panel, focused)?.Focus(FocusState.Programmatic);
         }
     }
 
-    private void RefreshControls()
+    private bool IsInDetails(DependencyObject o)
     {
-        _updating = true;
-        try
+        for (DependencyObject? p = o; p != null; p = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(p))
         {
-            var stored = OutputState.StoredProfile(Id);
-            var p = Editing;
-            _scope.SelectedIndex = stored.LinkGlobal ? 1 : 0;
-            for (int i = 0; i < _fx.Length; i++)
+            if (p == _details)
             {
-                _fx[i].Toggle.IsOn = p.EffectOn[i];
-                _fx[i].Slider.Value = p.EffectOn[i] ? p.Effects[i] : 0;
-                _fx[i].Value.Text = (p.EffectOn[i] ? p.Effects[i] : 0).ToString("0.0");
+                return true;
             }
-            _curve.SelectedIndex = Math.Max(0, Array.IndexOf(Eq.Curves, p.Curve));
-            _bands.SelectedIndex = Math.Max(0, Array.IndexOf(Eq.BandCounts, p.BandCount));
-            for (int i = 0; i < _eqSliders.Count && i < p.EqGains.Length; i++)
-            {
-                _eqSliders[i].Value = p.EqGains[i];
-            }
-            if (p.PostOn.Length < 5 || p.PostParams.Length < 5)
-            {
-                p.PostOn = [false, false, false, false, true];
-                p.PostParams = OutputProfile.PostDefaults();
-            }
-            for (int i = 0; i < _post.Length; i++)
-            {
-                _post[i].Toggle.IsOn = p.PostOn[i];
-                float v = i == 4 ? Settings.Current.LimiterCeiling : p.PostParams[i][0];
-                _post[i].Slider.Value = v;
-                _post[i].Value.Text = FormatPost(i, 0, v);
-            }
-            _autoEqOn.IsOn = p.AutoEqOn;
-            _autoEqName.Text = p.AutoEqName ?? "";
-            bool chosen = p.AutoEqName != null && p.AutoEqCorrection != null;
-            _autoEqPick.Visibility = chosen ? Visibility.Collapsed : Visibility.Visible;
-            _autoEqChosen.Visibility = chosen ? Visibility.Visible : Visibility.Collapsed;
-            _preamp.Value = p.AutoEqPreamp;
-            _preampValue.Text = $"{p.AutoEqPreamp:0.0} dB";
-            _depth.Value = p.EqDepth * 100;
-            _depthValue.Text = $"{p.EqDepth * 100:0}%";
-            _balance.Value = p.Balance;
-            _balanceValue.Text = FormatBalance(p.Balance);
-
-            bool playing = OutputState.Selected is { IsOutput: true };
-            _note.Text = stored.LinkGlobal
-                ? "Linked to the global chain: changes here apply to every linked output."
-                : playing ? "" : "This output isn't playing. Changes apply when it does.";
-            _note.Visibility = string.IsNullOrEmpty(_note.Text) ? Visibility.Collapsed : Visibility.Visible;
         }
-        finally
-        {
-            _updating = false;
-        }
-        RefreshDerived();
-        BuildPostParams();
+        return false;
     }
 
-    private void RefreshDerived()
+    private static Control? Named(DependencyObject root, string name)
     {
-        var p = Editing;
-        Ui.Plot(_response, Eq.ChainResponse(p, _freqs), GraphW, GraphH, 15);
+        for (var i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is Control c && AutomationProperties.GetName(c) == name)
+            {
+                return c;
+            }
+            if (Named(child, name) is { } found)
+            {
+                return found;
+            }
+        }
+        return null;
     }
 
+    private void Update()
+    {
+        var p = Live.Profile;
+        Shell.Qualifier = OutputState.Selected is { } d ? OutputState.ShortName(d) : "";
+        _scope.SelectedIndex = Live.Linked ? 1 : 0;
+        _shape.SelectedIndex = (int)p.Tone.Shape;
+        if ((int)_depth.Value != p.Tone.Depth)
+        {
+            _depth.Value = p.Tone.Depth;
+        }
+        _depthValue.Text = p.Tone.Depth + "%";
+        _master.IsOn = s_group == 1 ? p.Switches.Space : p.Switches.Tone;
+        var current = Current();
+        foreach (var v in _views)
+        {
+            var on = v.Effect.IsOn?.Invoke() ?? true;
+            if (v.Toggle != null)
+            {
+                v.Toggle.IsOn = on;
+            }
+            var text = on ? v.Effect.Value?.Invoke() : null;
+            v.Value.Text = text ?? "";
+            v.Value.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+            var trouble = on ? v.Effect.Trouble?.Invoke() : null;
+            v.Trouble.Text = trouble ?? "";
+            v.Trouble.Visibility = trouble == null ? Visibility.Collapsed : Visibility.Visible;
+            var selected = v.Effect.Id == current.Id;
+            v.Border.Background = ToneBrushes.Get(selected ? "ToneSelectedBrush" : "ToneCardBrush");
+            v.Border.BorderBrush = ToneBrushes.Get(selected ? "ToneSelectedBorderBrush" : "ToneCardBorderBrush");
+            // switched off by the group switch: still editable, shown dimmed
+            v.Border.Opacity = _master.IsOn ? 1 : 0.55;
+        }
+        _detailSwitch.IsOn = current.IsOn?.Invoke() ?? true;
+        var why = (current.IsOn?.Invoke() ?? true) ? current.Trouble?.Invoke() : null;
+        _trouble.Text = why ?? "";
+        _trouble.Visibility = why == null ? Visibility.Collapsed : Visibility.Visible;
+        var many = WindowsOutput.Channels(Live.Route.Address) > 2;
+        _channels.Text = many ? "Only front left and right are processed." : "";
+        _channels.Visibility = many ? Visibility.Visible : Visibility.Collapsed;
+        UpdatePreamp();
+    }
 
+    /// <summary>"Lower preamp" shows when something went over full scale; then what it did, with Undo.</summary>
+    private void UpdatePreamp()
+    {
+        var excess = Live.SelectedPlays ? Live.State?.Meters.ExcessDb ?? 0 : 0;
+        if (_before != null && (Environment.TickCount64 - _loweredAt > NoticeMs || Live.Profile.Capture.Trim >= 0))
+        {
+            _before = null;
+        }
+        var over = excess > 0;
+        _over.Text = over ? $"{excess:0.0} dB over" : _before != null ? $"Preamp lowered to {Fmt.Db1(Live.Profile.Capture.Trim)}" : "";
+        _preamp.Content = over ? "Lower preamp" : "Undo";
+        _over.Visibility = _preamp.Visibility = over || _before != null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void LowerOrUndo()
+    {
+        var excess = Live.State?.Meters.ExcessDb ?? 0;
+        if (excess > 0)
+        {
+            _before ??= Live.Profile.Capture;
+            _loweredAt = Environment.TickCount64;
+            Live.Edit(p => p with { Capture = p.Capture.Lowered(excess) });
+        }
+        else if (_before is { } old && Environment.TickCount64 - _loweredAt > 600)
+        {
+            // the button takes the place of the one just pressed, so a double click must not undo at once
+            _before = null;
+            Live.Edit(p => p with { Capture = p.Capture with { TrimDb = old.TrimDb, TrimOn = old.TrimOn } });
+        }
+        SessionHost.Session?.ResetMeters();
+        UpdatePreamp();
+    }
 }

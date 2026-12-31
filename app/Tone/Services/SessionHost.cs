@@ -21,7 +21,21 @@ public static class SessionHost
     public static string UserFolder { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tone");
 
-    public static void Start(bool power)
+    /// <summary>The stores work without the engine; <see cref="Start"/> adds the running sound.</summary>
+    public static void Init(string? folder = null)
+    {
+        if (Store != null)
+        {
+            return;
+        }
+        var data = folder ?? Settings.Folder;
+        var user = folder ?? UserFolder;
+        Store = new ProfileStore(data, user);
+        Repo = new FxRepo(data, Assets, userFolder: user);
+        Impulses = new Convolvers(user, Assets);
+    }
+
+    public static void Start(bool power, Microsoft.UI.Dispatching.DispatcherQueue queue)
     {
         if (Session != null)
         {
@@ -29,11 +43,20 @@ public static class SessionHost
         }
         try
         {
-            Store = new ProfileStore(AppSettings.Folder, UserFolder);
-            Repo = new FxRepo(AppSettings.Folder, Assets, userFolder: UserFolder);
-            Impulses = new Convolvers(UserFolder, Assets);
-            Session = new ToneSession(new NativeChain(), Store, Repo, Impulses, Assets, s_output.Volume);
+            Init();
+            Session = new ToneSession(new NativeChain(), Store!, Repo!, Impulses!, Assets, s_output.Volume);
             Session.SetPower(power);
+            Session.SpectrumWanted = Live.SpectrumShown;
+            var pending = 0;
+            Session.Updated += state =>
+            {
+                // one update in flight is enough: a busy window skips the rest
+                if (Interlocked.Exchange(ref pending, 1) == 0 &&
+                    !queue.TryEnqueue(() => { pending = 0; Live.SetState(state); }))
+                {
+                    pending = 0;
+                }
+            };
             OutputState.DevicesChanged += Follow;
             Follow();
         }

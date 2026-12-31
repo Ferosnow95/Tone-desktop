@@ -1,208 +1,284 @@
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Shapes;
+using Microsoft.UI.Xaml.Media;
 using Tone.Controls;
+using Tone.Core;
+using Grid = Microsoft.UI.Xaml.Controls.Grid;
+using Tone.Diagnostics;
 using Tone.Engine;
 using Tone.Services;
+using Windows.Storage.Pickers;
 
 namespace Tone.Views;
 
-/// <summary>Spectrum with the 0 dBFS line, L/R meters with peak hold, clip log and auto-headroom.</summary>
+/// <summary>Meters, the visualizer, what the sound passes through, the event log and the self-check.</summary>
 public sealed partial class MonitorPage : Page, IEngineAware
 {
-    private const double MeterHeight = 200;
-    private const double SpecHeight = 160;
-    private readonly Rectangle[] _bars = new Rectangle[ToneEngine.SpectrumBands];
-    private readonly float[] _levels = new float[ToneEngine.SpectrumBands];
-    private readonly Rectangle _left = MakeMeter();
-    private readonly Rectangle _right = MakeMeter();
-    private readonly TextBlock _peak = Ui.Value("-");
-    private readonly TextBlock _truePeak = Ui.Value("-");
-    private readonly TextBlock _lufsM = Ui.Value("-");
-    private readonly TextBlock _lufsS = Ui.Value("-");
-    private readonly TextBlock _gr = Ui.Value("-");
-    private readonly StackPanel _log = new() { Spacing = 0 };
-    private readonly TextBlock _trim = Ui.Value("0.0 dB");
-    private readonly ToneToggle _auto = new();
-    private readonly SegmentedControl _speed = new() { Segments = "Slow,Normal,Fast" };
-    private readonly ToneSlider _ceiling = new() { Minimum = -6, Maximum = 0, StepFrequency = 0.1 };
-    private readonly TextBlock _ceilingValue = Ui.Value("");
-    private DispatcherQueueTimer? _timer;
-    private int _logCount = -1;
-    private bool _updating;
-
-    private static Rectangle MakeMeter() =>
-        new() { Width = 14, Height = 0, VerticalAlignment = VerticalAlignment.Bottom, RadiusX = 2, RadiusY = 2, Fill = ToneBrushes.Get("ToneTextBrush") };
+    private static readonly string[] MeterNames = ["Input", "Before limiter", "Output"];
+    private readonly (ProgressBar Bar, TextBlock Value)[] _meters = new (ProgressBar, TextBlock)[6];
+    private readonly TextBlock _limiter = Ui.Value("—");
+    private readonly TextBlock _missed = Ui.Value("0");
+    private readonly TextBlock _clip = Ui.Value("No");
+    private readonly ToneToggle _vizOn = new();
+    private readonly Visualizer _viz = new() { Height = 220 };
+    private readonly StackPanel _pipeline = new() { Spacing = 2 };
+    private readonly StackPanel _log = new() { Spacing = 4 };
+    private readonly StackPanel _check = new() { Spacing = 6 };
+    private readonly Button _run = Ui.Secondary("Run self-check");
+    private readonly StackPanel _details = new() { Spacing = 14, Padding = new Thickness(6, 12, 8, 16) };
 
     public MonitorPage()
     {
         InitializeComponent();
-
-        var bars = new Grid { Height = SpecHeight, ColumnSpacing = 8 };
-        for (int i = 0; i < _bars.Length; i++)
-        {
-            bars.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            _bars[i] = new Rectangle { Height = 4, VerticalAlignment = VerticalAlignment.Bottom, RadiusX = 1, RadiusY = 1, Fill = ToneBrushes.Get("ToneTextSecondaryBrush") };
-            Grid.SetColumn(_bars[i], i);
-            bars.Children.Add(_bars[i]);
-        }
-        var zero = new Border { VerticalAlignment = VerticalAlignment.Top, BorderBrush = ToneBrushes.Get("ToneStrongBorderBrush"), BorderThickness = new Thickness(0, 1, 0, 0) };
-        Grid.SetColumnSpan(zero, _bars.Length);
-        bars.Children.Add(zero);
-
-        Grid Meter(Rectangle fill, string label)
-        {
-            var g = new Grid { RowSpacing = 6 };
-            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(MeterHeight) });
-            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            g.Children.Add(new Rectangle { Width = 14, Fill = ToneBrushes.Get("ToneLine3Brush"), RadiusX = 2, RadiusY = 2 });
-            g.Children.Add(fill);
-            var t = Ui.Label(label);
-            t.HorizontalAlignment = HorizontalAlignment.Center;
-            Grid.SetRow(t, 1);
-            g.Children.Add(t);
-            return g;
-        }
-
-        var meters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { Meter(_left, "L"), Meter(_right, "R") } };
-        var meterInfo = new StackPanel
-        {
-            Spacing = 6,
-            MinWidth = 220,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Children =
-            {
-                Ui.Row("Peak", _peak, "ToneLabelText"),
-                Ui.Row("True peak", _truePeak, "ToneLabelText"),
-                Ui.Row("Momentary", _lufsM, "ToneLabelText"),
-                Ui.Row("Short-term", _lufsS, "ToneLabelText"),
-                Ui.Row("Limiter", _gr, "ToneLabelText"),
-            },
-        };
-        var meterRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 32, Children = { meters, meterInfo } };
-
-        Shell.MainContent = new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = new StackPanel
-            {
-                Spacing = 16,
-                Padding = new Thickness(0, 0, 12, 0),
-                Children =
-                {
-                    Ui.TitledCard("Spectrum", bars, Ui.Label("0 dBFS")),
-                    Ui.TitledCard("Levels", meterRow),
-                    Ui.TitledCard("Clip log", _log),
-                },
-            },
-        };
-
-        _auto.Toggled += (_, _) =>
-        {
-            if (_updating)
-            {
-                return;
-            }
-            Settings.Current.AutoHeadroom = _auto.IsOn;
-            if (!_auto.IsOn)
-            {
-                Headroom.SetTrim(0);
-            }
-            Settings.Save();
-        };
-        _speed.SelectionChanged += (_, _) =>
-        {
-            if (!_updating)
-            {
-                Settings.Current.LearningSpeed = _speed.SelectedIndex;
-                Settings.Save();
-            }
-        };
-        _ceiling.ValueChanged += (_, e) =>
-        {
-            if (_updating)
-            {
-                return;
-            }
-            Settings.Current.LimiterCeiling = (float)e.NewValue;
-            _ceilingValue.Text = $"{e.NewValue:0.0} dB";
-            Settings.Save();
-        };
-        var reset = Ui.Secondary("Reset trims and log", (_, _) => Headroom.Reset());
-        reset.HorizontalAlignment = HorizontalAlignment.Stretch;
-        Shell.DetailsContent = new StackPanel
-        {
-            Spacing = 18,
-            Padding = new Thickness(6, 18, 4, 4),
-            Children =
-            {
-                Ui.Section("Auto-headroom", Ui.Row("Auto-headroom", _auto), Ui.Row("Current trim", _trim)),
-                Ui.Divider(),
-                Ui.Section("Learning speed", _speed),
-                Ui.Section("Ceiling", Ui.SliderRow("Ceiling", _ceiling, _ceilingValue)),
-                Ui.Divider(),
-                reset,
-            },
-        };
-
+        Build();
         Loaded += (_, _) =>
         {
+            Live.StateChanged += UpdateMeters;
+            Live.Changed += OnChanged;
+            ReassertLog.Changed += OnLog;
             Refresh();
-            _timer = DispatcherQueue.CreateTimer();
-            _timer.Interval = TimeSpan.FromMilliseconds(50);
-            _timer.Tick += OnTick;
-            _timer.Start();
         };
-        Unloaded += (_, _) => _timer?.Stop();
+        Unloaded += (_, _) =>
+        {
+            Live.StateChanged -= UpdateMeters;
+            Live.Changed -= OnChanged;
+            ReassertLog.Changed -= OnLog;
+        };
+    }
+
+    private void Build()
+    {
+        var meters = new StackPanel { Spacing = 10 };
+        for (var i = 0; i < 6; i++)
+        {
+            var bar = new ProgressBar { Minimum = -48, Maximum = 0, Value = -48, Height = 6, VerticalAlignment = VerticalAlignment.Center };
+            bar.Foreground = ToneBrushes.Get("ToneTextBrush");
+            bar.Background = ToneBrushes.Get("ToneLine3Brush");
+            var name = $"{MeterNames[i / 2]} {(i % 2 == 0 ? "L" : "R")}";
+            AutomationProperties.SetName(bar, name);
+            var value = Ui.Value("—");
+            value.TextAlignment = TextAlignment.Right;
+            var row = new Grid { ColumnSpacing = 10 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
+            row.Children.Add(Ui.Text(name));
+            Grid.SetColumn(bar, 1);
+            row.Children.Add(bar);
+            Grid.SetColumn(value, 2);
+            row.Children.Add(value);
+            meters.Children.Add(row);
+            _meters[i] = (bar, value);
+        }
+        meters.Children.Add(Ui.Divider());
+        meters.Children.Add(Ui.Row("Limiter reduction", _limiter));
+        meters.Children.Add(Ui.Row("Over full scale", _clip));
+        meters.Children.Add(Ui.Row("Missed blocks", _missed));
+        var reset = Ui.Secondary("Reset", (_, _) => SessionHost.Session?.ResetMeters());
+
+        AutomationProperties.SetName(_vizOn, "Visualizer");
+        _vizOn.Toggled += (_, _) =>
+        {
+            Settings.Current.Visualizer = _vizOn.IsOn;
+            Settings.Save();
+            Refresh();
+        };
+
+        var export = Ui.Secondary("Export", async (_, _) => await Export());
+        var clear = Ui.Secondary("Clear", (_, _) => ReassertLog.Clear());
+        _run.Click += async (_, _) => await SelfCheck();
+
+        var logButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { export, clear } };
+        var main = new StackPanel
+        {
+            Spacing = 12,
+            Padding = new Thickness(0, 0, 12, 0),
+            Children =
+            {
+                Ui.TitledCard("Meters", meters, reset),
+                Ui.TitledCard("Visualizer", _viz, _vizOn),
+                Ui.TitledCard("Pipeline", _pipeline),
+                Ui.TitledCard("Event log", _log, logButtons),
+                Ui.TitledCard("Self-check", _check, _run),
+            },
+        };
+        _check.Children.Add(Note("Play something, then run it: each main effect is compared on and off."));
+        Shell.MainContent = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = main };
+        Shell.DetailsContent = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _details };
+    }
+
+    private static TextBlock Note(string text)
+    {
+        var t = Ui.Label(text);
+        t.TextWrapping = TextWrapping.Wrap;
+        return t;
+    }
+
+    private void OnChanged(bool rebuild)
+    {
+        if (rebuild)
+        {
+            Refresh();
+        }
     }
 
     public void Refresh()
     {
-        Shell.Qualifier = OutputState.Active is { } a ? OutputState.ShortName(a) : "No output";
-        _updating = true;
-        _auto.IsOn = Settings.Current.AutoHeadroom;
-        _speed.SelectedIndex = Math.Clamp(Settings.Current.LearningSpeed, 0, 2);
-        _ceiling.Value = Settings.Current.LimiterCeiling;
-        _ceilingValue.Text = $"{Settings.Current.LimiterCeiling:0.0} dB";
-        _updating = false;
+        if (SessionHost.Store == null)
+        {
+            return;
+        }
+        Shell.Qualifier = OutputState.Selected is { } d ? OutputState.ShortName(d) : "";
+        _vizOn.IsOn = Settings.Current.Visualizer;
+        _viz.Visibility = Settings.Current.Visualizer ? Visibility.Visible : Visibility.Collapsed;
+
+        _details.Children.Clear();
+        if (Settings.Current.Visualizer)
+        {
+            var f = new Form();
+            GraphOptions.Visualizer(f);
+            _details.Children.Add(Ui.Title("Visualizer"));
+            _details.Children.Add(f.Panel);
+        }
+        BuildPipeline();
+        BuildLog();
+        UpdateMeters();
     }
 
-    private void OnTick(DispatcherQueueTimer sender, object args)
+    private void UpdateMeters()
     {
-        Span<float> values = stackalloc float[ToneEngine.SpectrumBands];
-        bool live = ToneEngine.IsAvailable && ToneEngine.TryGetSpectrum(values);
-        for (int i = 0; i < _bars.Length; i++)
+        var s = Live.SelectedPlays ? Live.State : null;
+        for (var i = 0; i < 6; i++)
         {
-            float target = live ? Math.Clamp(values[i], 0f, 1f) : 0f;
-            _levels[i] = target > _levels[i] ? target : _levels[i] * 0.85f + target * 0.15f;
-            _bars[i].Height = Math.Max(4, _levels[i] * SpecHeight);
-            _bars[i].Fill = ToneBrushes.Get(_levels[i] >= 0.98f ? "ToneClippingBrush" : "ToneTextSecondaryBrush");
+            var levels = s == null ? null : i / 2 == 0 ? s.Meters.Input : i / 2 == 1 ? s.Meters.BeforeLimiter : s.Meters.Output;
+            var db = levels?[i % 2] ?? -120f;
+            _meters[i].Bar.Value = Math.Clamp(db, -48, 0);
+            _meters[i].Value.Text = db <= -119 ? "—" : Fmt.Db1(db);
         }
-        _left.Height = MeterHeight * Math.Clamp(Headroom.PeakLeft, 0, 1);
-        _right.Height = MeterHeight * Math.Clamp(Headroom.PeakRight, 0, 1);
-        bool hot = Headroom.HoldDb >= Settings.Current.LimiterCeiling;
-        _left.Fill = _right.Fill = ToneBrushes.Get(hot ? "ToneClippingBrush" : "ToneTextBrush");
-        _peak.Text = Headroom.HoldDb <= -95 ? "-∞ dBFS" : $"{Headroom.HoldDb:0.0} dBFS";
-        _truePeak.Text = Headroom.TruePeakDb <= -95 ? "-∞ dBTP" : $"{Headroom.TruePeakDb:0.0} dBTP";
-        _lufsM.Text = Headroom.LufsMomentary <= -69 ? "—" : $"{Headroom.LufsMomentary:0.0} LUFS";
-        _lufsS.Text = Headroom.LufsShort <= -69 ? "—" : $"{Headroom.LufsShort:0.0} LUFS";
-        _gr.Text = $"-{Headroom.LimiterReductionDb:0.0} dB";
-        _trim.Text = $"{Headroom.TrimDb:0.0} dB";
-        if (Headroom.Log.Count != _logCount)
+        _limiter.Text = s == null ? "—" : Fmt.Db1(-Math.Abs(s.LimiterReductionDb));
+        _clip.Text = s is { Meters.ExcessDb: > 0 } ? $"{s.Meters.ExcessDb:0.0} dB" : "No";
+        _missed.Text = s?.Meters.Underruns.ToString() ?? "0";
+    }
+
+    /// <summary>The card that owns a pipeline stage: group and card id.</summary>
+    private static (int Group, string Card)? CardOf(string stage) => stage switch
+    {
+        "Balance" => (0, "balance"),
+        "AutoEQ" => (0, "autoeq"),
+        "Param EQ" => (0, "parametric"),
+        "Hearing" => (0, "hearing"),
+        "V. bass" => (0, "vbass"),
+        "DDC" => (0, "ddc"),
+        "Target" => (0, "target"),
+        "Bass" => (0, "bass"),
+        "Loud" => (0, "loudness"),
+        "Vol. loud" => (0, "dynloud"),
+        "Reverb" or "Studio" => (1, "reverb"),
+        "Virtual" => (1, "virtualizer"),
+        "Depth" => (1, "depth"),
+        "Crossfeed" => (1, "crossfeed"),
+        "Widen" => (1, "widen"),
+        "Convolver" => (1, "convolver"),
+        "Tube" => (2, "tube"),
+        "Compander" => (2, "compander"),
+        "Ear safety" => (2, "safety"),
+        "Limit" => (2, "limiter"),
+        "Dynamics" or "Night" => (2, "comp"),
+        "Dyn bass" => (2, "dynbass"),
+        "Warmth" => (2, "warmth"),
+        "EQ" => null,
+        _ => (2, "scripts"),
+    };
+
+    private void BuildPipeline()
+    {
+        var p = Live.Profile;
+        var headphones = Live.Cls == DeviceClass.Headphones;
+        var stages = PipelineStages.Build(p, Settings.Current.Power, true, headphones && Live.AutoEq != null,
+            Live.Ddc?.Data ?? p.Tone.Ddc, Live.Repo.HearingFor(Live.Route.Key) != null, !headphones).Where(x => x.On).ToList();
+        _pipeline.Children.Clear();
+        foreach (var stage in stages)
         {
-            _logCount = Headroom.Log.Count;
-            _log.Children.Clear();
-            foreach (var e in Headroom.Log.Take(30))
+            _pipeline.Children.Add(Form.RowButton(Ui.Text(stage.Name), () =>
             {
-                var r = Ui.Row($"{e.Time:HH:mm:ss} · {e.Output} · {e.Band} · {e.PeakDb:+0.0;-0.0} dB", Ui.Label(e.Action));
-                r.Padding = new Thickness(0, 4, 0, 4);
-                _log.Children.Add(r);
-            }
-            if (_logCount == 0)
+                if (CardOf(stage.Name) is { } c)
+                {
+                    EffectsPage.Open(c.Group, c.Card);
+                }
+                App.Main?.ShowSection("Effects");
+            }, "Open " + stage.Name));
+        }
+        if (stages.Count == 0)
+        {
+            _pipeline.Children.Add(Note("Nothing is on."));
+        }
+    }
+
+    private void OnLog() => DispatcherQueue.TryEnqueue(BuildLog);
+
+    private void BuildLog()
+    {
+        _log.Children.Clear();
+        foreach (var e in ReassertLog.Entries.TakeLast(12).Reverse())
+        {
+            _log.Children.Add(Note(e.Line()));
+        }
+        if (_log.Children.Count == 0)
+        {
+            _log.Children.Add(Note("Nothing yet."));
+        }
+    }
+
+    private async Task Export()
+    {
+        try
+        {
+            var picker = new FileSavePicker { SuggestedFileName = "tone-events" };
+            picker.FileTypeChoices.Add("Text", [".txt"]);
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.Main));
+            if (await picker.PickSaveFileAsync() is { } file)
             {
-                _log.Children.Add(Ui.Label("No clipping"));
+                await File.WriteAllTextAsync(file.Path, ReassertLog.Export());
             }
         }
+        catch (Exception ex)
+        {
+            Log.Error("Export the event log", ex);
+        }
+    }
+
+    private async Task SelfCheck()
+    {
+        if (SessionHost.Session is not { } session)
+        {
+            _check.Children.Clear();
+            _check.Children.Add(Note("The audio engine is not running."));
+            return;
+        }
+        _run.IsEnabled = false;
+        var status = Note("Starting…");
+        _check.Children.Clear();
+        _check.Children.Add(status);
+        try
+        {
+            var results = await session.SelfCheck(s => DispatcherQueue.TryEnqueue(() => status.Text = s));
+            _check.Children.Clear();
+            foreach (var r in results)
+            {
+                var change = r.DeltaDb is { } db ? $"{Fmt.Db1((float)db)}{(r.DeltaHz is { } hz ? $", {hz:+0;-0;0} Hz" : "")}" : "No signal";
+                _check.Children.Add(Ui.Row(r.Effect, Ui.Value(change)));
+                if (r.Note.Length > 0)
+                {
+                    _check.Children.Add(Note(r.Note));
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Self-check", ex);
+            status.Text = "The self-check failed: " + ex.Message;
+        }
+        _run.IsEnabled = true;
     }
 }

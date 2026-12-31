@@ -4,55 +4,6 @@ using Tone.Diagnostics;
 
 namespace Tone.Services;
 
-/// <summary>Effect chain settings for one output, or the global chain.</summary>
-public sealed class OutputProfile
-{
-    /// <summary>When true this output uses the global chain.</summary>
-    public bool LinkGlobal { get; set; } = true;
-    public float[] Effects { get; set; } = [5f, 3f, 3f, 3f, 5f];
-    public bool[] EffectOn { get; set; } = [false, false, false, false, false];
-    public int BandCount { get; set; } = 10;
-    public float[] EqGains { get; set; } = new float[10];
-    public string Curve { get; set; } = "Flat";
-    public string? Preset { get; set; }
-    public float Balance { get; set; }
-    public bool AutoEqOn { get; set; }
-    public string? AutoEqName { get; set; }
-    /// <summary>AutoEQ correction in dB at <see cref="Eq.IsoBands31"/>.</summary>
-    public float[]? AutoEqCorrection { get; set; }
-
-    /// <summary>Preamp applied with AutoEQ (dB, &lt;= 0), through the output gain.</summary>
-    public float AutoEqPreamp { get; set; }
-
-    /// <summary>Equalizer depth: scales the user's EQ curve (0 to 2, 1 = as drawn).</summary>
-    public float EqDepth { get; set; } = 1f;
-
-    /// <summary>Tone's own effects after the FxSound chain: Reverb, Crossfeed, Spatial, Compressor, Limiter.</summary>
-    public bool[] PostOn { get; set; } = [false, false, false, false, true];
-    public float[][] PostParams { get; set; } = PostDefaults();
-
-    public static float[][] PostDefaults() =>
-    [
-        [6f, 0.5f, 0.5f],
-        [0.5f],
-        [0.5f],
-        [-18f, 3f, 10f, 150f, 3f],
-        [-1f, 80f],
-    ];
-
-    public OutputProfile Clone()
-    {
-        var c = (OutputProfile)MemberwiseClone();
-        c.Effects = (float[])Effects.Clone();
-        c.EffectOn = (bool[])EffectOn.Clone();
-        c.EqGains = (float[])EqGains.Clone();
-        c.AutoEqCorrection = (float[]?)AutoEqCorrection?.Clone();
-        c.PostOn = (bool[])PostOn.Clone();
-        c.PostParams = PostParams.Select(a => (float[])a.Clone()).ToArray();
-        return c;
-    }
-}
-
 public sealed class HotkeySettings
 {
     public string TogglePower { get; set; } = "Ctrl+Alt+P";
@@ -64,9 +15,10 @@ public sealed class HotkeySettings
 public sealed class AppSettings
 {
     public bool Power { get; set; } = true;
-    public OutputProfile Global { get; set; } = new() { LinkGlobal = false };
-    public Dictionary<string, OutputProfile> Outputs { get; set; } = [];
-    public string Mode { get; set; } = "Music";
+    /// <summary>The preset last applied to each output, by route key.</summary>
+    public Dictionary<string, string> PresetByOutput { get; set; } = [];
+    /// <summary>The visualizer on Monitor.</summary>
+    public bool Visualizer { get; set; } = true;
 
     // Devices and failover
     public bool Failover { get; set; } = true;
@@ -79,12 +31,6 @@ public sealed class AppSettings
     public bool AlwaysOnTop { get; set; }
     public bool Notifications { get; set; } = true;
     public bool AutoUpdate { get; set; } = true;
-    public bool HandheldLayout { get; set; }
-
-    // Monitor
-    public bool AutoHeadroom { get; set; } = true;
-    public float LimiterCeiling { get; set; } = -1f;
-    public int LearningSpeed { get; set; } = 1;
 
     public HotkeySettings Hotkeys { get; set; } = new();
     public bool HotkeysEnabled { get; set; } = true;

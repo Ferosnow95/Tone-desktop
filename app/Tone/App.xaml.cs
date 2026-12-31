@@ -11,6 +11,17 @@ public partial class App : Application
 
     public static MainWindow? Main { get; private set; }
 
+    /// <summary>The page or dialog asked for with <c>--demo</c>; null in normal use.</summary>
+    public static string? DemoPage { get; } = Argument("--demo");
+    public static bool Demo => DemoPage != null;
+
+    private static string? Argument(string name)
+    {
+        var args = Environment.GetCommandLineArgs();
+        var i = Array.IndexOf(args, name);
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    }
+
     public App()
     {
         // Handlers first: anything thrown while building the UI must be logged and shown.
@@ -42,10 +53,15 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        if (IsSecondInstance())
+        if (!Demo && IsSecondInstance())
         {
             Log.Info("Tone is already running; asked it to show its window");
             Exit();
+            return;
+        }
+        if (DemoPage is { } page)
+        {
+            LaunchDemo(page);
             return;
         }
         try
@@ -79,5 +95,16 @@ public partial class App : Application
         }
 
         _window.StartEngine(Environment.GetCommandLineArgs().Contains("--no-engine"));
+    }
+
+    private void LaunchDemo(string page)
+    {
+        Services.Demo.Prepare();
+        _window = new MainWindow();
+        Main = _window;
+        var size = (Argument("--size") ?? "1440x900").Split('x');
+        _window.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(0, 0, int.Parse(size[0]), int.Parse(size[1])));
+        _window.Activate();
+        Services.Demo.Load(_window, page);
     }
 }

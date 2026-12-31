@@ -44,20 +44,14 @@ public sealed class Tray : IDisposable
         var menu = new MenuFlyout();
         menu.Items.Add(new MenuFlyoutItem { Text = Settings.Current.Power ? "Turn off" : "Turn on", Command = new Command(() => _main.SetPower(!Settings.Current.Power)) });
         menu.Items.Add(new MenuFlyoutItem { Text = "Next output", Command = new Command(OutputState.NextOutput) });
-        var mode = new MenuFlyoutSubItem { Text = "Mode" };
-        foreach (var m in QuickPanel.Modes)
-        {
-            string name = m;
-            mode.Items.Add(new MenuFlyoutItem { Text = (Settings.Current.Mode == m ? "✓ " : "") + m, Command = new Command(() => { Settings.Current.Mode = name; QuickPanel.ApplyMode(name); BuildMenu(); }) });
-        }
-        menu.Items.Add(mode);
         var presets = new MenuFlyoutSubItem { Text = "Preset" };
         try
         {
+            var used = Presets.InUse(Live.Route.Key);
             foreach (var p in Presets.List().Take(20))
             {
                 var preset = p;
-                presets.Items.Add(new MenuFlyoutItem { Text = p.Name, Command = new Command(() => Presets.ApplyTo(preset, OutputState.ActiveId)) });
+                presets.Items.Add(new MenuFlyoutItem { Text = (p.Name == used ? "✓ " : "") + p.Name, Command = new Command(() => { Presets.Apply(preset); BuildMenu(); }) });
             }
         }
         catch (Exception ex)

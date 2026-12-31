@@ -34,7 +34,6 @@ public sealed partial class MainWindow : Window
 
         _sections =
         [
-            (OverviewItem, typeof(OverviewPage)),
             (EffectsItem, typeof(EffectsPage)),
             (PresetsItem, typeof(PresetsPage)),
             (MonitorItem, typeof(MonitorPage)),
@@ -52,7 +51,63 @@ public sealed partial class MainWindow : Window
         EngineBar.IsOpen = true;
         PowerItem.IsEnabled = false;
 
-        Select(OverviewItem);
+        Activated += (_, e) => IsActive = e.WindowActivationState != WindowActivationState.Deactivated;
+        OutputState.DevicesChanged += ShowSwitch;
+        _switchTimer = DispatcherQueue.CreateTimer();
+        _switchTimer.Interval = TimeSpan.FromSeconds(10);
+        _switchTimer.IsRepeating = false;
+        _switchTimer.Tick += (_, _) => SwitchNotice.Visibility = Visibility.Collapsed;
+        try
+        {
+            Live.Start(DispatcherQueue);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Start effect settings", ex);
+        }
+
+        if (App.Demo)
+        {
+            EngineBar.IsOpen = false;
+            PowerItem.IsEnabled = true;
+            PowerItem.IsChecked = true;
+        }
+
+        Select(EffectsItem);
+    }
+
+    public bool IsActive { get; private set; }
+
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _switchTimer;
+    private DateTime? _shownSwitch;
+    private string? _previousId;
+
+    private void ShowSwitch()
+    {
+        if (OutputState.LastSwitch == _shownSwitch || OutputState.Active is not { } now)
+        {
+            return;
+        }
+        _shownSwitch = OutputState.LastSwitch;
+        _previousId = OutputState.PreviousActiveId;
+        if (_previousId == null || OutputState.Outputs.All(o => o.Id != _previousId))
+        {
+            SwitchNotice.Visibility = Visibility.Collapsed;
+            return;
+        }
+        SwitchText.Text = $"Switched to {OutputState.ShortName(now)}";
+        SwitchNotice.Visibility = Visibility.Visible;
+        _switchTimer.Stop();
+        _switchTimer.Start();
+    }
+
+    private void OnUndoSwitch(object sender, RoutedEventArgs e)
+    {
+        SwitchNotice.Visibility = Visibility.Collapsed;
+        if (_previousId != null)
+        {
+            OutputState.Play(_previousId);
+        }
     }
 
     private static readonly TimeSpan EngineTimeout = TimeSpan.FromSeconds(10);
@@ -175,8 +230,12 @@ public sealed partial class MainWindow : Window
                     _engineConfigured = true;
                     StartProcessing();
                     OutputState.Start(DispatcherQueue);
-                    Headroom.Start(DispatcherQueue);
-                    SessionHost.Start(Settings.Current.Power);
+                    SessionHost.Start(Settings.Current.Power, DispatcherQueue);
+                    if (SessionHost.Session is { } session)
+                    {
+                        session.DoseReminder += percent => DispatcherQueue.TryEnqueue(() => ShowBar(
+                            "Listening dose", $"About {percent}% of today's safe listening (estimate).", InfoBarSeverity.Warning, null));
+                    }
                     PowerChanged += () => SessionHost.Session?.SetPower(Settings.Current.Power);
                     LocalApi.Start(DispatcherQueue);
                     SyncOutputs();
@@ -239,12 +298,7 @@ public sealed partial class MainWindow : Window
         [
             (h.TogglePower, () => SetPower(!Settings.Current.Power)),
             (h.NextOutput, OutputState.NextOutput),
-            (h.NextMode, () =>
-            {
-                int i = Array.IndexOf(QuickPanel.Modes, Settings.Current.Mode);
-                Settings.Current.Mode = QuickPanel.Modes[(i + 1) % QuickPanel.Modes.Length];
-                QuickPanel.ApplyMode(Settings.Current.Mode);
-            }),
+            (h.NextMode, Presets.Next),
             (h.OpenTone, ShowFromTray),
         ]);
     }
@@ -331,7 +385,6 @@ public sealed partial class MainWindow : Window
             PowerItem.IsChecked = on;
             ToneEngine.SetPrioritizeNewDevices(Settings.Current.PrioritizeNew);
             ToneEngine.SelectPreferredOutput();
-            OutputState.ApplyActive();
             Log.Info($"Processing {(on ? "on" : "off")}, preferred output selected");
         }
         catch (Exception ex) when (ex is ToneEngineException or DllNotFoundException)
@@ -368,6 +421,8 @@ public sealed partial class MainWindow : Window
     private void OnPowerClick(object sender, RoutedEventArgs e) => SetPower(PowerItem.IsChecked == true);
 
     private void OnRailItemClick(object sender, RoutedEventArgs e) => Select((ToggleButton)sender);
+
+    public object? PageContent => ContentFrame.Content;
 
     public void ShowSection(string name)
     {

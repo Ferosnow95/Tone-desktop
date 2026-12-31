@@ -147,6 +147,23 @@ public sealed class ProfileStore
         Changed?.Invoke();
     }
 
+    /// <summary>Drops an output's own settings and corrections.</summary>
+    public void Forget(string key)
+    {
+        lock (_lock) File.Delete(PathOf(key));
+        SaveAutoEq(key, "", null);
+        SaveDdc(key, "", null);
+    }
+
+    /// <summary>Every output goes back to the defaults; assigned corrections stay.</summary>
+    public void Reset()
+    {
+        lock (_lock)
+            foreach (var f in Directory.GetFiles(_dir, "*.json"))
+                if (Path.GetFileName(f) is not ("autoeq.json" or "ddc.json")) File.Delete(f);
+        Changed?.Invoke();
+    }
+
     private string Assigned(string name) => Path.Combine(_dir, name);
 
     public AutoEqAssign? AutoEqFor(RouteInfo route)

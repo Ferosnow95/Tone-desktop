@@ -33,6 +33,29 @@ public sealed class WindowsOutput
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
     }
 
+    private static readonly Dictionary<string, int> s_channels = [];
+
+    /// <summary>Channels of the endpoint's mix format; 2 when it cannot be read.</summary>
+    public static int Channels(string id)
+    {
+        if (id.Length == 0) return 2;
+        if (s_channels.TryGetValue(id, out var known)) return known;
+        var channels = 2;
+        try
+        {
+            var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+            var iid = typeof(IAudioClient).GUID;
+            if (enumerator.GetDevice(id, out var device) == 0 && device.Activate(ref iid, 23, IntPtr.Zero, out var o) == 0 &&
+                ((IAudioClient)o).GetMixFormat(out var format) == 0)
+            {
+                channels = System.Runtime.InteropServices.Marshal.ReadInt16(format, 2);
+                System.Runtime.InteropServices.Marshal.FreeCoTaskMem(format);
+            }
+        }
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidCastException) { }
+        return s_channels[id] = channels;
+    }
+
     /// <summary>The endpoint's volume as steps out of 100 and in dB; full volume when it cannot be read.</summary>
     public (int Index, int Max, float Db) Volume(RouteInfo route)
     {

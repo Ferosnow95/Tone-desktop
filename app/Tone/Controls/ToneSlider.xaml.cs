@@ -1,62 +1,67 @@
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace Tone.Controls;
 
-/// <summary>Slider restyled with the Tone palette.</summary>
+/// <summary>
+/// Slider restyled with the Tone palette. The properties go straight to the inner slider, and
+/// <see cref="ValueChanged"/> fires for the user's changes only, never for values set from code.
+/// </summary>
 public sealed partial class ToneSlider : UserControl
 {
-    public static readonly DependencyProperty MinimumProperty = DependencyProperty.Register(
-        nameof(Minimum), typeof(double), typeof(ToneSlider), new PropertyMetadata(0.0));
-
-    public static readonly DependencyProperty MaximumProperty = DependencyProperty.Register(
-        nameof(Maximum), typeof(double), typeof(ToneSlider), new PropertyMetadata(100.0));
-
-    public static readonly DependencyProperty StepFrequencyProperty = DependencyProperty.Register(
-        nameof(StepFrequency), typeof(double), typeof(ToneSlider), new PropertyMetadata(1.0));
-
-    public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
-        nameof(Value), typeof(double), typeof(ToneSlider), new PropertyMetadata(0.0));
-
-    public static readonly DependencyProperty OrientationProperty = DependencyProperty.Register(
-        nameof(Orientation), typeof(Orientation), typeof(ToneSlider), new PropertyMetadata(Orientation.Horizontal));
+    private bool _setting;
 
     public ToneSlider()
     {
         InitializeComponent();
-        Inner.ValueChanged += (_, e) => ValueChanged?.Invoke(this, e);
+        Inner.ValueChanged += (_, e) =>
+        {
+            if (!_setting)
+            {
+                ValueChanged?.Invoke(this, e);
+            }
+        };
     }
 
     public event RangeBaseValueChangedEventHandler? ValueChanged;
 
+    /// <summary>The slider inside, for its automation name.</summary>
+    public Slider Slider => Inner;
+
+    private void Set(Action a)
+    {
+        _setting = true;
+        a();
+        _setting = false;
+    }
+
     public Orientation Orientation
     {
-        get => (Orientation)GetValue(OrientationProperty);
-        set => SetValue(OrientationProperty, value);
+        get => Inner.Orientation;
+        set => Inner.Orientation = value;
     }
 
     public double Minimum
     {
-        get => (double)GetValue(MinimumProperty);
-        set => SetValue(MinimumProperty, value);
+        get => Inner.Minimum;
+        set => Set(() => Inner.Minimum = value);
     }
 
     public double Maximum
     {
-        get => (double)GetValue(MaximumProperty);
-        set => SetValue(MaximumProperty, value);
+        get => Inner.Maximum;
+        set => Set(() => Inner.Maximum = value);
     }
 
     public double StepFrequency
     {
-        get => (double)GetValue(StepFrequencyProperty);
-        set => SetValue(StepFrequencyProperty, value);
+        get => Inner.StepFrequency;
+        set => Set(() => Inner.StepFrequency = Inner.SmallChange = value);
     }
 
     public double Value
     {
-        get => (double)GetValue(ValueProperty);
-        set => SetValue(ValueProperty, value);
+        get => Inner.Value;
+        set => Set(() => Inner.Value = value);
     }
 }

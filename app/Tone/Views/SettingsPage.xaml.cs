@@ -3,6 +3,7 @@ using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Tone.Controls;
+using Tone.Core;
 using Tone.Diagnostics;
 using Tone.Engine;
 using Tone.Services;
@@ -26,8 +27,43 @@ public sealed partial class SettingsPage : Page, IEngineAware
         Build();
     }
 
-    public void Refresh()
+    private readonly StackPanel _outputs = new() { Spacing = 6 };
+
+    public void Refresh() => BuildOutputs();
+
+    private void BuildOutputs()
     {
+        _outputs.Children.Clear();
+        if (SessionHost.Store is not { } store)
+        {
+            return;
+        }
+        foreach (var d in OutputState.AllDevices)
+        {
+            var route = Live.RouteOf(d);
+            var choice = Ui.Select(["Automatic", "Headphones", "Speaker"],
+                store.ClassOverride(route.Key) switch { DeviceClass.Headphones => 1, DeviceClass.Speaker => 2, _ => 0 }, 140);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(choice, $"{d.Name} is");
+            choice.SelectionChanged += (_, _) => store.SetClassOverride(route.Key,
+                choice.SelectedIndex switch { 1 => DeviceClass.Headphones, 2 => DeviceClass.Speaker, _ => null });
+            var forget = Ui.Secondary("Forget", (_, _) =>
+            {
+                store.Forget(route.Key);
+                Live.Repo.SaveHearing(route.Key, null);
+                if (!d.IsConnected)
+                {
+                    OutputState.Forget(d.Id);
+                }
+                BuildOutputs();
+            });
+            var state = $"{(d.IsConnected ? "Connected" : "Not connected")} · {(store.Linked(route.Key) ? "Global settings" : "Own settings")}";
+            _outputs.Children.Add(new SettingsCard
+            {
+                Header = d.Name,
+                Description = state,
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { choice, forget } },
+            });
+        }
     }
 
     private static AppSettings S => Settings.Current;
@@ -74,6 +110,17 @@ public sealed partial class SettingsPage : Page, IEngineAware
         var mini = Ui.Secondary("Open", (_, _) => App.Main?.ShowMini());
         Card("Mini window", "A small always-on-top window with the quick controls.", mini);
 
+        Group("Saved outputs");
+        _main.Children.Add(_outputs);
+        BuildOutputs();
+
+        Group("Graph and visualizer");
+        _main.Children.Add(Ui.Card(GraphOptions.Build(360)));
+        var viz = new Form();
+        viz.Panel.Width = 360;
+        GraphOptions.Visualizer(viz);
+        _main.Children.Add(Ui.Card(viz.Panel));
+
         Group("Devices and failover");
         Card("Switch to next output on disconnect", "When the playing output goes away, the next one in the Outputs column takes over.", Toggle(S.Failover, v => S.Failover = v));
         Card("Prioritize new devices", "Newly connected outputs go to the top of the list.", Toggle(S.PrioritizeNew, v =>
@@ -81,15 +128,6 @@ public sealed partial class SettingsPage : Page, IEngineAware
             S.PrioritizeNew = v;
             Try(() => ToneEngine.SetPrioritizeNewDevices(v));
         }));
-        var forgotten = Ui.Secondary("Forget disconnected", (_, _) =>
-        {
-            foreach (var d in OutputState.AllDevices.Where(d => !d.IsConnected).ToList())
-            {
-                OutputState.Forget(d.Id);
-            }
-        });
-        Card("Disconnected devices", "Remove outputs that aren't connected from the priority list.", forgotten);
-
         Group("Keyboard shortcuts");
         Card("Global shortcuts", "Work from any app.", Toggle(S.HotkeysEnabled, v =>
         {
@@ -98,7 +136,7 @@ public sealed partial class SettingsPage : Page, IEngineAware
         }));
         HotkeyCard("Processing on or off", () => S.Hotkeys.TogglePower, v => S.Hotkeys.TogglePower = v);
         HotkeyCard("Next output", () => S.Hotkeys.NextOutput, v => S.Hotkeys.NextOutput = v);
-        HotkeyCard("Next mode", () => S.Hotkeys.NextMode, v => S.Hotkeys.NextMode = v);
+        HotkeyCard("Next preset", () => S.Hotkeys.NextMode, v => S.Hotkeys.NextMode = v);
         HotkeyCard("Open Tone", () => S.Hotkeys.OpenTone, v => S.Hotkeys.OpenTone = v);
         _main.Children.Add(_hotkeyStatus);
 
@@ -147,7 +185,7 @@ public sealed partial class SettingsPage : Page, IEngineAware
         Card("Source code", "github.com/Ferosnow95/Tone-desktop", Ui.Secondary("Open", (_, _) => Open("https://github.com/Ferosnow95/Tone-desktop")));
         Card("Report a problem", "Opens a new issue. Attach tone.log if you can.", Ui.Secondary("Open", (_, _) => Open("https://github.com/Ferosnow95/Tone-desktop/issues/new")));
         Card("Changelog", null, Ui.Secondary("Open", (_, _) => Open("https://github.com/Ferosnow95/Tone-desktop/releases")));
-        Card("Licence", "AGPL-3.0. Audio engine based on FxSound.", Ui.Value("AGPL-3.0"));
+        Card("Licences", "Tone is AGPL-3.0; the audio engine and its parts keep their own licences.", Ui.Secondary("Show", (_, _) => Licences()));
 
         // Right column: jump list and resets.
         var jump = new StackPanel { Spacing = 4, Padding = new Thickness(6, 18, 4, 4) };
@@ -159,13 +197,7 @@ public sealed partial class SettingsPage : Page, IEngineAware
             jump.Children.Add(b);
         }
         jump.Children.Add(new Border { Height = 18 });
-        var resetEq = Ui.Secondary("Reset effect chains", (_, _) =>
-        {
-            S.Global = new OutputProfile { LinkGlobal = false };
-            S.Outputs.Clear();
-            OutputState.ProfileEdited(null);
-            OutputState.ApplyActive();
-        });
+        var resetEq = Ui.Secondary("Reset effect settings", (_, _) => SessionHost.Store?.Reset());
         resetEq.HorizontalAlignment = HorizontalAlignment.Stretch;
         jump.Children.Add(resetEq);
         var resetAll = Ui.Destructive("Reset all settings", async (_, _) =>
@@ -179,16 +211,42 @@ public sealed partial class SettingsPage : Page, IEngineAware
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Close,
             };
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            if (await Pickers.Show(dialog) == ContentDialogResult.Primary)
             {
                 Settings.Reset();
-                OutputState.ApplyActive();
+                SessionHost.Store?.Reset();
                 Frame.Navigate(typeof(SettingsPage));
             }
         });
         resetAll.Margin = new Thickness(0, 8, 0, 0);
         jump.Children.Add(resetAll);
         Shell.DetailsContent = jump;
+    }
+
+    /// <summary>Every licence file shipped with the app.</summary>
+    public static async void Licences()
+    {
+        var list = new StackPanel { Spacing = 4 };
+        var roots = new[] { Path.Combine(AppContext.BaseDirectory, "Licenses"), Path.Combine(AppContext.BaseDirectory, "Assets", "Sound") };
+        foreach (var file in roots.Where(Directory.Exists).SelectMany(r => Directory.EnumerateFiles(r, "*", SearchOption.AllDirectories))
+                     .Where(f => new[] { "LICENSE", "LICENCE", "COPYING", "NOTICE" }.Any(n => f.Contains(n, StringComparison.OrdinalIgnoreCase))))
+        {
+            var text = new TextBlock { Style = ToneStyles.Get("ToneLabelText"), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            var section = new Expander { Header = Path.GetRelativePath(AppContext.BaseDirectory, file), Content = text, HorizontalAlignment = HorizontalAlignment.Stretch };
+            section.Expanding += (_, _) =>
+            {
+                if (text.Text.Length == 0)
+                {
+                    text.Text = File.ReadAllText(file);
+                }
+            };
+            list.Children.Add(section);
+        }
+        if (list.Children.Count == 0)
+        {
+            list.Children.Add(Ui.Label("No licence files in this build."));
+        }
+        await Pickers.Show(Pickers.Dialog("Licences", new ScrollViewer { Width = 460, Height = 420, Content = list }));
     }
 
     private void HotkeyCard(string header, Func<string> get, Action<string> set)

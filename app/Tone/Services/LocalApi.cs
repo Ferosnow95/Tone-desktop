@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.UI.Dispatching;
 using Tone.Audio;
-using Tone.Controls;
 using Tone.Diagnostics;
 
 namespace Tone.Services;
@@ -120,16 +119,16 @@ public static class LocalApi
     private static string State()
     {
         var active = OutputState.Active;
-        var p = OutputState.EffectiveProfile(OutputState.ActiveId);
+        var p = Live.Profile;
         var state = new
         {
             power = Settings.Current.Power,
-            mode = Settings.Current.Mode,
-            modes = QuickPanel.Modes,
+            mode = Presets.InUse(Live.Route.Key) ?? "",
+            modes = Presets.List().Select(x => x.Name),
             volume = active != null ? CoreAudio.GetVolume(active.Id) ?? 0 : 0,
             muted = active != null && CoreAudio.GetMute(active.Id),
             outputs = OutputState.Outputs.Where(o => !o.IsExcluded).Select(o => new { id = o.Id, name = OutputState.ShortName(o), active = o.IsOutput }),
-            effects = new[] { "Fidelity", "Ambience", "Surround", "Boost", "Bass" }.Select((n, i) => new { name = n, on = p.EffectOn[i] }),
+            effects = Presets.Quick.Select(q => new { name = q.Name, on = p.IsOn(q.Toggle) }),
         };
         return JsonSerializer.Serialize(state);
     }
@@ -151,18 +150,12 @@ public static class LocalApi
             case "/mute" when activeId != null:
                 CoreAudio.SetMute(activeId, q["on"] == "1");
                 break;
-            case "/mode" when q["name"] is { } mode && QuickPanel.Modes.Contains(mode):
-                Settings.Current.Mode = mode;
-                QuickPanel.ApplyMode(mode);
+            case "/mode" when Presets.List().FirstOrDefault(x => x.Name == q["name"]) is { } preset:
+                Presets.Apply(preset);
                 break;
-            case "/effect" when int.TryParse(q["index"], out int i) && i is >= 0 and < 5:
-                var p = OutputState.EffectiveProfile(activeId);
-                p.EffectOn[i] = q["on"] == "1";
-                if (p.EffectOn[i] && p.Effects[i] <= 0)
-                {
-                    p.Effects[i] = 5;
-                }
-                OutputState.ProfileEdited(activeId);
+            case "/effect" when int.TryParse(q["index"], out int i) && i >= 0 && i < Presets.Quick.Length:
+                bool on = q["on"] == "1";
+                Live.Edit(p => p.With(Presets.Quick[i].Toggle, on));
                 break;
             default:
                 return null;

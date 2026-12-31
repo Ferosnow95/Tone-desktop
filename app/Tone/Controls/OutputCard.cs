@@ -142,7 +142,7 @@ public sealed partial class OutputCard : UserControl
         _name.Text = OutputState.ShortName(d);
         _meta.Text = OutputState.Meta(d);
         _toggle.IsOn = !disabled;
-        int volume = CoreAudio.GetVolume(d.Id) ?? 0;
+        int volume = App.Demo ? 70 : CoreAudio.GetVolume(d.Id) ?? 0;
         _node.Volume = dim ? 0 : volume / 100.0;
         _node.IsActive = d.IsOutput;
         _glyph = OutputState.Glyph(d);

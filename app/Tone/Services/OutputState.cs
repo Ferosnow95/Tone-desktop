@@ -7,8 +7,7 @@ namespace Tone.Services;
 
 /// <summary>
 /// Shared app state: the connected outputs in priority order, which one is selected in the Outputs
-/// column, which one is playing, and each output's effect chain. Pages read from here; the engine only
-/// ever runs the chain of the output that is playing.
+/// column and which one is playing.
 /// </summary>
 public static class OutputState
 {
@@ -31,12 +30,9 @@ public static class OutputState
     /// <summary>Set while the user drags a card, so the periodic refresh doesn't fight the drag.</summary>
     public static bool Paused { get; set; }
 
-    /// <summary>AutoEQ preamp of the playing chain, combined with the auto-headroom trim in the output gain.</summary>
-    public static float PreampDb { get; private set; }
-
     public static bool IsDisabled(DeviceInfo d) => DisabledIds.Contains(d.Id);
 
-    /// <summary>The output that played before the last switch (for Undo on Overview).</summary>
+    /// <summary>The output that played before the last switch (for Undo).</summary>
     public static string? PreviousActiveId { get; private set; }
 
     public static DateTime? LastSwitch { get; private set; }
@@ -45,6 +41,20 @@ public static class OutputState
         AllDevices.FirstOrDefault(d => d.Id == id) is { } d ? ShortName(d) : "";
 
     public static string? ActiveId => Outputs.FirstOrDefault(d => d.IsOutput)?.Id;
+
+    /// <summary>Fixed outputs for the demo switch, which runs without the engine.</summary>
+    public static void LoadDemo(IReadOnlyList<DeviceInfo> outputs, IEnumerable<string> disabled)
+    {
+        DisabledIds.Clear();
+        DisabledIds.UnionWith(disabled);
+        AllDevices = outputs;
+        Outputs = outputs;
+        SelectedId = outputs[0].Id;
+        PreviousActiveId = outputs[^1].Id;
+        LastSwitch = DateTime.Now;
+        DevicesChanged?.Invoke();
+        SelectionChanged?.Invoke();
+    }
 
     public static DeviceInfo? Selected => Outputs.FirstOrDefault(d => d.Id == SelectedId);
 
@@ -55,9 +65,6 @@ public static class OutputState
 
     /// <summary>A different output was selected in the column.</summary>
     public static event Action? SelectionChanged;
-
-    /// <summary>The selected output's chain changed (from any page).</summary>
-    public static event Action? ProfileChanged;
 
     public static void Start(DispatcherQueue queue)
     {
@@ -119,7 +126,6 @@ public static class OutputState
                     LastSwitch = DateTime.Now;
                 }
                 s_lastActive = active;
-                ApplyActive();
                 changed = true;
             }
             if (changed)
@@ -146,101 +152,6 @@ public static class OutputState
         }
         SelectedId = id;
         SelectionChanged?.Invoke();
-    }
-
-    /// <summary>The stored profile for an output (created on first use). It may be linked to the global chain.</summary>
-    public static OutputProfile StoredProfile(string? id)
-    {
-        if (id == null)
-        {
-            return Settings.Current.Global;
-        }
-        if (!Settings.Current.Outputs.TryGetValue(id, out var p))
-        {
-            p = new OutputProfile { LinkGlobal = true };
-            Settings.Current.Outputs[id] = p;
-        }
-        return p;
-    }
-
-    /// <summary>The chain that actually runs for an output: its own, or the global one when linked.</summary>
-    public static OutputProfile EffectiveProfile(string? id)
-    {
-        var p = StoredProfile(id);
-        return p.LinkGlobal ? Settings.Current.Global : p;
-    }
-
-    /// <summary>Call after editing <see cref="EffectiveProfile"/> of the selected output.</summary>
-    public static void ProfileEdited(string? id)
-    {
-        Settings.Save();
-        bool runs = id == ActiveId || (EffectiveProfile(id) == Settings.Current.Global && EffectiveProfile(ActiveId) == Settings.Current.Global);
-        if (runs)
-        {
-            ApplyActive();
-        }
-        ProfileChanged?.Invoke();
-    }
-
-    /// <summary>Pushes the playing output's chain to the engine.</summary>
-    public static void ApplyActive()
-    {
-        if (!ToneEngine.IsAvailable)
-        {
-            return;
-        }
-        ApplyProfile(EffectiveProfile(ActiveId));
-    }
-
-    /// <summary>Loads a chain into the engine (used for the playing output, and briefly to save presets).</summary>
-    public static void ApplyProfile(OutputProfile p)
-    {
-        try
-        {
-            for (int i = 0; i < ToneEngine.EffectCount; i++)
-            {
-                ToneEngine.SetEffect(i, p.EffectOn[i] ? Math.Clamp(p.Effects[i], 0, 10) : 0f);
-            }
-            if (ToneEngine.GetEqBandCount() != p.BandCount)
-            {
-                ToneEngine.SetEqBandCount(p.BandCount);
-            }
-            var freqs = BandFrequencies();
-            if (p.EqGains.Length != p.BandCount)
-            {
-                p.EqGains = Eq.CurveGains(p.Curve == "Custom" ? "Flat" : p.Curve, freqs);
-            }
-            var gains = Eq.EngineGains(p, freqs);
-            for (int i = 0; i < gains.Length; i++)
-            {
-                ToneEngine.SetEqBandGain(i, gains[i]);
-            }
-            ToneEngine.SetBalance(p.Balance);
-            PreampDb = p.AutoEqOn && p.AutoEqCorrection != null ? Math.Clamp(p.AutoEqPreamp, -20f, 0f) : 0f;
-            ToneEngine.SetMasterGain(PreampDb + Headroom.TrimDb);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Apply chain", ex);
-        }
-    }
-
-    public static float[] BandFrequencies()
-    {
-        try
-        {
-            int n = ToneEngine.GetEqBandCount();
-            var f = new float[n];
-            for (int i = 0; i < n; i++)
-            {
-                f[i] = ToneEngine.GetEqBandFrequency(i);
-            }
-            return f;
-        }
-        catch (Exception)
-        {
-            return [];
-        }
     }
 
     /// <summary>Moves an output to a new position among the connected outputs and saves the engine order.</summary>
@@ -335,8 +246,6 @@ public static class OutputState
         try
         {
             ToneEngine.ForgetDevice(id);
-            Settings.Current.Outputs.Remove(id);
-            Settings.Save();
             CoreAudio.Forget(id);
             Refresh();
         }

@@ -2,7 +2,7 @@ name: Windows build
 
 on:
   push:
-    branches: [tone, parity, parity-work]
+    branches: [tone, parity, parity-work, parity-ui]
     tags: ['v*']
   workflow_dispatch:
 
@@ -127,6 +127,43 @@ jobs:
           name: Tone-win-x64
           path: publish/Tone/**
           if-no-files-found: error
+
+      # Every page and dialog with fixed data, at the two window sizes the layout is checked at.
+      - name: Screenshots
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -Name Dpi -Namespace Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
+          [Native.Dpi]::SetProcessDPIAware() | Out-Null
+          $out = New-Item -ItemType Directory -Force screenshots
+          $pages = 'effects','effects-space','effects-dynamics','parametric','multiband','surround','autoeq','editor','ddc','ir','scripts','reorder','hearing','styles','copy','presets','monitor','settings','licences'
+          $failed = @()
+          foreach ($size in '1440x900','1100x700') {
+            $w, $h = [int[]]$size.Split('x')
+            foreach ($page in $pages) {
+              $app = Start-Process publish/Tone/Tone.exe -ArgumentList '--demo', $page, '--size', $size -PassThru
+              Start-Sleep -Seconds 7
+              if ($app.HasExited) { $failed += "$page $size"; continue }
+              $bmp = New-Object System.Drawing.Bitmap $w, $h
+              $g = [System.Drawing.Graphics]::FromImage($bmp)
+              $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+              $bmp.Save("$out/$page-$size.png")
+              $g.Dispose(); $bmp.Dispose()
+              Stop-Process -Id $app.Id -Force
+              $app.WaitForExit()
+            }
+          }
+          $log = Join-Path $env:LOCALAPPDATA 'Tone/tone.log'
+          if (Test-Path $log) { Copy-Item $log $out; Select-String -Path $log -Pattern 'ERROR|Exception' | Select-Object -First 40 | ForEach-Object Line }
+          if ($failed) { throw "Tone closed by itself on: $($failed -join ', ')" }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots/**
+          if-no-files-found: ignore
 
       - name: Build installer
         shell: pwsh

@@ -26,11 +26,6 @@ public sealed partial class PresetsPage : Page, IEngineAware
             Children =
             {
                 Ui.Secondary("Import", async (_, _) => await ImportAsync()),
-                Ui.Secondary("Import from FxSound", (_, _) => Run(() =>
-                {
-                    int n = Presets.ImportFromFxSound();
-                    _status.Text = n == 0 ? "No FxSound presets found." : $"Imported {n} preset{(n == 1 ? "" : "s")}.";
-                })),
                 Ui.Primary("New from current", async (_, _) => await NewFromCurrentAsync()),
             },
         };
@@ -43,14 +38,22 @@ public sealed partial class PresetsPage : Page, IEngineAware
         Loaded += (_, _) =>
         {
             OutputState.SelectionChanged += Refresh;
-            OutputState.ProfileChanged += Refresh;
+            Live.Changed += OnProfile;
             Refresh();
         };
         Unloaded += (_, _) =>
         {
             OutputState.SelectionChanged -= Refresh;
-            OutputState.ProfileChanged -= Refresh;
+            Live.Changed -= OnProfile;
         };
+    }
+
+    private void OnProfile(bool rebuild)
+    {
+        if (rebuild)
+        {
+            Refresh();
+        }
     }
 
     private void Run(Action action)
@@ -71,20 +74,18 @@ public sealed partial class PresetsPage : Page, IEngineAware
     {
         Shell.Qualifier = OutputState.Selected is { } d ? OutputState.ShortName(d) : "Global";
         _list.Children.Clear();
-        if (!ToneEngine.IsAvailable)
+        if (SessionHost.Store == null)
         {
-            _list.Children.Add(new Border { Padding = new Thickness(16), Child = Ui.Label("Presets need the audio engine.") });
-            BuildDetails();
             return;
         }
-        string? current = OutputState.EffectiveProfile(OutputState.SelectedId).Preset;
+        string? current = Presets.InUse(Live.Route.Key);
         var presets = Presets.List();
         foreach (var p in presets)
         {
             var row = new Grid { Padding = new Thickness(16, 10, 16, 10), ColumnSpacing = 12, Background = ToneBrushes.Get(p == _selected ? "ToneRaisedBrush" : "ToneTransparentBrush") };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var name = Ui.Text(p.Name, "ToneBodyText");
             name.Foreground = ToneBrushes.Get("ToneTextBrush");
@@ -92,14 +93,14 @@ public sealed partial class PresetsPage : Page, IEngineAware
             var type = Ui.Label(p.Factory ? "Factory" : "Yours");
             Grid.SetColumn(type, 1);
             row.Children.Add(type);
-            var used = Ui.Text(p.Name == current ? "In use" : Presets.UsedBy(p.Name));
+            var used = Ui.Text(p.Name == current ? "In use" : "");
             if (p.Name == current)
             {
                 used.Foreground = ToneBrushes.Get("ToneAccentBrush");
             }
             Grid.SetColumn(used, 2);
             row.Children.Add(used);
-            var apply = Ui.Secondary(p.Name == current ? "Applied" : "Apply", (_, _) => Run(() => Presets.ApplyTo(p, OutputState.SelectedId)));
+            var apply = Ui.Secondary(p.Name == current ? "Applied" : "Apply", (_, _) => Run(() => Presets.Apply(p)));
             Grid.SetColumn(apply, 3);
             row.Children.Add(apply);
             foreach (FrameworkElement c in row.Children)
@@ -131,9 +132,14 @@ public sealed partial class PresetsPage : Page, IEngineAware
         }
         _details.Children.Add(Ui.Title(p.Name));
         _details.Children.Add(Ui.Label(p.Factory ? "Factory preset · read-only" : "Your preset"));
-        _details.Children.Add(Ui.Row("Used by", Ui.Value(Presets.UsedBy(p.Name) is { Length: > 0 } u ? u : "None")));
+        if (p.Style is { } style)
+        {
+            var blurb = Ui.Text(style.Blurb);
+            blurb.TextWrapping = TextWrapping.Wrap;
+            _details.Children.Add(blurb);
+        }
         _details.Children.Add(Ui.Divider());
-        var apply = Ui.Primary("Apply to " + (OutputState.Selected is { } d ? OutputState.ShortName(d) : "global"), (_, _) => Run(() => Presets.ApplyTo(p, OutputState.SelectedId)));
+        var apply = Ui.Primary("Apply to " + (OutputState.Selected is { } d ? OutputState.ShortName(d) : "global"), (_, _) => Run(() => Presets.Apply(p)));
         apply.HorizontalAlignment = HorizontalAlignment.Stretch;
         _details.Children.Add(apply);
         var dup = Ui.Secondary("Duplicate", (_, _) => Run(() => Presets.Duplicate(p, p.Name + " copy")));
@@ -145,6 +151,7 @@ public sealed partial class PresetsPage : Page, IEngineAware
             _status.Text = "Exported to " + dir;
         }));
         export.HorizontalAlignment = HorizontalAlignment.Stretch;
+        export.Visibility = p.Factory ? Visibility.Collapsed : Visibility.Visible;
         _details.Children.Add(export);
         if (!p.Factory)
         {
@@ -159,7 +166,7 @@ public sealed partial class PresetsPage : Page, IEngineAware
                     CloseButtonText = "Cancel",
                     DefaultButton = ContentDialogButton.Close,
                 };
-                if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+                if (await Pickers.Show(dialog) == ContentDialogResult.Primary)
                 {
                     _selected = null;
                     Run(() => Presets.Delete(p));
@@ -175,7 +182,7 @@ public sealed partial class PresetsPage : Page, IEngineAware
         try
         {
             var picker = new FileOpenPicker();
-            picker.FileTypeFilter.Add(".fac");
+            picker.FileTypeFilter.Add(".tonepreset");
             WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.Main));
             var file = await picker.PickSingleFileAsync();
             if (file != null)
@@ -202,12 +209,14 @@ public sealed partial class PresetsPage : Page, IEngineAware
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(box.Text))
+        if (await Pickers.Show(dialog) == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(box.Text))
         {
-            string name = string.Concat(box.Text.Trim().Split(Path.GetInvalidFileNameChars()));
+            string name = Presets.Clean(box.Text);
             Run(() =>
             {
-                Presets.SaveFrom(name, OutputState.SelectedId);
+                Presets.SaveFrom(name);
+                Settings.Current.PresetByOutput[Live.Route.Key] = Presets.Clean(name);
+                Settings.Save();
                 _status.Text = "Saved " + name;
             });
         }

@@ -13,13 +13,11 @@ namespace Tone.Controls;
 /// </summary>
 public sealed partial class QuickPanel : UserControl
 {
-    public static readonly string[] Modes = ["Music", "Movies", "Games", "Voice"];
-    private static readonly string[] EffectNames = ["Fidelity", "Ambience", "Surround", "Boost", "Bass"];
 
     private readonly bool _compact;
     private readonly ToneToggle _power = new();
     private readonly StackPanel _outputs = new() { Spacing = 4 };
-    private readonly SegmentedControl _mode = new() { Segments = string.Join(",", Modes) };
+    private readonly ComboBox _preset = new() { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "None" };
     private readonly ToneToggle[] _fx = new ToneToggle[5];
     private bool _updating;
 
@@ -41,14 +39,20 @@ public sealed partial class QuickPanel : UserControl
                 App.Main?.SetPower(_power.IsOn);
             }
         };
-        _mode.SelectionChanged += (_, _) =>
+        _preset.SelectionChanged += (_, _) =>
         {
-            if (_updating || _mode.SelectedIndex < 0)
+            if (_updating || _preset.SelectedItem is not string name || Presets.List().FirstOrDefault(p => p.Name == name) is not { } preset)
             {
                 return;
             }
-            Settings.Current.Mode = Modes[_mode.SelectedIndex];
-            ApplyMode(Settings.Current.Mode);
+            try
+            {
+                Presets.Apply(preset);
+            }
+            catch (Exception ex)
+            {
+                Diagnostics.Log.Error("Apply preset", ex);
+            }
         };
 
         var fxGrid = new Grid { ColumnSpacing = 6 };
@@ -63,15 +67,10 @@ public sealed partial class QuickPanel : UserControl
                 {
                     return;
                 }
-                var p = OutputState.EffectiveProfile(OutputState.ActiveId);
-                p.EffectOn[index] = _fx[index].IsOn;
-                if (p.EffectOn[index] && p.Effects[index] <= 0)
-                {
-                    p.Effects[index] = 5;
-                }
-                OutputState.ProfileEdited(OutputState.ActiveId);
+                bool on = _fx[index].IsOn;
+                Live.Edit(p => p.With(Presets.Quick[index].Toggle, on));
             };
-            var label = Ui.Label(EffectNames[i]);
+            var label = Ui.Label(Presets.Quick[i].Name);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             var col = new StackPanel { Spacing = 6, Children = { _fx[i], label } };
             Grid.SetColumn(col, i);
@@ -81,7 +80,7 @@ public sealed partial class QuickPanel : UserControl
         var stack = new StackPanel { Spacing = compact ? 12 : 16, Children = { head, Ui.Divider(), _outputs } };
         if (!compact)
         {
-            stack.Children.Add(Ui.Section("Mode", _mode));
+            stack.Children.Add(Ui.Section("Preset", _preset));
         }
         var buttons = new Grid { ColumnSpacing = 8 };
         buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -111,39 +110,22 @@ public sealed partial class QuickPanel : UserControl
         Loaded += (_, _) =>
         {
             OutputState.DevicesChanged += Refresh;
-            OutputState.ProfileChanged += Refresh;
+            Live.Changed += OnProfile;
             Refresh();
         };
         Unloaded += (_, _) =>
         {
             OutputState.DevicesChanged -= Refresh;
-            OutputState.ProfileChanged -= Refresh;
+            Live.Changed -= OnProfile;
         };
     }
 
-    /// <summary>Applies the factory preset that matches a mode to the playing output.</summary>
-    public static void ApplyMode(string mode)
+    private void OnProfile(bool rebuild)
     {
-        string[] keys = mode switch
+        if (rebuild)
         {
-            "Games" => ["Gaming", "Game"],
-            "Voice" => ["Voice", "Podcast", "Speech"],
-            "Movies" => ["Movie", "Cinema"],
-            _ => ["Music"],
-        };
-        var preset = Presets.List().FirstOrDefault(p => keys.Any(k => p.Name.Contains(k, StringComparison.OrdinalIgnoreCase)));
-        if (preset != null)
-        {
-            try
-            {
-                Presets.ApplyTo(preset, OutputState.ActiveId);
-            }
-            catch (Exception ex)
-            {
-                Diagnostics.Log.Error("Apply mode", ex);
-            }
+            Refresh();
         }
-        Settings.Save();
     }
 
     public void Refresh()
@@ -152,11 +134,11 @@ public sealed partial class QuickPanel : UserControl
         try
         {
             _power.IsOn = Settings.Current.Power;
-            _mode.SelectedIndex = Math.Max(0, Array.IndexOf(Modes, Settings.Current.Mode));
-            var p = OutputState.EffectiveProfile(OutputState.ActiveId);
+            _preset.ItemsSource = Presets.List().Select(p => p.Name).ToList();
+            _preset.SelectedItem = Presets.InUse(Live.Route.Key);
             for (int i = 0; i < 5; i++)
             {
-                _fx[i].IsOn = p.EffectOn[i];
+                _fx[i].IsOn = Live.Profile.IsOn(Presets.Quick[i].Toggle);
             }
             _outputs.Children.Clear();
             foreach (var d in OutputState.Outputs.Where(o => !o.IsExcluded))

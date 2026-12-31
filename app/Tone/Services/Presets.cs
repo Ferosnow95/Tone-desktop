@@ -1,149 +1,123 @@
+using Tone.Core;
 using Tone.Diagnostics;
-using Tone.Engine;
 
 namespace Tone.Services;
 
-public sealed record PresetInfo(string Name, string Path, bool Factory);
+/// <summary>A factory preset is one of the one-tap styles; the user's own are whole profiles saved as JSON.</summary>
+public sealed record PresetInfo(string Name, string? Path, EffectStyle? Style)
+{
+    public bool Factory => Style != null;
+}
 
-/// <summary>FxSound-format (.fac) presets: factory ones shipped with Tone, and the user's own in %APPDATA%\Tone\Presets.</summary>
 public static class Presets
 {
-    public static string FactoryDir => System.IO.Path.Combine(AppContext.BaseDirectory, "Factsoft");
-    public static string UserDir { get; } = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tone", "Presets");
-    public static string FxSoundDir { get; } = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FxSound", "Presets");
+    private const string Ext = ".tonepreset";
+
+    public static string UserDir { get; } = System.IO.Path.Combine(SessionHost.UserFolder, "Presets");
     public static string ExportDir { get; } = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Tone", "Presets");
 
     public static List<PresetInfo> List()
     {
-        var list = new List<PresetInfo>();
-        Add(list, FactoryDir, true);
-        Add(list, UserDir, false);
-        return list.OrderBy(p => p.Factory ? 0 : 1).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var list = EffectStyle.All.Select(s => new PresetInfo(s.Label, null, s)).ToList();
+        if (Directory.Exists(UserDir))
+        {
+            list.AddRange(Directory.EnumerateFiles(UserDir, "*" + Ext)
+                .Select(f => new PresetInfo(System.IO.Path.GetFileNameWithoutExtension(f), f, null))
+                .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase));
+        }
+        return list;
     }
 
-    private static void Add(List<PresetInfo> list, string dir, bool factory)
+    private static Profile? Read(string path) =>
+        Store.ReadJson(path) is { } t && Json.TryParse(t) is { } o ? ProfileJson.FromJson(o) : null;
+
+    /// <summary>Applies a preset to the selected output.</summary>
+    public static void Apply(PresetInfo preset)
     {
-        if (!Directory.Exists(dir) || !ToneEngine.IsAvailable)
+        if (preset.Style is { } style)
         {
-            return;
+            Live.Edit(p => style.Apply(p) with { Style = style.Id });
         }
-        foreach (var file in Directory.EnumerateFiles(dir, "*.fac"))
+        else if (preset.Path is { } path && Read(path) is { } saved)
         {
-            var name = ToneEngine.GetPresetName(file);
-            if (!string.IsNullOrWhiteSpace(name) && list.All(p => p.Name != name))
-            {
-                list.Add(new PresetInfo(name, file, factory));
-            }
+            Live.Edit(_ => saved);
         }
+        else
+        {
+            throw new InvalidDataException("That preset could not be read.");
+        }
+        Settings.Current.PresetByOutput[Live.Route.Key] = preset.Name;
+        Settings.Save();
     }
 
-    /// <summary>Loads a preset into an output's chain (its own, or the global chain when linked).</summary>
-    public static void ApplyTo(PresetInfo preset, string? outputId)
-    {
-        var p = OutputState.EffectiveProfile(outputId);
-        ToneEngine.LoadPreset(preset.Path);
-        for (int i = 0; i < ToneEngine.EffectCount; i++)
-        {
-            float v = ToneEngine.GetEffect(i);
-            p.EffectOn[i] = v > 0;
-            if (v > 0)
-            {
-                p.Effects[i] = v;
-            }
-        }
-        p.BandCount = ToneEngine.GetEqBandCount();
-        p.EqGains = new float[p.BandCount];
-        for (int i = 0; i < p.BandCount; i++)
-        {
-            p.EqGains[i] = ToneEngine.GetEqBandGain(i);
-        }
-        p.Curve = "Custom";
-        p.Preset = preset.Name;
-        OutputState.ProfileEdited(outputId);
-        // The engine now holds the preset; put back the playing output's chain (which may be a different one).
-        OutputState.ApplyActive();
-    }
+    /// <summary>The preset last applied to an output, or null.</summary>
+    public static string? InUse(string routeKey) => Settings.Current.PresetByOutput.GetValueOrDefault(routeKey);
 
-    /// <summary>Saves an output's chain as a user preset.</summary>
-    public static void SaveFrom(string name, string? outputId)
+    public static void SaveFrom(string name)
     {
         Directory.CreateDirectory(UserDir);
-        var p = OutputState.EffectiveProfile(outputId);
-        OutputState.ApplyProfile(p);
-        try
-        {
-            ToneEngine.SavePreset(name, UserDir);
-            p.Preset = name;
-        }
-        finally
-        {
-            OutputState.ApplyActive();
-        }
-        Settings.Save();
+        Store.Write(System.IO.Path.Combine(UserDir, Clean(name) + Ext), ProfileJson.ToJson(Live.Profile).ToJsonString());
     }
 
     public static void Duplicate(PresetInfo preset, string newName)
     {
+        var p = preset.Style is { } s ? s.Apply(new Profile()) with { Style = s.Id } : Read(preset.Path!);
+        if (p == null)
+        {
+            return;
+        }
         Directory.CreateDirectory(UserDir);
-        try
-        {
-            ToneEngine.LoadPreset(preset.Path);
-            ToneEngine.SavePreset(newName, UserDir);
-        }
-        finally
-        {
-            OutputState.ApplyActive();
-        }
+        Store.Write(System.IO.Path.Combine(UserDir, Clean(newName) + Ext), ProfileJson.ToJson(p).ToJsonString());
     }
+
+    public static string Clean(string name) => string.Concat(name.Trim().Split(System.IO.Path.GetInvalidFileNameChars()));
 
     public static string Import(string file)
     {
+        if (new FileInfo(file).Length > 1 << 20 || Json.TryParse(File.ReadAllText(file)) == null)
+        {
+            throw new InvalidDataException("That file is not a preset.");
+        }
         Directory.CreateDirectory(UserDir);
-        return ToneEngine.ImportPreset(file, UserDir);
-    }
-
-    /// <summary>Copies FxSound's own user presets into Tone's folder. Returns how many were copied.</summary>
-    public static int ImportFromFxSound()
-    {
-        if (!Directory.Exists(FxSoundDir))
-        {
-            return 0;
-        }
-        int n = 0;
-        foreach (var file in Directory.EnumerateFiles(FxSoundDir, "*.fac"))
-        {
-            try
-            {
-                Import(file);
-                n++;
-            }
-            catch (Exception ex)
-            {
-                Log.Error("Import FxSound preset " + file, ex);
-            }
-        }
-        return n;
+        var name = System.IO.Path.GetFileNameWithoutExtension(file);
+        File.Copy(file, System.IO.Path.Combine(UserDir, name + Ext), true);
+        return name;
     }
 
     public static string Export(PresetInfo preset)
     {
         Directory.CreateDirectory(ExportDir);
-        ToneEngine.ExportPreset(preset.Path, preset.Name, ExportDir);
+        if (preset.Path is { } path)
+        {
+            File.Copy(path, System.IO.Path.Combine(ExportDir, preset.Name + Ext), true);
+        }
         return ExportDir;
     }
 
     public static void Delete(PresetInfo preset)
     {
-        if (!preset.Factory && File.Exists(preset.Path))
+        if (preset.Path is { } path && File.Exists(path))
         {
-            File.Delete(preset.Path);
+            File.Delete(path);
         }
     }
 
-    /// <summary>Which outputs use a preset (by name), for the list's "Used by" column.</summary>
-    public static string UsedBy(string name)
+    /// <summary>Applies the preset after the one in use (hotkey).</summary>
+    public static void Next()
     {
-        var users = OutputState.Outputs.Where(o => OutputState.EffectiveProfile(o.Id).Preset == name).Select(OutputState.ShortName).ToList();
-        return users.Count == 0 ? "" : string.Join(", ", users);
+        try
+        {
+            var all = List();
+            var i = all.FindIndex(p => p.Name == InUse(Live.Route.Key));
+            Apply(all[(i + 1) % all.Count]);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Next preset", ex);
+        }
     }
+
+    /// <summary>The five quick switches of the tray panel and the Game Bar widget.</summary>
+    public static readonly (string Name, Toggle Toggle)[] Quick =
+        [("Bass", Toggle.Bass), ("Loudness", Toggle.Loudness), ("Virtual", Toggle.Virtualizer), ("Reverb", Toggle.Reverb), ("Comp", Toggle.Comp)];
 }
