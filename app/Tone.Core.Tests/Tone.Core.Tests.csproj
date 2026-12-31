@@ -14,6 +14,8 @@
     <ProjectReference Include="..\Tone.Core\Tone.Core.csproj" />
     <Content Include="Reference\*.json.gz" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Reference\ddc\*.vdc;Reference\upgrade0311.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- the bundled sound assets, as the app ships them -->
+    <Content Include="..\Tone\Assets\Sound\**\*" Link="Assets\Sound\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
     <Using Include="Tone.Core" />
     <Using Include="System.Text.Json.Nodes" />

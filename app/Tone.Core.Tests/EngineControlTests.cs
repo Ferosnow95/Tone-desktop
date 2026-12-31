@@ -35,6 +35,9 @@ internal sealed class FakeChain : INativeChain
     public bool Gate(bool on, int timeoutMs) => Log("Gate", on, timeoutMs);
     public void Compare(bool on) => Log("Compare", on);
     public float LimiterGainReductionDb() => 0f;
+    public bool SetSessionReverb(ReverbParams? reverb) => Log("SessionReverb", reverb);
+    public bool SetSessionVirtualizer(int strength) => Log("SessionVirtualizer", strength);
+    public bool SetSessionDynamics(SessionDynamics? dynamics) => Log("SessionDynamics", dynamics);
     public bool SetLimiter(float thresholdDb, float releaseMs) => Log("SetLimiter", thresholdDb, releaseMs);
     public bool SetLimiterTruePeak(bool enable) => Log("SetLimiterTruePeak", enable);
     public bool SetPostGain(float gainDb) => Log("SetPostGain", gainDb);
@@ -282,5 +285,44 @@ public class EngineControlTests
         Assert.Equal((0f, 0f), _engine.SafetyLevel());
         _engine.Apply(new Profile { Fx = new EffectsConfig { EarSafety = new EarSafetyConfig(true) } }, new FxEnv());
         Assert.Equal((70f, 2f), _engine.SafetyLevel());
+    }
+
+    [Fact]
+    public void SessionEffectsFollowTheProfileAndOnlyChangesAreSent()
+    {
+        var p = new Profile();
+        _engine.Apply(p, new FxEnv());
+        Assert.NotNull(_chain.Last("SessionReverb")[0]);
+        Assert.True((int)_chain.Last("SessionVirtualizer")[0]! > 0);
+        var dynamics = (SessionDynamics)_chain.Last("SessionDynamics")[0]!;
+        Assert.True(dynamics.Limiter);
+        Assert.False(dynamics.PreEqOn);
+
+        _chain.Calls.Clear();
+        _engine.Apply(p, new FxEnv());
+        Assert.DoesNotContain(_chain.Names, n => n.StartsWith("Session", StringComparison.Ordinal));
+
+        _engine.Apply(p.With(Toggle.Reverb, false), new FxEnv());
+        Assert.Null(_chain.Last("SessionReverb")[0]);
+        Assert.Equal(0, _chain.Count("SessionVirtualizer"));
+
+        _engine.Apply(p.With(Toggle.Space, false), new FxEnv());
+        Assert.Equal(0, _chain.Last("SessionVirtualizer")[0]);
+        Assert.Null(_chain.Last("SessionDynamics")[0]);
+    }
+
+    [Fact]
+    public void ASpeakerGetsNoVirtualizerAndANewEngineGetsTheSessionAgain()
+    {
+        var p = new Profile();
+        _engine.Apply(p, new FxEnv(Speaker: true), DeviceClass.Speaker);
+        Assert.Equal(0, _chain.Count("SessionVirtualizer"));
+        Assert.NotNull(_engine.SessionNote);
+
+        _chain.Calls.Clear();
+        _chain.Generation++;
+        _engine.Poll();
+        Assert.Equal(1, _chain.Count("SessionReverb"));
+        Assert.Equal(1, _chain.Count("SessionDynamics"));
     }
 }

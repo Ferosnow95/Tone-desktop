@@ -16,10 +16,13 @@ public sealed class EngineControl(INativeChain chain, Convolvers convolvers, str
     private CapturePlan? _applied;
     private int _generation = int.MinValue;
     private bool _hrtfLoaded;
+    private (ReverbParams? Reverb, int Virtualizer, SessionDynamics? Dynamics) _session;
     private (double Loudness, double Safety)? _volume, _sentVolume;
 
     public CapturePlan? Applied => _applied;
     public string? ConvolverError { get; private set; }
+    /// <summary>Why a wanted session effect is not running, null when all that are wanted run.</summary>
+    public string? SessionNote { get; private set; }
     /// <summary>Set once the engine produced invalid audio that no script explains.</summary>
     public string? Failed { get; private set; }
 
@@ -34,13 +37,14 @@ public sealed class EngineControl(INativeChain chain, Convolvers convolvers, str
         if (s.Generation != _generation)
         {
             _generation = s.Generation;
-            _applied = null; _sentVolume = null; _hrtfLoaded = false; Failed = null;
+            _applied = null; _sentVolume = null; _hrtfLoaded = false; _session = default; Failed = null;
         }
         var next = plan(s.SampleRate);
         chain.SetGain(next.GainLeftDb, next.GainRightDb);
         if (!s.Ready) return;
         Send(_applied, next, s.SampleRate);
         _applied = next;
+        SendSession(next.Session);
         SendVolume();
     }
 
@@ -82,6 +86,24 @@ public sealed class EngineControl(INativeChain chain, Convolvers convolvers, str
             if (plan.ConvolverFile != null)
                 ReassertLog.Add("capture", null, null, ConvolverError != null ? $"convolver failed: {ConvolverError}" : "convolver loaded", plan.ConvolverFile);
         }
+    }
+
+    /// <summary>Reverb, virtualizer and dynamics, as SessionChain.kt writes them. Each has its own fade.</summary>
+    private void SendSession(EffectPlan? plan)
+    {
+        var reverb = plan?.Reverb;
+        // Android's virtualizer only works on headphones: a speaker is left as it is
+        var virtualizer = plan?.Virt is { Binaural: true } v ? v.Strength : 0;
+        var dynamics = plan == null ? null : SessionDynamics.From(plan);
+        var note = plan?.Virt is { Binaural: false } ? "the virtualizer works on headphones only" : null;
+        var refused = false;
+        if (!Equals(reverb, _session.Reverb)) refused |= !chain.SetSessionReverb(reverb) && reverb != null;
+        if (virtualizer != _session.Virtualizer) refused |= !chain.SetSessionVirtualizer(virtualizer) && virtualizer != 0;
+        if (!Equals(dynamics, _session.Dynamics)) refused |= !chain.SetSessionDynamics(dynamics) && dynamics != null;
+        _session = (reverb, virtualizer, dynamics);
+        if (refused) note = "reverb, virtualizer and dynamics are not available at this sample rate";
+        if (note != SessionNote && note != null) ReassertLog.Add("effect", null, null, note);
+        SessionNote = note;
     }
 
     private void Gated(Action block)

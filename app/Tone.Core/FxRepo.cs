@@ -11,7 +11,7 @@ public sealed class FxRepo
     private const string Assets = "Liveprog";
     private const int MaxScript = 512 * 1024;
 
-    private readonly string _folder, _assets;
+    private readonly string _folder, _userFolder, _assets;
     private readonly FxStatusStore _status;
     private readonly Func<DateTime> _now;
     private readonly object _lock = new();
@@ -24,18 +24,21 @@ public sealed class FxRepo
     public EqMap<string, HearingResult> AllHearing { get; private set; }
     public DoseSnapshot Dose { get; private set; }
 
-    public FxRepo(string folder, string assets, FxStatusStore? status = null, Func<DateTime>? now = null)
+    /// <summary>userFolder holds the files the user brings; hearing results and the listening log stay in folder.</summary>
+    public FxRepo(string folder, string assets, FxStatusStore? status = null, Func<DateTime>? now = null, string? userFolder = null)
     {
         _folder = folder; _assets = assets; _status = status ?? FxStatus.Shared; _now = now ?? (() => DateTime.Now);
+        _userFolder = userFolder ?? folder;
         Directory.CreateDirectory(folder);
-        AllHearing = HearingStore.FromJson(Read("hearing.json"));
-        _log = DoseLog.FromJson(Read("dose.json"));
+        AllHearing = HearingStore.FromJson(ReadStored("hearing.json"));
+        _log = DoseLog.FromJson(ReadStored("dose.json"));
         Dose = _log.Snapshot(Today());
     }
 
     private string? Read(string name) { var f = Path.Combine(_folder, name); return File.Exists(f) ? File.ReadAllText(f) : null; }
-    private void Write(string name, string text) => File.WriteAllText(Path.Combine(_folder, name), text);
-    private string UserDir() => Directory.CreateDirectory(Path.Combine(_folder, "liveprog")).FullName;
+    private string? ReadStored(string name) => Store.ReadJson(Path.Combine(_folder, name));
+    private void Write(string name, string text) => Store.Write(Path.Combine(_folder, name), text);
+    private string UserDir() => Directory.CreateDirectory(Path.Combine(_userFolder, "Liveprog")).FullName;
 
     public List<ScriptEntry> Scripts()
     {

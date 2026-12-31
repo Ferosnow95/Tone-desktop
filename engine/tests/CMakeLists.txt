@@ -30,6 +30,15 @@ else()
   set_target_properties(chain_test PROPERTIES ENABLE_EXPORTS ON)
 endif()
 
+# Tone's part of ToneEngine.dll as a Linux library, so that app/Tone.Engine.Tests runs here too.
+if(NOT WIN32)
+  set(ENGINE ${ROOT}/engine/ToneEngine)
+  add_library(ToneEngine SHARED ${ENGINE}/src/chain_api.cpp ${ENGINE}/src/post.cpp ${CHAIN}/chain.cpp linux/shim.cpp)
+  target_include_directories(ToneEngine PRIVATE linux ${ENGINE}/include ${ENGINE}/src ${ROOT}/engine/jamesdsp/include)
+  target_link_libraries(ToneEngine PRIVATE tone_afx Threads::Threads ${CMAKE_DL_LIBS})
+  set_target_properties(tone_afx PROPERTIES POSITION_INDEPENDENT_CODE ON)
+endif()
+
 if(DFXDSP_LIB)
   add_executable(null_test null_test.cpp)
   target_include_directories(null_test PRIVATE ${ROOT}/dsp/include)

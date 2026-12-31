@@ -8,6 +8,16 @@ public sealed record ChainStatus(int Generation, int SampleRate, bool Ready = tr
 /// <summary>The engine's answer to a script: whether it was taken, the compile code (above 0 is good) and the error text.</summary>
 public sealed record ScriptResult(bool Sent, int Code, string? Message = null);
 
+/// <summary>What Tone writes to DynamicsProcessing on its output session (SessionChain.kt).</summary>
+public sealed record SessionDynamics(
+    EqList<float> InputGainsDb, bool PreEqOn, EqList<float> CutoffsHz, EqList<float> PreGainsDb, MbcPlan Mbc,
+    bool PostEqOn, EqList<float> PostGainsDb, bool Limiter, LimiterCfg LimiterCfg)
+{
+    public static SessionDynamics? From(EffectPlan p) => !p.DpOn ? null : new(
+        p.InputGainsDb.Select(g => Math.Clamp(g, -60f, 30f)).ToEqList(), p.EqStageOn, p.EqEdges.ToEqList(), p.EqGains.ToEqList(), p.Mbc,
+        p.PostStageOn, p.PostGains.ToEqList(), p.Limiter, p.LimiterCfg);
+}
+
 public sealed record ImpulseResponse(float[] Samples, int Channels, int Frames);
 
 /// <summary>The native chain, driven from one control thread. A false return means the engine refused the settings.</summary>
@@ -23,6 +33,14 @@ public interface INativeChain
     bool Gate(bool on, int timeoutMs);
     void Compare(bool on);
     float LimiterGainReductionDb();
+
+    /// <summary>
+    /// The session effects after the engine; null or 0 switches one off. False means there is no engine to take them,
+    /// or its rate is above 192 kHz.
+    /// </summary>
+    bool SetSessionReverb(ReverbParams? reverb);
+    bool SetSessionVirtualizer(int strength);
+    bool SetSessionDynamics(SessionDynamics? dynamics);
 
     bool SetLimiter(float thresholdDb, float releaseMs);
     bool SetLimiterTruePeak(bool enable);

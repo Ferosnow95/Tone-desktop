@@ -52,7 +52,11 @@ public partial class App : Application
         {
             _window = new MainWindow();
             Main = _window;
-            _window.Closed += (_, _) => ToneEngine.Shutdown();
+            _window.Closed += (_, _) =>
+            {
+                Services.SessionHost.Stop();
+                ToneEngine.Shutdown();
+            };
             Log.Info("Main window created");
             bool minimized = Environment.GetCommandLineArgs().Contains("--minimized") || Settings.Current.StartMinimized;
             if (minimized)

@@ -6,8 +6,4 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Tone.Core</RootNamespace>
   </PropertyGroup>
-  <ItemGroup>
-    <!-- bundled scripts, responses and lists, found next to the app under assets/ -->
-    <Content Include="assets\**\*" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
 </Project>

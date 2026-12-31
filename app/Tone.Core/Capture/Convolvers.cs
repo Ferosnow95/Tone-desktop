@@ -14,7 +14,7 @@ public sealed class Convolvers(string folder, string assets)
         ["SwapChannels.wav"] = ("Swap left and right", "Exchanges the two sides"),
     };
 
-    private string UserDir() => Directory.CreateDirectory(Path.Combine(folder, "convolver")).FullName;
+    private string UserDir() => Directory.CreateDirectory(Path.Combine(folder, "Convolver")).FullName;
 
     private static IEnumerable<string> Names(string dir) =>
         Directory.Exists(dir) ? Directory.GetFiles(dir).Select(x => Path.GetFileName(x)!).Order(StringComparer.Ordinal) : [];

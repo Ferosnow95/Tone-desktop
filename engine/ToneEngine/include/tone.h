@@ -10,7 +10,9 @@
 extern "C" {
 #endif
 
-#ifdef TONE_ENGINE_EXPORTS
+#ifndef _WIN32
+#define TONE_API __attribute__((visibility("default"))) /* the Linux test build */
+#elif defined(TONE_ENGINE_EXPORTS)
 #define TONE_API __declspec(dllexport)
 #else
 #define TONE_API __declspec(dllimport)

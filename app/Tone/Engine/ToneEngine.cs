@@ -149,14 +149,6 @@ public static class ToneEngine
 
     public static void SetEqBandFrequency(int band, float hz) => Check("Set band frequency", NativeMethods.tone_set_eq_band_frequency(band, hz));
 
-    public static unsafe void SetPostEffect(int effect, bool enabled, float[] parameters)
-    {
-        fixed (float* p = parameters)
-        {
-            Check("Set effect", NativeMethods.tone_set_post_effect(effect, enabled ? 1 : 0, p, parameters.Length));
-        }
-    }
-
     internal static bool TryGetMeters(out NativeMethods.ToneMeters meters)
     {
         meters = default;

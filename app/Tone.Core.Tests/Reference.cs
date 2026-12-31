@@ -10,7 +10,7 @@ public static class Ref
     /// <summary>Floor for values at or near zero.</summary>
     public const double Absolute = 1e-6;
 
-    public static readonly string Assets = Path.Combine(AppContext.BaseDirectory, "assets");
+    public static readonly string Assets = Path.Combine(AppContext.BaseDirectory, "Assets", "Sound");
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<JsonObject>> Files = new();
     public static JsonObject Load(string name) => Files.GetOrAdd(name, n => new Lazy<JsonObject>(() =>

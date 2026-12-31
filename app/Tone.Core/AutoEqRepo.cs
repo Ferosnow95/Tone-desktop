@@ -190,7 +190,7 @@ public sealed class DdcRepo
 
     public DdcRepo(string folder, string assets, HttpClient http)
     {
-        _dir = Path.Combine(folder, "ddc");
+        _dir = Path.Combine(folder, "DDC");
         Directory.CreateDirectory(_dir);
         _indexFile = Path.Combine(_dir, "index.txt");
         _assets = assets;

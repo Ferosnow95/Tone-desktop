@@ -2,7 +2,7 @@ name: Windows build
 
 on:
   push:
-    branches: [tone, parity]
+    branches: [tone, parity, parity-work]
     tags: ['v*']
   workflow_dispatch:
 
@@ -28,7 +28,7 @@ jobs:
         shell: pwsh
         run: |
           if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart('v') }
-          elseif ("${{ github.ref_name }}" -eq "parity") { $v = "0.3.0.${{ github.run_number }}" }
+          elseif ("${{ github.ref_name }}" -like "parity*") { $v = "0.3.0.${{ github.run_number }}" }
           else { $v = "0.1.${{ github.run_number }}" }
           "value=$v" >> $env:GITHUB_OUTPUT
 
@@ -45,6 +45,9 @@ jobs:
           python -m pip install ziglang==0.17.1
           python engine/jamesdsp/build.py --tests
 
+      - name: Logic tests
+        run: dotnet test app/Tone.Core.Tests/Tone.Core.Tests.csproj -c Release
+
       - name: Engine checks
         run: python engine/tests/run_dsp_tests.py
 
@@ -56,11 +59,24 @@ jobs:
           cmake --build build/tests --config Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item build/jamesdsp/jamesdsp.dll build/tests/Release/
+          & build/tests/Release/afx_test.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & build/tests/Release/chain_test.exe engine/jamesdsp/assets
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & build/tests/Release/null_test.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item build/jamesdsp/jamesdsp.dll build/engine/x64/Release/
+
+      # Every effect through the real ToneEngine.dll, without a device.
+      - name: Effect checks
+        shell: pwsh
+        run: |
+          dotnet build app/Tone.Engine.Tests/Tone.Engine.Tests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $bin = 'app/Tone.Engine.Tests/bin/Release/net11.0'
+          Copy-Item build/engine/x64/Release/ToneEngine.dll, build/jamesdsp/jamesdsp.dll $bin
+          & $bin/Tone.Engine.Tests.exe
+          exit $LASTEXITCODE
 
       - name: Build app (x64 Release)
         run: dotnet build app/Tone/Tone.csproj -c Release -p:Platform=x64 -p:Version=${{ steps.version.outputs.value }}

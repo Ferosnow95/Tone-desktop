@@ -35,6 +35,8 @@
 
   <ItemGroup>
     <Content Include="Assets\Tone.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Liveprog scripts, DDC files, impulse responses, HRTF data and the DDC list, with their licences -->
+    <Content Include="Assets\Sound\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -42,6 +44,7 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.251219" />
     <PackageReference Include="H.NotifyIcon.WinUI" Version="2.4.1" />
+    <ProjectReference Include="..\Tone.Core\Tone.Core.csproj" />
   </ItemGroup>
 
 </Project>

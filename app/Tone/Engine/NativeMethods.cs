@@ -51,11 +51,6 @@ internal static partial class NativeMethods
     [LibraryImport(Dll)]
     public static partial int tone_set_filter_q(float multiplier);
 
-    public const int PostCount = 5;
-
-    [LibraryImport(Dll)]
-    public static unsafe partial int tone_set_post_effect(int effect, int enabled, float* parameters, int count);
-
     [StructLayout(LayoutKind.Sequential)]
     public struct ToneMeters
     {

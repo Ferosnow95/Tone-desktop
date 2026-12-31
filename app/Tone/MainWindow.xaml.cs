@@ -176,6 +176,8 @@ public sealed partial class MainWindow : Window
                     StartProcessing();
                     OutputState.Start(DispatcherQueue);
                     Headroom.Start(DispatcherQueue);
+                    SessionHost.Start(Settings.Current.Power);
+                    PowerChanged += () => SessionHost.Session?.SetPower(Settings.Current.Power);
                     LocalApi.Start(DispatcherQueue);
                     SyncOutputs();
                     EngineStarted?.Invoke();
