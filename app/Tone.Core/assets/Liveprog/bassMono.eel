@@ -1,0 +1,49 @@
+desc: Mono bass
+author: Ali
+// License: GPL-3.0
+
+cutoff:120<60,250,5>Cutoff (Hz)
+@init
+cutoff = 120;
+// two pole state variable filter
+function svf_set(f q) instance(a1 a2 a3 k) local(g) (
+  g = tan($pi * min(f, srate * 0.45) / srate);
+  k = 1 / q;
+  a1 = 1 / (1 + g * (g + k));
+  a2 = g * a1;
+  a3 = g * a2;
+);
+function svf_run(x) instance(a1 a2 a3 s1 s2 bp lp) local(v3) (
+  v3 = x - s2;
+  bp = a1 * s1 + a2 * v3;
+  lp = s2 + a2 * s1 + a3 * v3;
+  s1 = 2 * bp - s1;
+  s2 = 2 * lp - s2;
+);
+function svf_lp(x) instance(lp) ( this.svf_run(x); lp; );
+function svf_hp(x) instance(lp bp k) ( this.svf_run(x); x - k * bp - lp; );
+function svf_bp(x) instance(bp k) ( this.svf_run(x); k * bp; );
+// rounds off what would otherwise pass full scale
+function softtop(x) local(a) (
+  a = abs(x);
+  a > 0.9 ? sign(x) * (0.9 + 0.099 * tanh((a - 0.9) / 0.099)) : x;
+);
+
+// Linkwitz-Riley crossover: two Butterworth halves each side, so lows and highs stay in phase
+q = sqrt(0.5);
+lowA.svf_set(cutoff, q); lowB.svf_set(cutoff, q);
+lowC.svf_set(cutoff, q); lowD.svf_set(cutoff, q);
+highA.svf_set(cutoff, q); highB.svf_set(cutoff, q);
+highC.svf_set(cutoff, q); highD.svf_set(cutoff, q);
+// a signal far below hearing, at a quarter of the sample rate, keeps silent filters out of denormal numbers
+tiny = 0.000000000001;
+odd = 0;
+
+@sample
+odd = 1 - odd;
+odd ? tiny = -tiny;
+xl = spl0 + tiny;
+xr = spl1 + tiny;
+low = 0.5 * (lowB.svf_lp(lowA.svf_lp(xl)) + lowD.svf_lp(lowC.svf_lp(xr)));
+spl0 = softtop(low + highB.svf_hp(highA.svf_hp(xl)));
+spl1 = softtop(low + highD.svf_hp(highC.svf_hp(xr)));

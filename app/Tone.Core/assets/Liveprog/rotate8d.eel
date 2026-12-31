@@ -1,0 +1,69 @@
+desc: 8D rotation
+author: Ali
+// License: GPL-3.0
+
+speed:10<4,30,1>Seconds per turn
+depth:70<0,100,1>Depth
+direction:0<0,1,1{Clockwise,Anticlockwise}>Direction
+@init
+speed = 10;
+depth = 70;
+direction = 0;
+// rounds off what would otherwise pass full scale
+function softtop(x) local(a) (
+  a = abs(x);
+  a > 0.9 ? sign(x) * (0.9 + 0.099 * tanh((a - 0.9) / 0.099)) : x;
+);
+// reads a delay line 'd' samples behind the write position, with cubic interpolation
+function tap(base pos d) local(r i f y0 y1 y2 y3 c1 c2 c3) (
+  r = pos - d;
+  r < 0 ? r += 4096;
+  i = floor(r);
+  f = r - i;
+  y0 = base[(i + 4095) % 4096];
+  y1 = base[i % 4096];
+  y2 = base[(i + 1) % 4096];
+  y3 = base[(i + 2) % 4096];
+  c1 = 0.5 * (y2 - y0);
+  c2 = y0 - 2.5 * y1 + 2 * y2 - 0.5 * y3;
+  c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+  ((c3 * f + c2) * f + c1) * f + y1;
+);
+
+amount = 0.01 * depth;
+turn = floor(speed * srate);
+// largest difference in arrival time between the ears
+itd = 0.0006 * srate * amount;
+dull = 1 - exp(-2 * $pi * 3500 / srate);
+way = direction ? -1 : 1;
+// gives back the little level that the drawing together and the shading take
+makeup = 1 + 0.04 * amount;
+lineL = 0;
+lineR = 4096;
+pos = 0;
+
+@sample
+step += 1;
+step >= turn ? step = 0;
+angle = 2 * $pi * step / turn;
+side = way * sin(angle);
+behind = max(0, -cos(angle));
+// draw the two channels together a little, so the mix moves as one thing
+mid = 0.5 * (spl0 + spl1);
+keep = 1 - 0.2 * amount;
+lineL[pos] = mid + keep * (spl0 - mid);
+lineR[pos] = mid + keep * (spl1 - mid);
+// the far ear hears it later
+xl = tap(lineL, pos, 2 + itd * max(0, side));
+xr = tap(lineR, pos, 2 + itd * max(0, -side));
+pos += 1;
+pos >= 4096 ? pos = 0;
+// sound from behind is duller
+lossL += dull * (xl - lossL) + 0.000000000000000001;
+lossR += dull * (xr - lossR) + 0.000000000000000001;
+shade = 0.6 * amount * behind;
+xl += shade * (lossL - xl);
+xr += shade * (lossR - xr);
+// equal power: the two ears always add up to the same
+spl0 = softtop(makeup * xl * sqrt(1 - 0.85 * amount * side));
+spl1 = softtop(makeup * xr * sqrt(1 + 0.85 * amount * side));
