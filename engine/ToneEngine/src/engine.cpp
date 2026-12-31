@@ -141,6 +141,7 @@ int32_t RunWorker(std::promise<int32_t>& started, bool& signalled)
         return fail("setDspProcessingModule");
     }
     NativeLog("DSP ready");
+    tone::CreateChain();
     DfxDsp::setPostProcess(tone::PostProcessFn(), nullptr);
 
     // DfxDsp starts with power on, but the worker only pumps processTimer

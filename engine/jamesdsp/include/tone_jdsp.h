@@ -10,7 +10,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#if defined(_WIN32)
+#if !defined(TONE_JDSP_BUILD)
+#define TONE_JDSP_API /* programs that use the library take the functions with GetProcAddress or dlsym */
+#elif defined(_WIN32)
 #define TONE_JDSP_API __declspec(dllexport)
 #else
 #define TONE_JDSP_API __attribute__((visibility("default")))

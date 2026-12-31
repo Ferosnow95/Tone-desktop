@@ -8,6 +8,20 @@ cmake_policy(SET CMP0091 NEW)
 
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 
+set(CHAIN ${ROOT}/engine/ToneEngine/src/chain)
+add_executable(chain_test chain_test.cpp ${CHAIN}/chain.cpp)
+target_include_directories(chain_test PRIVATE ${CHAIN} ${ROOT}/engine/jamesdsp/include)
+if(WIN32)
+  target_sources(chain_test PRIVATE ${ROOT}/engine/ToneEngine/src/jdsp_loader.cpp)
+  target_include_directories(chain_test PRIVATE ${ROOT}/engine/ToneEngine/src)
+  target_compile_definitions(chain_test PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+else()
+  find_package(Threads REQUIRED)
+  target_link_libraries(chain_test PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+  # so that the library's calls to malloc reach the counter
+  set_target_properties(chain_test PROPERTIES ENABLE_EXPORTS ON)
+endif()
+
 if(DFXDSP_LIB)
   add_executable(null_test null_test.cpp)
   target_include_directories(null_test PRIVATE ${ROOT}/dsp/include)

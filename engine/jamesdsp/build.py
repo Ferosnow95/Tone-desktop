@@ -15,7 +15,7 @@ ZIG = [sys.executable, "-m", "ziglang"]
 # -O3 and the maths flags as in the Android build. The baseline x86-64 instruction set (SSE2): no AVX.
 CFLAGS = [
     "-O3", "-fno-math-errno", "-fno-trapping-math", "-ftree-vectorize", "-ffunction-sections", "-fdata-sections",
-    "-mcpu=x86_64", "-std=gnu11", "-w", "-DPFFFT_STATIC_DEFINE", "-fno-sanitize=undefined", "-fvisibility=hidden",
+    "-mcpu=x86_64", "-std=gnu11", "-w", "-DPFFFT_STATIC_DEFINE", "-DTONE_JDSP_BUILD", "-fno-sanitize=undefined", "-fvisibility=hidden",
     "-Wno-incompatible-pointer-types", "-Wno-implicit-int", "-Wno-implicit-function-declaration", "-Wno-int-conversion",
     "-I" + str(JDSP), "-I" + str(SRC), "-I" + str(HERE / "include"),
 ]

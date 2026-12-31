@@ -43,7 +43,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <ConformanceMode>true</ConformanceMode>
       <PreprocessorDefinitions>TONE_ENGINE_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\..\audiopassthru\include;$(ProjectDir)..\..\dsp\include;$(ProjectDir)..\..\dsp;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\jamesdsp\include;$(ProjectDir)..\..\audiopassthru\include;$(ProjectDir)..\..\dsp\include;$(ProjectDir)..\..\dsp;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -74,8 +74,16 @@
   <ItemGroup>
     <ClInclude Include="include\tone.h" />
     <ClInclude Include="src\engine.h" />
+    <ClInclude Include="src\chain\biquad.h" />
+    <ClInclude Include="src\chain\blockmath.h" />
+    <ClInclude Include="src\chain\chain.h" />
+    <ClInclude Include="src\chain\jdsp_api.h" />
+    <ClInclude Include="src\jdsp_loader.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\chain\chain.cpp" />
+    <ClCompile Include="src\chain_api.cpp" />
+    <ClCompile Include="src\jdsp_loader.cpp" />
     <ClCompile Include="src\devices.cpp" />
     <ClCompile Include="src\effects.cpp" />
     <ClCompile Include="src\engine.cpp" />

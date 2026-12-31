@@ -78,7 +78,8 @@ TONE_API int32_t tone_set_balance(float db);
 TONE_API int32_t tone_set_filter_q(float multiplier);
 
 /*
- * Post-processing after the FxSound effects (runs on the audio thread).
+ * Post-processing after the FxSound effects. Kept for the current app: the limiter is the sound engine's limiter,
+ * crossfeed, spatial (stereo enhancement) and reverb are the engine's effects, and the compressor does nothing.
  * Parameters per effect:
  *   TONE_POST_REVERB      [mix 0..1, size 0..1, damping 0..1]
  *   TONE_POST_CROSSFEED   [amount 0..1]
@@ -95,6 +96,74 @@ TONE_API int32_t tone_set_filter_q(float multiplier);
 #define TONE_POST_MAX_PARAMS 6
 
 TONE_API int32_t tone_set_post_effect(int32_t effect, int32_t enabled, const float* params, int32_t count);
+
+/*
+ * The chain after the FxSound effects: preamp and balance, the filter bank, Tone's sound engine (jamesdsp.dll,
+ * next to this DLL) and the fades. All tone_chain_* functions are to be called from one control thread.
+ * They return TONE_ERR_NOT_INITIALIZED before tone_init (and, for engine functions, when there is no engine)
+ * and TONE_ERR_DSP when the engine refuses. Effect parameters and their ranges are those of tone_jdsp.h.
+ */
+#define TONE_CHAIN_ENGINE_OK 0
+#define TONE_CHAIN_ENGINE_MISSING 1       /* jamesdsp.dll could not be loaded */
+#define TONE_CHAIN_ENGINE_CREATE_FAILED 2
+
+typedef struct ToneChainStatus {
+    uint32_t generation;    /* goes up with every new engine (sample rate change): apply its settings again */
+    int32_t rate;
+    int32_t channels;
+    int32_t engine_ready;   /* an engine at the current rate exists; audio passes dry until then */
+    int32_t engine_error;   /* TONE_CHAIN_ENGINE_* */
+    int32_t invalid;        /* something produced invalid audio, which was silenced */
+    int32_t missed_blocks;  /* blocks passed dry because a settings change held the engine */
+    float load_percent;     /* share of real time the chain takes */
+    int32_t delay_frames;   /* the chain's own constant delay */
+} ToneChainStatus;
+
+TONE_API int32_t tone_chain_status(ToneChainStatus* status);
+/* Preamp with balance, in dB per channel; ramped over one block. */
+TONE_API int32_t tone_chain_set_gain(float left_db, float right_db);
+/* Biquads as b0, b1, b2, a1, a2 (five doubles each, up to 128 per side); the new set is faded in. */
+TONE_API int32_t tone_chain_set_filters(const double* left, int32_t left_count, const double* right, int32_t right_count);
+/* Fades the engine out (on) or back in around a slow change. *acked is 1 once the audio thread has let go. */
+TONE_API int32_t tone_chain_gate(int32_t on, int32_t timeout_ms, int32_t* acked);
+/* A/B comparison with the unprocessed signal, matched in loudness. */
+TONE_API int32_t tone_chain_compare(int32_t on);
+/* Linear peaks since the last call: input L, R, before the limiter L, R, output L, R. */
+TONE_API int32_t tone_chain_take_peaks(float* out6);
+/* Current limiter gain reduction in dB, 0 or negative. */
+TONE_API int32_t tone_chain_limiter_reduction(float* db);
+/* The last frames of output as interleaved stereo (at most 8192); *written gets how many. */
+TONE_API int32_t tone_chain_read_tap(float* out, int32_t frames, int32_t* written);
+
+TONE_API int32_t tone_chain_set_limiter(float threshold_db, float release_ms);
+TONE_API int32_t tone_chain_set_limiter_true_peak(int32_t enable);
+TONE_API int32_t tone_chain_set_post_gain(float gain_db);
+TONE_API int32_t tone_chain_set_graphic_eq(int32_t enable, const char* graphic_eq_utf8);
+TONE_API int32_t tone_chain_set_convolver(int32_t enable, const float* impulse_response, int32_t length,
+                                          int32_t channels, int32_t frames);
+TONE_API int32_t tone_chain_load_hrtf_blobs(const uint8_t* short_flac, size_t short_length,
+                                            const uint8_t* long_flac, size_t long_length);
+TONE_API int32_t tone_chain_set_crossfeed(int32_t enable, int32_t mode, int32_t custom_fcut, int32_t custom_feed);
+TONE_API int32_t tone_chain_set_reverb(int32_t enable, int32_t preset);
+TONE_API int32_t tone_chain_set_stereo_enhancement(int32_t enable, float level);
+TONE_API int32_t tone_chain_set_vdc(int32_t enable, const char* vdc_contents_utf8);
+TONE_API int32_t tone_chain_set_compander(int32_t enable, float time_constant, int32_t granularity,
+                                          int32_t tf_resolution, const double* bands, int32_t count);
+TONE_API int32_t tone_chain_set_vacuum_tube(int32_t enable, float level_db);
+TONE_API int32_t tone_chain_set_virtual_bass(int32_t enable, float strength, float cutoff_hz);
+TONE_API int32_t tone_chain_set_dynamic_loudness(int32_t enable, double reference_spl, double strength);
+TONE_API int32_t tone_chain_set_dynamic_loudness_volume_attenuation(double attenuation_db);
+TONE_API int32_t tone_chain_set_ear_safety(int32_t enable, int32_t auto_guard, int32_t spike_guard,
+                                           double max_spl_db, double ceiling_dba);
+TONE_API int32_t tone_chain_set_ear_safety_volume(double volume_db);
+TONE_API int32_t tone_chain_set_ear_safety_speaker_paused(int32_t paused);
+TONE_API int32_t tone_chain_get_ear_safety(float* estimated_dba, float* reduction_db);
+TONE_API int32_t tone_chain_set_liveprog(int32_t slot, int32_t enable, const char* script_utf8,
+                                         int32_t* result_code, char* error_text, int32_t error_capacity);
+TONE_API int32_t tone_chain_take_liveprog_invalid(int32_t slot, int32_t* invalid);
+TONE_API int32_t tone_chain_read_impulse_response(const char* path_utf8, int32_t target_rate, int32_t* info4,
+                                                  int32_t conv_mode, const int32_t* advanced6, float** data);
+TONE_API int32_t tone_chain_free_buffer(float* buffer);
 
 /* Output meters after the whole chain. Peaks, true peak, clipped samples and gain reduction
  * are since the previous call; loudness is momentary (400 ms) and short-term (3 s) LUFS. */

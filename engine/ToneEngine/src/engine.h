@@ -6,6 +6,7 @@
 #include <mutex>
 
 #include "DfxDsp.h"
+#include "chain/chain.h"
 
 class AudioPassthru;
 
@@ -14,7 +15,10 @@ namespace tone {
 // Post-processing hook registered with DfxDsp (post.cpp).
 DfxDspPostProcessFn PostProcessFn();
 void SetPostPower(bool on);
-
+// Creates the chain on first use. It is never destroyed: the audio thread may still be in it, and its own
+// thread must not be joined while the DLL unloads.
+void CreateChain();
+Chain* EngineChain();  // null before CreateChain
 
 // Runs a task on the engine worker thread (the thread that owns AudioPassthru
 // and its COM apartment) and waits for it. The task runs under the engine lock
