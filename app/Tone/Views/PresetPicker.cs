@@ -19,6 +19,8 @@ internal sealed class PresetPicker
     private readonly TextBlock _label = Ui.Text("");
     private readonly StackPanel _list = new() { Width = RowWide };
     private readonly Flyout _flyout;
+    private readonly ScrollViewer _scroll;
+    private readonly StackPanel _commands = new() { Width = RowWide };
 
     public Button Button { get; }
 
@@ -47,9 +49,11 @@ internal sealed class PresetPicker
         presenter.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6)));
         presenter.Setters.Add(new Setter(FrameworkElement.MaxWidthProperty, RowWide + 40));
         presenter.Setters.Add(new Setter(Control.BackgroundProperty, ToneBrushes.Get("ToneCardBrush")));
+        // only the presets scroll: the commands under them are always in sight
+        _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _list };
         _flyout = new Flyout
         {
-            Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 560, Content = _list },
+            Content = new StackPanel { Children = { _scroll, _commands } },
             Placement = FlyoutPlacementMode.BottomEdgeAlignedRight,
             FlyoutPresenterStyle = presenter,
         };
@@ -71,6 +75,8 @@ internal sealed class PresetPicker
     private void Fill()
     {
         _list.Children.Clear();
+        _commands.Children.Clear();
+        _scroll.MaxHeight = Math.Max(144, Button.XamlRoot.Size.Height - 270);
         if (SessionHost.Store != null)
         {
             var current = Presets.InUse(Live.Route.Key);
@@ -82,10 +88,10 @@ internal sealed class PresetPicker
         }
         var divider = Ui.Divider();
         divider.Margin = new Thickness(2, 6, 2, 6);
-        _list.Children.Add(divider);
-        _list.Children.Add(Command("Save as preset…", SaveAsync));
-        _list.Children.Add(Command("Import…", ImportAsync));
-        _list.Children.Add(Command("Copy to another output…", () =>
+        _commands.Children.Add(divider);
+        _commands.Children.Add(Command("Save as preset…", SaveAsync));
+        _commands.Children.Add(Command("Import…", ImportAsync));
+        _commands.Children.Add(Command("Copy to another output…", () =>
         {
             _copy(Button);
             return Task.CompletedTask;
@@ -136,6 +142,7 @@ internal sealed class PresetPicker
         {
             apply.Background = ToneBrushes.Get("ToneRaisedBrush");
         }
+        // factory presets have only Export, on the right click; the user's own also have the "..." button
         var row = new Grid { ColumnSpacing = 2 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -152,12 +159,15 @@ internal sealed class PresetPicker
             Item(menu, "Rename…", () => RenameAsync(preset));
             Item(menu, "Delete…", () => DeleteAsync(preset));
         }
-        // the "..." button and the right click (or the menu key) on the row
+        // the right click (or the menu key) on the row
         apply.ContextFlyout = menu;
-        var more = Ui.IconButton("\uE712", "More for " + preset.Name, 14);
-        more.Flyout = menu;
-        Grid.SetColumn(more, 1);
-        row.Children.Add(more);
+        if (!preset.Factory)
+        {
+            var more = Ui.IconButton("\uE712", "More for " + preset.Name, 14);
+            more.Flyout = menu;
+            Grid.SetColumn(more, 1);
+            row.Children.Add(more);
+        }
         return row;
     }
 

@@ -33,7 +33,13 @@ public sealed partial class MainWindow : Window
 
         OutputsList.ItemsSource = _outputs;
         // Even margins: the space under the shell matches the space above it, title bar included.
-        AppTitleBar.SizeChanged += (_, _) => ShellLayout.SetBottomInset(AppTitleBar.ActualHeight);
+        AppTitleBar.SizeChanged += (_, _) =>
+        {
+            ShellLayout.SetBottomInset(AppTitleBar.ActualHeight);
+            PlaceNotice();
+        };
+        SwitchNotice.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => PlaceNotice());
+        ShellLayout.DetailsToggled += PlaceNotice;
         OutputState.DevicesChanged += SyncOutputs;
         OutputState.SelectionChanged += SyncSelection;
 
@@ -575,12 +581,28 @@ public sealed partial class MainWindow : Window
         SourcesStrip.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
         Footer.Orientation = show ? Orientation.Horizontal : Orientation.Vertical;
         Footer.Margin = new Thickness(show ? 14 : 12, 0, show ? 0 : 12, 12);
-        // above the footer, which is two buttons high when folded
-        SwitchNotice.Margin = new Thickness(show ? 14 : 10, 0, 0, show ? 56 : 100);
+        PlaceNotice();
         if (!show)
         {
             RenderStrip();
         }
+    }
+
+    /// <summary>
+    /// The notice sits above the footer of the Outputs column. Folded, the column is too narrow for it: it goes to the
+    /// bottom centre of the main shell, and the page makes room so it covers nothing.
+    /// </summary>
+    private void PlaceNotice()
+    {
+        var folded = SourcesStrip.Visibility == Visibility.Visible;
+        Grid.SetColumn(SwitchNotice, folded ? 1 : 0);
+        Grid.SetColumnSpan(SwitchNotice, folded ? 1 : 2);
+        SwitchNotice.HorizontalAlignment = folded ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        // the shell ends 8 px from the window, or before the 280 px details column and its gap
+        SwitchNotice.Margin = folded
+            ? new Thickness(0, 0, ShellLayout.DetailsCollapsed ? 8 : 296, ShellLayout.BottomInset + 16)
+            : new Thickness(14, 0, 0, 56);
+        ShellLayout.SetNoticeSpace(folded && SwitchNotice.Visibility == Visibility.Visible ? 64 : 0);
     }
 
     private void RenderStrip()

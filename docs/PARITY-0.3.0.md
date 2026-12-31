@@ -117,7 +117,7 @@ slow leak on Windows. The soak runs the chain in the test program, not in Tone.e
 
 ## Known and left as it was
 
-At 1100x700 the "Switched to ... Undo" notice lies over part of the effect cards for the 10 seconds it shows.
+At 1100x700 the "Switched to ... Undo" notice lies at the bottom of the main panel while it shows, and the page makes room for it.
 
 
 The local API (127.0.0.1:47820) answers with `Access-Control-Allow-Origin: *` and takes commands without

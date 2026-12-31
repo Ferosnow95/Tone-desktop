@@ -30,6 +30,17 @@ public sealed partial class ShellLayout : UserControl
 
     private static event Action? LayoutChanged;
 
+    public static event Action? DetailsToggled;
+
+    private static double s_noticeSpace;
+
+    /// <summary>Room left free under every page's content while a notice lies there, so nothing is hidden by it.</summary>
+    public static void SetNoticeSpace(double value)
+    {
+        s_noticeSpace = value;
+        LayoutChanged?.Invoke();
+    }
+
     public static void SetBottomInset(double value)
     {
         BottomInset = Math.Max(8, value);
@@ -51,6 +62,7 @@ public sealed partial class ShellLayout : UserControl
     {
         DetailsCollapsed = !DetailsCollapsed;
         LayoutChanged?.Invoke();
+        DetailsToggled?.Invoke();
     }
 
     private void ApplyLayout()
@@ -60,6 +72,7 @@ public sealed partial class ShellLayout : UserControl
         ExpandDetails.Visibility = DetailsCollapsed ? Visibility.Visible : Visibility.Collapsed;
         Root.ColumnSpacing = DetailsCollapsed ? 0 : 8;
         Root.Padding = new Thickness(0, 0, 8, BottomInset);
+        MainPresenter.Margin = new Thickness(0, 0, 0, s_noticeSpace);
     }
 
     public string Title

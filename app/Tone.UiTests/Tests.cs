@@ -567,7 +567,19 @@ internal static class Tests
     {
         // the demo has just switched outputs
         Check(a.TryNamed("Show sources", ControlType.Button) != null, "the Outputs column is not folded");
-        a.Named("Undo", ControlType.Button);
+        // the notice lies under the page, over nothing
+        var undo = a.Id("UndoButton").BoundingRectangle;
+        var notice = System.Drawing.Rectangle.Union(undo, a.Id("SwitchText").BoundingRectangle);
+        notice.Inflate(13, 9);
+        foreach (var (what, element) in new (string, AutomationElement)[]
+        {
+            ("header", a.Id("preset")), ("header", a.Named("This output", ControlType.Group)),
+            ("graph toolbar", a.Named("Curve", ControlType.Group)), ("graph toolbar", a.Id("original")),
+            ("group row", a.Named("Effect group", ControlType.Group)), ("group row", a.Id("group-on")),
+        })
+            Check(!notice.IntersectsWith(element.BoundingRectangle), $"the notice {notice} covers the {what}: {element.BoundingRectangle}");
+        var window = a.Window.BoundingRectangle;
+        Check(notice.Bottom <= window.Bottom && notice.Top > window.Top + window.Height / 2, $"the notice is not at the bottom: {notice} in {window}");
         a.Press("Show sources");
         a.Named("Outputs", ControlType.List);
         a.Named("Hide sources", ControlType.Button);

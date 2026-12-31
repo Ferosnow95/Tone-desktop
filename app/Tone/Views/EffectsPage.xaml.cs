@@ -195,8 +195,8 @@ public sealed partial class EffectsPage : Page, IEngineAware
             Grid.SetRow(_original, second ? 1 : 0);
             Grid.SetRow(look, second ? 1 : 0);
             Grid.SetColumnSpan(depthRow, second ? 3 : 1);
-            // shapes, gaps and buttons take about 490; the label and value need another 90 beside a usable slider
-            var beside = second ? tools - 280 : tools - 490;
+            // shapes, gaps and buttons take about 470; the label and value need another 90 beside a usable slider
+            var beside = second ? tools - 260 : tools - 470;
             depthLabel.Visibility = _depthValue.Visibility = beside >= 180 ? Visibility.Visible : Visibility.Collapsed;
             depthRow.Visibility = beside >= 60 ? Visibility.Visible : Visibility.Collapsed;
 
