@@ -54,15 +54,12 @@ jobs:
           python engine/jamesdsp/build.py --tests
 
       - name: Logic tests
-        if: false
         run: dotnet test app/Tone.Core.Tests/Tone.Core.Tests.csproj -c Release
 
       - name: Engine checks
-        if: false
         run: python engine/tests/run_dsp_tests.py
 
       - name: Chain checks and DfxDsp null test
-        if: false
         shell: pwsh
         run: |
           $libs = (Get-ChildItem -Recurse -Include DfxDsp.lib, audiopassthru.lib | ForEach-Object FullName) -join ';'
@@ -96,7 +93,6 @@ jobs:
 
       # Xbox Game Bar widget (UWP), signed with a throwaway certificate the installer trusts.
       - name: Build Game Bar widget
-        if: false
         id: widget
         continue-on-error: true
         shell: pwsh
@@ -152,7 +148,7 @@ jobs:
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           Remove-Item (Join-Path $env:LOCALAPPDATA 'Tone') -Recurse -Force -ErrorAction SilentlyContinue
-          dotnet run --project app/Tone.UiTests -c Release -- publish/Tone/Tone.exe ui-results cards mini
+          dotnet run --project app/Tone.UiTests -c Release -- publish/Tone/Tone.exe ui-results
           exit $LASTEXITCODE
 
       - uses: actions/upload-artifact@v7
@@ -164,7 +160,6 @@ jobs:
 
       # Every page and dialog with fixed data, at the two window sizes the layout is checked at.
       - name: Screenshots
-        if: false
         shell: pwsh
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
@@ -203,7 +198,6 @@ jobs:
           if-no-files-found: ignore
 
       - name: Build installer
-        if: false
         shell: pwsh
         run: |
           choco install innosetup --no-progress -y
@@ -214,7 +208,6 @@ jobs:
 
       # Install 0.2.1 from its release, give it settings, update over it, run it, uninstall.
       - name: Install and update checks
-        if: false
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -226,6 +219,14 @@ jobs:
           name: install-logs
           path: install-logs/**
           if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Tone-Setup
+          path: |
+            publish/setup/*.exe
+            publish/setup/*.zip
+          if-no-files-found: error
 
   # The sound chain in real time for half an hour, with and without the multiband compander. Asked for by hand, or
   # by a commit on parity-check that says "run the soak".
