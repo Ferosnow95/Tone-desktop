@@ -31,6 +31,13 @@ internal static class Log
         }
     }
 
+    /// <summary>Something the user asked for did not happen: logged, and listed in the event log on Monitor.</summary>
+    public static void Failure(string what, Exception ex)
+    {
+        Error(what, ex);
+        Core.ReassertLog.Add("error", null, null, what + " failed", ex.Message);
+    }
+
     public static void Info(string message) => Write("[app] " + message);
 
     public static void Error(string context, Exception ex) => Write($"[app] ERROR {context}: {ex}");

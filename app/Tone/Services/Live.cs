@@ -151,7 +151,7 @@ public static class Live
         }
         catch (Exception ex)
         {
-            Log.Error("Save profile", ex);
+            Log.Failure("Saving the settings", ex);
         }
     }
 
@@ -215,7 +215,7 @@ public static class Live
         }
         catch (Exception ex)
         {
-            Log.Error("Save interface settings", ex);
+            Log.Failure("Saving the interface settings", ex);
         }
         UiChanged?.Invoke();
     }

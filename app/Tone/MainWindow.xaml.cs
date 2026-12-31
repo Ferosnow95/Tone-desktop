@@ -250,6 +250,10 @@ public sealed partial class MainWindow : Window
                     {
                         session.DoseReminder += percent => DispatcherQueue.TryEnqueue(() => RemindDose(percent));
                     }
+                    else
+                    {
+                        ShowBar("Effects are not running", "The effect engine could not be started. See tone.log.", InfoBarSeverity.Warning, null);
+                    }
                     PowerChanged += () => SessionHost.Session?.SetPower(Settings.Current.Power);
                     LocalApi.Start(DispatcherQueue);
                     SyncOutputs();
@@ -333,7 +337,11 @@ public sealed partial class MainWindow : Window
         var info = await Updater.CheckAsync();
         if (info == null)
         {
-            if (userAsked)
+            if (userAsked && Updater.CheckError is { } error)
+            {
+                ShowBar("Could not check for updates", error, InfoBarSeverity.Warning, null);
+            }
+            else if (userAsked)
             {
                 ShowBar("Tone is up to date", $"Version {Updater.DisplayVersion}.", InfoBarSeverity.Success, null);
             }
@@ -650,7 +658,7 @@ public sealed partial class MainWindow : Window
                 }
                 catch (ToneEngineException ex)
                 {
-                    Log.Error("Select output after reorder", ex);
+                    Log.Failure("Select output after reorder", ex);
                 }
                 OutputState.Refresh();
             }

@@ -180,7 +180,7 @@ public static class OutputState
         }
         catch (Exception ex)
         {
-            Log.Error("Reorder outputs", ex);
+            Log.Failure("Reorder outputs", ex);
         }
     }
 
@@ -190,6 +190,9 @@ public static class OutputState
         bool wasActive = Endpoints.SameId(id, ActiveId ?? "");
         if (!Endpoints.SetEnabled(id, enabled))
         {
+            Core.ReassertLog.Add("error", null, null, $"Windows would not {(enabled ? "enable" : "disable")} the device");
+            // puts its switch back to what the device really is
+            DevicesChanged?.Invoke();
             return;
         }
         try
@@ -205,7 +208,7 @@ public static class OutputState
         }
         catch (Exception ex)
         {
-            Log.Error("Enable output", ex);
+            Log.Failure("Enable output", ex);
         }
         changed0 = true;
         Refresh();
@@ -224,7 +227,7 @@ public static class OutputState
         }
         catch (Exception ex)
         {
-            Log.Error("Exclude output", ex);
+            Log.Failure("Exclude output", ex);
         }
     }
 
@@ -237,7 +240,7 @@ public static class OutputState
         }
         catch (Exception ex)
         {
-            Log.Error("Set output", ex);
+            Log.Failure("Set output", ex);
         }
     }
 
@@ -251,7 +254,7 @@ public static class OutputState
         }
         catch (Exception ex)
         {
-            Log.Error("Forget output", ex);
+            Log.Failure("Forget output", ex);
         }
     }
 

@@ -52,7 +52,7 @@ public sealed partial class QuickPanel : UserControl
             }
             catch (Exception ex)
             {
-                Diagnostics.Log.Error("Apply preset", ex);
+                Diagnostics.Log.Failure("Apply preset", ex);
             }
         };
 

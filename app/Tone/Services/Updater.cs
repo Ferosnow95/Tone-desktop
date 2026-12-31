@@ -61,8 +61,12 @@ public static class Updater
         }
     }
 
+    /// <summary>Why the last check could not be made; null when it was.</summary>
+    public static string? CheckError { get; private set; }
+
     public static async Task<UpdateInfo?> CheckAsync()
     {
+        CheckError = null;
         try
         {
             using var doc = JsonDocument.Parse(await s_http.GetStringAsync(LatestUrl));
@@ -95,11 +99,13 @@ public static class Updater
         {
             // offline or rate limited: nothing is wrong with Tone, and the next start asks again
             Log.Info("Update check could not reach GitHub: " + ex.Message);
+            CheckError = ex.Message;
             return null;
         }
         catch (Exception ex)
         {
             Log.Error("Update check", ex);
+            CheckError = ex.Message;
             return null;
         }
     }
@@ -205,7 +211,7 @@ public static class Startup
         }
         catch (Exception ex)
         {
-            Log.Error("Start with Windows", ex);
+            Log.Failure("Start with Windows", ex);
         }
     }
 }

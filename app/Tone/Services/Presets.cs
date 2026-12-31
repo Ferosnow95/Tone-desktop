@@ -138,7 +138,7 @@ public static class Presets
         }
         catch (Exception ex)
         {
-            Log.Error("Next preset", ex);
+            Log.Failure("Next preset", ex);
         }
     }
 

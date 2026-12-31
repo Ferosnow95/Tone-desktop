@@ -83,7 +83,7 @@ public static class Settings
         }
         catch (Exception ex)
         {
-            Log.Error("Save settings", ex);
+            Log.Failure("Saving the app settings", ex);
         }
     }
 }
