@@ -2,7 +2,7 @@ name: Windows build
 
 on:
   push:
-    branches: [tone]
+    branches: [tone, parity]
     tags: ['v*']
   workflow_dispatch:
 
@@ -28,6 +28,7 @@ jobs:
         shell: pwsh
         run: |
           if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart('v') }
+          elseif ("${{ github.ref_name }}" -eq "parity") { $v = "0.3.0.${{ github.run_number }}" }
           else { $v = "0.1.${{ github.run_number }}" }
           "value=$v" >> $env:GITHUB_OUTPUT
 
@@ -37,6 +38,29 @@ jobs:
           msbuild engine/ToneEngine.sln /m /restore:false
           /p:Configuration=Release /p:Platform=x64
           /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0
+
+      # Tone's sound engine, and the checks of it and of the chain around it.
+      - name: Build jamesdsp.dll
+        run: |
+          python -m pip install ziglang==0.17.1
+          python engine/jamesdsp/build.py --tests
+
+      - name: Engine checks
+        run: python engine/tests/run_dsp_tests.py
+
+      - name: Chain checks and DfxDsp null test
+        shell: pwsh
+        run: |
+          $libs = (Get-ChildItem -Recurse -Include DfxDsp.lib, audiopassthru.lib | ForEach-Object FullName) -join ';'
+          cmake -S engine/tests -B build/tests -A x64 "-DDFXDSP_LIB=$libs"
+          cmake --build build/tests --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item build/jamesdsp/jamesdsp.dll build/tests/Release/
+          & build/tests/Release/chain_test.exe engine/jamesdsp/assets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & build/tests/Release/null_test.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item build/jamesdsp/jamesdsp.dll build/engine/x64/Release/
 
       - name: Build app (x64 Release)
         run: dotnet build app/Tone/Tone.csproj -c Release -p:Platform=x64 -p:Version=${{ steps.version.outputs.value }}
@@ -67,6 +91,10 @@ jobs:
         run: |
           dotnet publish app/Tone/Tone.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -p:Version=${{ steps.version.outputs.value }} -o publish/Tone
           Copy-Item build/engine/x64/Release/ToneEngine.dll publish/Tone/ -Force
+          Copy-Item build/jamesdsp/jamesdsp.dll publish/Tone/ -Force
+          New-Item -ItemType Directory -Force publish/Tone/Licenses | Out-Null
+          Copy-Item engine/jamesdsp/licenses/* publish/Tone/Licenses/ -Force
+          Copy-Item engine/jamesdsp/src/libjamesdsp/Main/LICENSE publish/Tone/Licenses/JamesDSP-LICENSE.txt -Force
           # Audio driver (FxSound Audio Enhancer) and its install script, used by the installer
           # and by the portable build's "Install audio driver" bar.
           New-Item -ItemType Directory -Force publish/Tone/Driver/Drivers/x64, publish/Tone/Driver/Apps | Out-Null
