@@ -45,7 +45,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
     private bool _narrowGroup;
     private int _columns = 3;
 
-    private sealed record CardView(Effect Effect, Border Border, TextBlock Value, TextBlock Trouble, ToneToggle? Toggle);
+    private sealed record CardView(Effect Effect, Border Border, TextBlock Title, TextBlock Value, TextBlock Trouble, ToneToggle? Toggle);
 
     public EffectsPage()
     {
@@ -372,7 +372,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
             border.MinHeight = 66;
             border.Padding = new Thickness(14, 10, 12, 10);
             border.Tapped += (_, _) => Select(effect);
-            _views.Add(new CardView(effect, border, value, trouble, toggle));
+            _views.Add(new CardView(effect, border, title, value, trouble, toggle));
         }
         Arrange();
     }
@@ -499,7 +499,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
             {
                 v.Toggle.Opacity = _master.IsOn ? 1 : 0.5;
             }
-            ((TextBlock)((StackPanel)v.Value.Parent).Children[0]).Foreground = ToneBrushes.Get(_master.IsOn ? "ToneTextBrush" : "ToneLabelBrush");
+            v.Title.Foreground = ToneBrushes.Get(_master.IsOn ? "ToneTextBrush" : "ToneLabelBrush");
         }
         _detailSwitch.IsOn = current.IsOn?.Invoke() ?? true;
         var why = (current.IsOn?.Invoke() ?? true) ? current.Trouble?.Invoke() : null;
