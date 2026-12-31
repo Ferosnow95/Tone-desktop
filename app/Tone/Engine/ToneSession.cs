@@ -148,7 +148,7 @@ public sealed class ToneSession : IDisposable
             p.Fx.LiveProg.Slots().Values.Distinct().Select(id => (id, text: _repo.ScriptText(id))).Where(x => x.text != null)
                 .ToDictionary(x => x.id, x => x.text!),
             cls == DeviceClass.Speaker);
-        _engine.Apply(fs => CapturePlan.Build(p, EffectPlan.Build(p, cls: cls, routeKey: route.Key, autoEq: autoEq, ddc: ddc), env, fs, _status));
+        _engine.Apply(fs => CapturePlan.Build(p, EffectPlan.Build(p, cls: cls, routeKey: route.Key, autoEq: autoEq, ddc: ddc, additive: true), env, fs, _status));
     }
 
     private void Tick(long now)
@@ -175,7 +175,7 @@ public sealed class ToneSession : IDisposable
             var (dba, safetyReduction) = _engine.SafetyLevel();
             var p = _profile;
             var stages = PipelineStages.Build(p, _power, true, _store.AutoEqFor(_route) != null && _cls == DeviceClass.Headphones,
-                _store.DdcFor(_route)?.Data ?? p.Tone.Ddc, _repo.HearingFor(_route.Key) != null, _cls == DeviceClass.Speaker);
+                _store.DdcFor(_route)?.Data ?? p.Tone.Ddc, _repo.HearingFor(_route.Key) != null, _cls == DeviceClass.Speaker, additive: true);
             State = new SessionState(_route with { Cls = _cls }, p, info, meters, reduction, _repo.Dose, dba, safetyReduction,
                 SpectrumWanted ? Bands(info.Rate) : [], stages, _engine.SessionNote, _engine.ConvolverError, _engine.Failed);
             Updated?.Invoke(State);
@@ -232,7 +232,7 @@ public sealed class ToneSession : IDisposable
             Post(() => { try { a(); done.SetResult(); } catch (Exception e) { done.SetException(e); } });
             return done.Task;
         }
-        void Use(Profile p) => _engine.Apply(fs => CapturePlan.Build(p, EffectPlan.Build(p), new FxEnv(), fs, _status));
+        void Use(Profile p) => _engine.Apply(fs => CapturePlan.Build(p, EffectPlan.Build(p, additive: true), new FxEnv(), fs, _status));
         async Task<(double Db, double Hz, int Count)?> Measure()
         {
             await Task.Delay(settleMs).ConfigureAwait(false);

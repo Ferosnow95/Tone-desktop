@@ -23,7 +23,8 @@ public sealed partial class EffectsPage : Page, IEngineAware
     private static readonly string[] s_selected = ["bass", "reverb", "preamp"];
 
     private readonly SegmentedControl _scope = new() { Segments = "Custom,Link to Global" };
-    private readonly Button _copy = Ui.Secondary("Copy to…");
+    private readonly PresetPicker _presets;
+    private readonly MenuFlyout _copyMenu = new();
     private readonly CurveGraph _graph = new() { Height = 250 };
     private readonly SegmentedControl _shape = new() { Segments = string.Join(",", Enum.GetValues<EqShape>().Select(s => s.Label())) };
     private readonly ToneSlider _depth = new() { Minimum = 0, Maximum = 100, StepFrequency = 1, MaxWidth = 120 };
@@ -47,7 +48,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
     private bool _narrowGroup;
     private int _columns = 3;
 
-    private sealed record CardView(Effect Effect, Border Border, TextBlock Title, TextBlock Value, TextBlock Trouble, ToneToggle? Toggle);
+    private sealed record CardView(Effect Effect, Border Border, TextBlock Title, TextBlock Value, ToneToggle? Toggle);
 
     public EffectsPage()
     {
@@ -56,6 +57,11 @@ public sealed partial class EffectsPage : Page, IEngineAware
         AutomationProperties.SetAutomationId(_detailScroll, "details");
         AutomationProperties.SetName(_detailScroll, "Effect settings");
         AutomationProperties.SetAutomationId(_detailSwitch, "detail-on");
+        _presets = new PresetPicker(at =>
+        {
+            BuildCopyMenu(_copyMenu);
+            _copyMenu.ShowAt(at);
+        });
         Build();
         Loaded += (_, _) =>
         {
@@ -77,10 +83,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
     {
         AutomationProperties.SetName(_scope, "This output");
         _scope.SelectionChanged += (_, _) => Live.SetLinked(_scope.SelectedIndex == 1);
-        var menu = new MenuFlyout();
-        menu.Opening += (_, _) => BuildCopyMenu(menu);
-        _copy.Flyout = menu;
-        Shell.HeaderControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _scope, _copy } };
+        Shell.HeaderControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _scope, _presets.Button } };
 
         AutomationProperties.SetName(_shape, "Curve");
         AutomationProperties.SetAutomationId(_original, "original");
@@ -89,7 +92,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
         _depth.ValueChanged += (_, e) =>
         {
             var d = (int)e.NewValue;
-            Live.Edit(p => p with { Tone = p.Tone with { Depth = d, Shape = p.Tone.Base, Gains = EqMath.ShapeGains(p.Tone.Base, d) } }, false);
+            Live.Edit(p => p with { Tone = p.Tone.WithDepth(d) }, false);
         };
 
         _original.AddHandler(PointerPressedEvent, new PointerEventHandler((_, e) =>
@@ -109,18 +112,9 @@ public sealed partial class EffectsPage : Page, IEngineAware
         _graph.BandPicked += () => Rebuild();
         _graph.TabStep += by => SelectGroup((s_group + by + Effects.Groups.Length) % Effects.Groups.Length);
 
-        var look = new Button
-        {
-            Content = new FontIcon { Glyph = "\uE9E9", FontSize = 14 },
-            Width = 32,
-            Height = 32,
-            Padding = new Thickness(0),
-            Background = ToneBrushes.Get("ToneTransparentBrush"),
-            BorderThickness = new Thickness(0),
-            Flyout = new Flyout { Content = GraphOptions.Build(250) },
-        };
-        AutomationProperties.SetName(look, "Graph and spectrum");
-        ToolTipService.SetToolTip(look, "Graph and spectrum");
+        var look = Ui.IconButton("\uE9E9", "Graph and spectrum", 14);
+        look.Flyout = new Flyout { Content = GraphOptions.Build(250) };
+        AutomationProperties.SetAutomationId(_graph, "graph");
 
         // the slider takes what is left between the shapes and the buttons, so it gives way before they do
         var depthRow = new Grid { ColumnSpacing = 8 };
@@ -184,7 +178,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
         var main = new StackPanel { Spacing = 14, Padding = new Thickness(0, 0, 12, 0), Children = { graphCard, groupRow, _cards } };
         _cards.SizeChanged += (_, e) =>
         {
-            var columns = e.NewSize.Width < 560 ? 2 : 3;
+            var columns = e.NewSize.Width < 600 ? 2 : 3;
             if (columns != _columns)
             {
                 _columns = columns;
@@ -197,18 +191,18 @@ public sealed partial class EffectsPage : Page, IEngineAware
         {
             var width = e.NewSize.Width - main.Padding.Right;
             var tools = width - 30;
-            var second = tools < 480;
+            var second = tools < 500;
             Grid.SetRow(_original, second ? 1 : 0);
             Grid.SetRow(look, second ? 1 : 0);
             Grid.SetColumnSpan(depthRow, second ? 3 : 1);
-            // shapes, gaps and buttons take about 470; the label and value need another 90 beside a usable slider
-            var beside = second ? tools - 260 : tools - 470;
+            // shapes, gaps and buttons take about 490; the label and value need another 90 beside a usable slider
+            var beside = second ? tools - 280 : tools - 490;
             depthLabel.Visibility = _depthValue.Visibility = beside >= 180 ? Visibility.Visible : Visibility.Collapsed;
             depthRow.Visibility = beside >= 60 ? Visibility.Visible : Visibility.Collapsed;
 
             // the button and the group switch stay whole: the text goes first, then the button moves down
-            var wrap = width < 540;
-            _narrowGroup = width < 660;
+            var wrap = width < 560;
+            _narrowGroup = width < 680;
             Grid.SetRow(_preamp, wrap ? 1 : 0);
             Grid.SetColumn(_preamp, wrap ? 0 : 2);
             UpdatePreamp();
@@ -284,9 +278,15 @@ public sealed partial class EffectsPage : Page, IEngineAware
         menu.Items.Add(all);
     }
 
-    internal void ShowCopyMenu() => _copy.Flyout.ShowAt(_copy);
+    internal void ShowCopyMenu()
+    {
+        BuildCopyMenu(_copyMenu);
+        _copyMenu.ShowAt(_presets.Button);
+    }
 
-    /// <summary>Opens a card from elsewhere (the pipeline on Monitor).</summary>
+    internal void ShowPresets() => _presets.Show();
+
+    /// <summary>Opens a card from elsewhere (the pipeline in Settings).</summary>
     public static void Open(int group, string card)
     {
         s_group = group;
@@ -348,25 +348,31 @@ public sealed partial class EffectsPage : Page, IEngineAware
             title.Foreground = ToneBrushes.Get("ToneTextBrush");
             title.FontSize = 14;
             title.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
-            title.TextWrapping = TextWrapping.Wrap;
+            AutomationProperties.SetAutomationId(title, "title:" + effect.Id);
             var value = Ui.Label("");
-            var trouble = Ui.Label("");
-            trouble.Foreground = ToneBrushes.Get("ToneWarningBrush");
-            trouble.TextWrapping = TextWrapping.Wrap;
-            trouble.MaxLines = 2;
-            var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { title, value, trouble } };
-            var open = Form.RowButton(texts, () => Select(effect), effect.Title);
+            value.HorizontalAlignment = HorizontalAlignment.Right;
+            value.VerticalAlignment = VerticalAlignment.Center;
+            value.FontWeight = Microsoft.UI.Text.FontWeights.Normal;
+            Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(value, FontNumeralAlignment.Tabular);
+            var texts = new Grid { ColumnSpacing = 8 };
+            texts.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            texts.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var room = new Grid { Children = { value } };
+            // with hardly any room the value goes, so that the title is not cut for it
+            room.SizeChanged += (_, e) => value.Opacity = e.NewSize.Width < 36 ? 0 : 1;
+            Place(texts, title, 0);
+            Place(texts, room, 1);
+            var open = Form.CardButton(texts, () => Select(effect), effect.Title);
             AutomationProperties.SetAutomationId(open, "card:" + effect.Id);
-            open.Padding = new Thickness(0);
-            open.VerticalAlignment = VerticalAlignment.Stretch;
+            open.Padding = new Thickness(14, 0, effect.Set == null ? 14 : 54, 0);
             ToneToggle? toggle = null;
-            var content = new Grid { ColumnSpacing = 8 };
-            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var content = new Grid();
+            var border = Ui.Card(content, 0);
+            content.Children.Add(Form.Wash(border));
             content.Children.Add(open);
             if (effect.Set is { } set)
             {
-                toggle = new ToneToggle { VerticalAlignment = VerticalAlignment.Center };
+                toggle = new ToneToggle { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 12, 0) };
                 AutomationProperties.SetName(toggle, effect.Title);
                 AutomationProperties.SetAutomationId(toggle, "on:" + effect.Id);
                 toggle.Toggled += (_, _) =>
@@ -374,14 +380,11 @@ public sealed partial class EffectsPage : Page, IEngineAware
                     s_selected[s_group] = effect.Id;
                     set(toggle.IsOn);
                 };
-                Grid.SetColumn(toggle, 1);
                 content.Children.Add(toggle);
             }
-            var border = Ui.Card(content, 12);
-            border.MinHeight = 66;
-            border.Padding = new Thickness(14, 10, 12, 10);
+            border.Height = 60;
             border.Tapped += (_, _) => Select(effect);
-            _views.Add(new CardView(effect, border, title, value, trouble, toggle));
+            _views.Add(new CardView(effect, border, title, value, toggle));
         }
         Arrange();
     }
@@ -479,14 +482,18 @@ public sealed partial class EffectsPage : Page, IEngineAware
     private void Update()
     {
         var p = Live.Profile;
-        Shell.Qualifier = OutputState.Selected is { } d ? OutputState.ShortName(d) : "";
+        Shell.Title = OutputState.Selected is { } d ? OutputState.ShortName(d) : "Global";
+        _presets.Update();
         _scope.SelectedIndex = Live.Linked ? 1 : 0;
         _shape.SelectedIndex = (int)p.Tone.Shape;
-        if ((int)_depth.Value != p.Tone.Depth)
+        var depth = p.Tone.ShownDepth;
+        if ((int)_depth.Value != depth)
         {
-            _depth.Value = p.Tone.Depth;
+            _depth.Value = depth;
         }
-        _depthValue.Text = p.Tone.Depth + "%";
+        _depthValue.Text = depth + "%";
+        // nothing to scale on a flat curve: the slider says so instead of doing nothing
+        _depth.IsEnabled = p.Tone.HasDepth && p.Switches.EqOn;
         // Tone and Dynamics share one switch, as on the phone
         var master = s_group == 1 ? 1 : 0;
         _masterLabel.Text = Presets.Masters[master];
@@ -500,12 +507,11 @@ public sealed partial class EffectsPage : Page, IEngineAware
             {
                 v.Toggle.IsOn = on;
             }
-            var text = on ? v.Effect.Value?.Invoke() : null;
-            v.Value.Text = text ?? "";
-            v.Value.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+            // trouble takes the value's place; all of it is in the details and the tooltip
             var trouble = on ? v.Effect.Trouble?.Invoke() : null;
-            v.Trouble.Text = trouble ?? "";
-            v.Trouble.Visibility = trouble == null ? Visibility.Collapsed : Visibility.Visible;
+            v.Value.Text = trouble ?? (on ? v.Effect.Value?.Invoke() : null) ?? "";
+            v.Value.Foreground = ToneBrushes.Get(trouble != null ? "ToneWarningBrush" : "ToneLabelBrush");
+            ToolTipService.SetToolTip(v.Border, trouble);
             var selected = v.Effect.Id == current.Id;
             v.Border.Background = ToneBrushes.Get(selected ? "ToneSelectedBrush" : "ToneCardBrush");
             v.Border.BorderBrush = ToneBrushes.Get(selected ? "ToneSelectedBorderBrush" : "ToneCardBorderBrush");

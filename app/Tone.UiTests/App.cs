@@ -101,10 +101,26 @@ internal sealed class App : IDisposable
     /// <summary>A segment of a segmented control: the control is a named group of toggle buttons.</summary>
     public void Segment(string group, string label) => Toggle(Named(label, scope: Named(group, ControlType.Group)));
 
-    /// <summary>A rail item.</summary>
-    public void Go(string section)
+    /// <summary>Settings and back again.</summary>
+    public void OpenSettings()
     {
-        Toggle(Wait(() => Window.FindAllDescendants(c => c.ByName(section)).FirstOrDefault(IsToggle), "no rail item " + section));
+        Press("Settings");
+        Named("Back", ControlType.Button);
+        Thread.Sleep(700);
+    }
+
+    public void Back()
+    {
+        Press("Back");
+        Id("card:bass");
+        Thread.Sleep(700);
+    }
+
+    /// <summary>Opens a closed part of Settings.</summary>
+    public void Expand(string name)
+    {
+        var section = Wait(() => Window.FindAllDescendants(c => c.ByName(name)).FirstOrDefault(e => e.Patterns.ExpandCollapse.IsSupported), "no section " + name);
+        section.Patterns.ExpandCollapse.Pattern.Expand();
         Thread.Sleep(700);
     }
 

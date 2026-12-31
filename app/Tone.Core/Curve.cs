@@ -30,10 +30,11 @@ public static class CurveModel
     }
 
     public static float HfDamp(int roomHfMb) => Math.Clamp(-roomHfMb / 4000f, 0f, 1f);
-    public static float Halo(ReverbParams p)
+    public static float Halo(ReverbParams p) => Halo(p.ReverbMb, p.DecayMs);
+    public static float Halo(int reverbMb, int decayMs)
     {
-        var wet = Math.Clamp((p.ReverbMb + 6000) / 6000f, 0f, 1f);
-        var decay = Math.Clamp((p.DecayMs - 300) / 6700f, 0f, 1f);
+        var wet = Math.Clamp((reverbMb + 6000) / 6000f, 0f, 1f);
+        var decay = Math.Clamp((decayMs - 300) / 6700f, 0f, 1f);
         return wet * (0.4f + 0.6f * decay);
     }
     /// <summary>Peak absolute value, to pick the vertical scale.</summary>

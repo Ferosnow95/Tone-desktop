@@ -1,19 +1,18 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Tone.Controls;
 using Tone.Core;
-using Grid = Microsoft.UI.Xaml.Controls.Grid;
 using Tone.Diagnostics;
 using Tone.Engine;
 using Tone.Services;
 using Microsoft.Windows.Storage.Pickers;
+using Grid = Microsoft.UI.Xaml.Controls.Grid;
 
 namespace Tone.Views;
 
-/// <summary>Meters, the visualizer, what the sound passes through, the event log and the self-check.</summary>
-public sealed partial class MonitorPage : Page, IEngineAware
+/// <summary>The end of Settings: the self-check, the event log, what the sound passes through and the meters, all closed to begin with.</summary>
+internal sealed class DiagnosticsSection
 {
     private static readonly string[] MeterNames = ["Input", "Before limiter", "Output"];
     private readonly ProgressBar[] _meters = new ProgressBar[6];
@@ -21,31 +20,57 @@ public sealed partial class MonitorPage : Page, IEngineAware
     private readonly TextBlock _limiter = Ui.Value("—");
     private readonly TextBlock _missed = Ui.Value("0");
     private readonly TextBlock _clip = Ui.Value("No");
-    private readonly ToneToggle _vizOn = new();
-    private readonly Visualizer _viz = new() { Height = 220 };
     private readonly StackPanel _pipeline = new() { Spacing = 2 };
     private readonly StackPanel _log = new() { Spacing = 4 };
     private readonly StackPanel _check = new() { Spacing = 6 };
     private readonly Button _run = Ui.Secondary("Run self-check");
-    private readonly StackPanel _details = new() { Spacing = 14, Padding = new Thickness(6, 12, 8, 16) };
+    private readonly List<Expander> _sections = [];
 
-    public MonitorPage()
+    public StackPanel Panel { get; } = new() { Spacing = 6 };
+
+    public DiagnosticsSection()
     {
-        InitializeComponent();
         Build();
-        Loaded += (_, _) =>
+        Panel.Loaded += (_, _) =>
         {
             Live.StateChanged += UpdateMeters;
             Live.Changed += OnChanged;
             ReassertLog.Changed += OnLog;
             Refresh();
         };
-        Unloaded += (_, _) =>
+        Panel.Unloaded += (_, _) =>
         {
             Live.StateChanged -= UpdateMeters;
             Live.Changed -= OnChanged;
             ReassertLog.Changed -= OnLog;
         };
+    }
+
+    public void Expand()
+    {
+        foreach (var s in _sections)
+        {
+            s.IsExpanded = true;
+        }
+    }
+
+    private void Section(string name, params UIElement[] content)
+    {
+        var body = new StackPanel { Spacing = 10 };
+        foreach (var c in content)
+        {
+            body.Children.Add(c);
+        }
+        var e = new Expander
+        {
+            Header = name,
+            Content = body,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        };
+        AutomationProperties.SetName(e, name);
+        _sections.Add(e);
+        Panel.Children.Add(e);
     }
 
     private void Build()
@@ -83,37 +108,22 @@ public sealed partial class MonitorPage : Page, IEngineAware
             numbers.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Ui.Label(label), value } });
         }
         meters.Children.Add(numbers);
-        var reset = Ui.Secondary("Reset", (_, _) => Live.ResetMeters());
 
-        AutomationProperties.SetName(_vizOn, "Visualizer");
-        _vizOn.Toggled += (_, _) =>
-        {
-            Settings.Current.Visualizer = _vizOn.IsOn;
-            Settings.Save();
-            Refresh();
-        };
+        var reset = Ui.Secondary("Reset", (_, _) => Live.ResetMeters());
+        reset.HorizontalAlignment = HorizontalAlignment.Left;
+        meters.Children.Add(reset);
 
         var export = Ui.Secondary("Export", async (_, _) => await Export());
         var clear = Ui.Secondary("Clear", (_, _) => ReassertLog.Clear());
         _run.Click += async (_, _) => await SelfCheck();
 
         var logButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { export, clear } };
-        var main = new StackPanel
-        {
-            Spacing = 12,
-            Padding = new Thickness(0, 0, 12, 0),
-            Children =
-            {
-                Ui.TitledCard("Meters", meters, reset),
-                Ui.TitledCard("Pipeline", _pipeline),
-                Ui.TitledCard("Visualizer", _viz, _vizOn),
-                Ui.TitledCard("Event log", _log, logButtons),
-                Ui.TitledCard("Self-check", _check, _run),
-            },
-        };
         _check.Children.Add(Note("Play something, then run it: each main effect is compared on and off."));
-        Shell.MainContent = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = main };
-        Shell.DetailsContent = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _details };
+        _run.HorizontalAlignment = HorizontalAlignment.Left;
+        Section("Self-check", _run, _check);
+        Section("Event log", logButtons, _log);
+        Section("Pipeline", _pipeline);
+        Section("Meters", meters);
     }
 
     private static TextBlock Note(string text)
@@ -131,23 +141,11 @@ public sealed partial class MonitorPage : Page, IEngineAware
         }
     }
 
-    public void Refresh()
+    private void Refresh()
     {
         if (SessionHost.Store == null)
         {
             return;
-        }
-        Shell.Qualifier = OutputState.Selected is { } d ? OutputState.ShortName(d) : "";
-        _vizOn.IsOn = Settings.Current.Visualizer;
-        _viz.Visibility = Settings.Current.Visualizer ? Visibility.Visible : Visibility.Collapsed;
-
-        _details.Children.Clear();
-        if (Settings.Current.Visualizer)
-        {
-            var f = new Form();
-            GraphOptions.Visualizer(f);
-            _details.Children.Add(Ui.Title("Visualizer"));
-            _details.Children.Add(f.Panel);
         }
         BuildPipeline();
         BuildLog();
@@ -210,7 +208,7 @@ public sealed partial class MonitorPage : Page, IEngineAware
         var p = Live.Profile;
         var headphones = Live.Cls == DeviceClass.Headphones;
         var stages = PipelineStages.Build(p, Settings.Current.Power, true, headphones && Live.AutoEq != null,
-            Live.Ddc?.Data ?? p.Tone.Ddc, Live.Repo.HearingFor(Live.Route.Key) != null, !headphones).Where(x => x.On).ToList();
+            Live.Ddc?.Data ?? p.Tone.Ddc, Live.Repo.HearingFor(Live.Route.Key) != null, !headphones, additive: true).Where(x => x.On).ToList();
         _pipeline.Children.Clear();
         foreach (var stage in stages)
         {
@@ -221,7 +219,7 @@ public sealed partial class MonitorPage : Page, IEngineAware
                 {
                     EffectsPage.Open(c.Group, c.Card);
                 }
-                App.Main?.ShowSection("Effects");
+                App.Main?.ShowEffects();
             }, "Open " + title));
         }
         if (stages.Count == 0)
@@ -230,7 +228,7 @@ public sealed partial class MonitorPage : Page, IEngineAware
         }
     }
 
-    private void OnLog() => DispatcherQueue.TryEnqueue(BuildLog);
+    private void OnLog() => Panel.DispatcherQueue.TryEnqueue(BuildLog);
 
     private void BuildLog()
     {
@@ -277,7 +275,7 @@ public sealed partial class MonitorPage : Page, IEngineAware
         _check.Children.Add(status);
         try
         {
-            var results = await session.SelfCheck(s => DispatcherQueue.TryEnqueue(() => status.Text = s));
+            var results = await session.SelfCheck(s => Panel.DispatcherQueue.TryEnqueue(() => status.Text = s));
             _check.Children.Clear();
             foreach (var r in results)
             {

@@ -14,7 +14,6 @@ namespace Tone;
 
 public sealed partial class MainWindow : Window
 {
-    private readonly List<(ToggleButton Item, Type Page)> _sections;
     private readonly ObservableCollection<OutputItem> _outputs = [];
     private bool _syncingOutputs;
     private bool _engineConfigured;
@@ -31,14 +30,6 @@ public sealed partial class MainWindow : Window
         {
             op.IsAlwaysOnTop = Settings.Current.AlwaysOnTop;
         }
-
-        _sections =
-        [
-            (EffectsItem, typeof(EffectsPage)),
-            (PresetsItem, typeof(PresetsPage)),
-            (MonitorItem, typeof(MonitorPage)),
-            (SettingsItem, typeof(SettingsPage)),
-        ];
 
         OutputsList.ItemsSource = _outputs;
         // Even margins: the space under the shell matches the space above it, title bar included.
@@ -83,14 +74,34 @@ public sealed partial class MainWindow : Window
             PowerItem.IsChecked = true;
         }
 
-        Select(EffectsItem);
+        ShowEffects();
+        // the mouse's back button leaves Settings, as Back and Esc do
+        Root.AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, e) =>
+        {
+            if (ContentFrame.Content is SettingsPage && e.GetCurrentPoint(Root).Properties.IsXButton1Pressed)
+            {
+                ShowEffects();
+                e.Handled = true;
+            }
+        }), true);
     }
 
     public bool IsActive { get; private set; }
 
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _switchTimer;
     private DateTime? _shownSwitch;
-    private string? _previousId;
+    private Action? _undo;
+
+    /// <summary>What just happened, above power and Settings, with Undo when it can be undone.</summary>
+    public void Notice(string text, Action? undo = null)
+    {
+        _undo = undo;
+        SwitchText.Text = text;
+        UndoButton.Visibility = undo == null ? Visibility.Collapsed : Visibility.Visible;
+        SwitchNotice.Visibility = Visibility.Visible;
+        _switchTimer.Stop();
+        _switchTimer.Start();
+    }
 
     private void ShowSwitch()
     {
@@ -99,30 +110,24 @@ public sealed partial class MainWindow : Window
             return;
         }
         _shownSwitch = OutputState.LastSwitch;
-        _previousId = OutputState.PreviousActiveId;
-        if (_previousId == null || OutputState.Outputs.All(o => o.Id != _previousId))
+        var previous = OutputState.PreviousActiveId;
+        if (previous == null || OutputState.Outputs.All(o => o.Id != previous))
         {
             SwitchNotice.Visibility = Visibility.Collapsed;
             return;
         }
-        SwitchText.Text = $"Switched to {OutputState.ShortName(now)}";
-        SwitchNotice.Visibility = Visibility.Visible;
+        Notice($"Switched to {OutputState.ShortName(now)}", () => OutputState.Play(previous));
         // the bar is only seen while Tone is in front
         if (!App.Demo && (!IsActive || !AppWindow.IsVisible))
         {
             Notify.Show("Output changed", SwitchText.Text);
         }
-        _switchTimer.Stop();
-        _switchTimer.Start();
     }
 
     private void OnUndoSwitch(object sender, RoutedEventArgs e)
     {
         SwitchNotice.Visibility = Visibility.Collapsed;
-        if (_previousId != null)
-        {
-            OutputState.Play(_previousId);
-        }
+        _undo?.Invoke();
     }
 
     private static readonly TimeSpan EngineTimeout = TimeSpan.FromSeconds(10);
@@ -468,29 +473,24 @@ public sealed partial class MainWindow : Window
 
     private bool _settingPower;
 
-    private void OnRailItemClick(object sender, RoutedEventArgs e) => Select((ToggleButton)sender);
+    private void OnSettingsClick(object sender, RoutedEventArgs e) => ShowSettings();
 
     public object? PageContent => ContentFrame.Content;
 
-    public void ShowSection(string name)
+    /// <summary>Effects is the only page; Settings opens in its place and Back returns.</summary>
+    public void ShowEffects() => Navigate(typeof(EffectsPage));
+
+    public SettingsPage? ShowSettings()
     {
-        var match = _sections.FirstOrDefault(s => s.Page.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase));
-        if (match.Item != null)
-        {
-            Select(match.Item);
-        }
+        Navigate(typeof(SettingsPage));
+        return ContentFrame.Content as SettingsPage;
     }
 
-    // Rail items behave like radio buttons: exactly one section is selected.
-    private void Select(ToggleButton selected)
+    private void Navigate(Type page)
     {
-        foreach (var (item, page) in _sections)
+        if (ContentFrame.CurrentSourcePageType != page)
         {
-            item.IsChecked = item == selected;
-            if (item == selected && ContentFrame.CurrentSourcePageType != page)
-            {
-                ContentFrame.Navigate(page);
-            }
+            ContentFrame.Navigate(page);
         }
     }
 
@@ -573,6 +573,10 @@ public sealed partial class MainWindow : Window
     {
         SourcesPane.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         SourcesStrip.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+        Footer.Orientation = show ? Orientation.Horizontal : Orientation.Vertical;
+        Footer.Margin = new Thickness(show ? 14 : 12, 0, show ? 0 : 12, 12);
+        // above the footer, which is two buttons high when folded
+        SwitchNotice.Margin = new Thickness(show ? 14 : 10, 0, 0, show ? 56 : 100);
         if (!show)
         {
             RenderStrip();
@@ -586,10 +590,10 @@ public sealed partial class MainWindow : Window
         {
             var b = new Button
             {
-                Width = 32,
-                Height = 32,
+                Width = Ui.ControlHeight,
+                Height = Ui.ControlHeight,
                 Padding = new Thickness(0),
-                CornerRadius = new CornerRadius(16),
+                CornerRadius = new CornerRadius(Ui.ControlHeight / 2),
                 Background = ToneBrushes.Get("ToneRaisedBrush"),
                 BorderBrush = ToneBrushes.Get(d.IsOutput ? "ToneAccentBrush" : d.Id == OutputState.SelectedId ? "ToneSelectedBorderBrush" : "ToneStrongBorderBrush"),
                 BorderThickness = new Thickness(2),

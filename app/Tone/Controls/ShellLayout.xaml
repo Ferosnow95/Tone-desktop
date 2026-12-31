@@ -21,8 +21,8 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- One-line header: title plus a grey qualifier, controls 32px tall on the right. -->
-                <Grid MinHeight="32">
+                <!-- One-line header: title plus a grey qualifier, controls ToneControlHeight tall on the right. -->
+                <Grid MinHeight="{StaticResource ToneControlHeight}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -37,7 +37,7 @@
                     </TextBlock>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <ContentPresenter Content="{x:Bind HeaderControls, Mode=OneWay}" VerticalAlignment="Center" />
-                        <Button x:Name="ExpandDetails" Visibility="Collapsed" Click="OnToggleDetails" Width="32" Height="32" Padding="0"
+                        <Button x:Name="ExpandDetails" Visibility="Collapsed" Click="OnToggleDetails" Width="{StaticResource ToneControlHeight}" Height="{StaticResource ToneControlHeight}" Padding="0"
                                 Background="Transparent" BorderThickness="0" CornerRadius="6"
                                 ToolTipService.ToolTip="Show details" AutomationProperties.Name="Show details">
                             <FontIcon Glyph="&#xE8A0;" FontSize="16" Foreground="{StaticResource ToneTextSecondaryBrush}" RenderTransformOrigin="0.5,0.5">
@@ -56,7 +56,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <Button HorizontalAlignment="Right" Click="OnToggleDetails" Width="28" Height="28" Padding="0" Margin="0,6,0,0"
+            <Button HorizontalAlignment="Right" Click="OnToggleDetails" Width="{StaticResource ToneControlHeight}" Height="{StaticResource ToneControlHeight}" Padding="0" Margin="0,2,0,0"
                     Background="Transparent" BorderThickness="0" CornerRadius="6"
                     ToolTipService.ToolTip="Hide details" AutomationProperties.Name="Hide details">
                 <FontIcon Glyph="&#xE89F;" FontSize="16" Foreground="{StaticResource ToneTextSecondaryBrush}" RenderTransformOrigin="0.5,0.5">

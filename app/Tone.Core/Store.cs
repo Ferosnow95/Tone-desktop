@@ -103,7 +103,7 @@ public sealed class ProfileStore
     {
         lock (_lock)
         {
-            var o = ProfileJson.ToJson(p);
+            var o = ProfileJson.ToStored(p);
             if (key != null) o["linkGlobal"] = false;
             if (cls is { } c) o["deviceClass"] = c.ToString().ToLowerInvariant();
             Store.Write(PathOf(key), o.ToJsonString());
@@ -122,7 +122,7 @@ public sealed class ProfileStore
         {
             var own = Read(key);
             var o = own != null && !own.OptBoolean("linkGlobal", true) ? own : Read(null);
-            return o == null ? Default(cls) : ProfileJson.FromJson(o);
+            return o == null ? Default(cls) : ProfileJson.FromStored(o);
         }
     }
 
@@ -133,7 +133,7 @@ public sealed class ProfileStore
         {
             var own = Read(key);
             var linked = own?.OptBoolean("linkGlobal", true) ?? true;
-            var o = ProfileJson.ToJson(p);
+            var o = ProfileJson.ToStored(p);
             if (!linked)
             {
                 o["linkGlobal"] = false;
@@ -153,7 +153,7 @@ public sealed class ProfileStore
             if (o == null || !o.ContainsKey("gains"))
             {
                 var kept = o?["deviceClass"]?.DeepClone();
-                o = ProfileJson.ToJson(Load(key, cls));
+                o = ProfileJson.ToStored(Load(key, cls));
                 if (kept != null) o["deviceClass"] = kept;
             }
             o["linkGlobal"] = linked;

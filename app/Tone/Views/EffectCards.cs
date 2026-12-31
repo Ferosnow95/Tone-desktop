@@ -57,7 +57,7 @@ internal static class Effects
 
     private static readonly IReadOnlyList<Effect> ToneGroup =
     [
-        new("parametric", "Parametric EQ", "Exact filters of your own in place of the ten-point curve.", Parametric,
+        new("parametric", "Parametric EQ", "Exact filters of your own, added to the curve.", Parametric,
             () => Fx.Parametric.On, SetParametric, () => $"{Fx.Parametric.Bands.Count} {(Fx.Parametric.Bands.Count == 1 ? "band" : "bands")}",
             () => Live.Trouble(FxId.Parametric)),
         Toggled("bass", "Bass", "Lifts everything below the shelf.", Toggle.Bass, () => Fmt.Db1(EqMath.BassDb(T.Bass)), f =>
@@ -77,7 +77,7 @@ internal static class Effects
             () => $"{Fx.VirtualBass.Strength}%", () => Live.Trouble(FxId.VirtualBass)),
         Toggled("loudness", "Loudness", null, Toggle.Loudness, () => Fmt.Db1(EqMath.LoudnessDb(T.Loudness)), f =>
             f.Slider("Boost", 0, 10, 0.1, T.Loudness / 10.0, v => Fmt.Db1((float)v), v => Tone(t => t with { Loudness = J.Round((float)v * 10) }))),
-        new("dynloud", "Volume-aware loudness", "Gives back the bass and treble that quiet listening loses.", f =>
+        new("dynloud", "Adaptive loudness", "Gives back the bass and treble that quiet listening loses.", f =>
             {
                 var c = Fx.Loudness;
                 f.Slider("Strength", 0, 100, 1, c.Strength, v => $"{v:0}%", v => SetFx(x => x with { Loudness = x.Loudness with { Strength = (int)v } }));
@@ -103,11 +103,11 @@ internal static class Effects
             },
             Value: () => T.Target == TargetCurve.Off && T.BassTilt == 0 && T.TrebleTilt == 0 ? "Off"
                 : string.Join(", ", new[] { T.Target == TargetCurve.Off ? null : T.Target.Label(), T.BassTilt != 0 || T.TrebleTilt != 0 ? "tilted" : null }.OfType<string>())),
-        Toggled("ddc", "DDC", "ViPER .vdc headphone corrections.", Toggle.Ddc, () => Live.Ddc?.Data.Name ?? "No file loaded", Ddc,
+        Toggled("ddc", "DDC", "ViPER .vdc headphone corrections.", Toggle.Ddc, () => Live.Ddc?.Data.Name ?? "No file", Ddc,
             () => Live.Trouble(FxId.Ddc)),
         new("hearing", "Hearing match", "Evens out what each ear hears. A listening aid, not a medical test.", Hearing,
             () => Fx.Hearing.On, on => SetFx(x => x with { Hearing = x.Hearing with { On = on } }, true),
-            () => !Headphones ? "Headphones only" : Live.Repo.HearingFor(Live.Route.Key) == null ? "No test for this output" : $"{Fx.Hearing.Strength}%",
+            () => !Headphones ? "Headphones only" : Live.Repo.HearingFor(Live.Route.Key) == null ? "No test" : $"{Fx.Hearing.Strength}%",
             () => Live.Trouble(FxId.Hearing)),
     ];
 
@@ -146,7 +146,7 @@ internal static class Effects
             () => Sw.Widen, on => Switch(s => s with { Widen = on }), () => $"{Cap.Widen}%"),
         new("convolver", "Convolver", "Runs the sound through a recorded space.", Convolver,
             CardOn("convolver"), CardSet("convolver"),
-            () => Cap.ConvolverFile.Length == 0 ? "No response chosen" : Convolvers.Label(Cap.ConvolverFile),
+            () => Cap.ConvolverFile.Length == 0 ? "None" : Convolvers.Label(Cap.ConvolverFile),
             () => Live.SelectedPlays && Live.State?.ConvolverError is { } e ? "Failed: " + e : Live.Trouble(FxId.Convolver)),
     ];
 
@@ -161,11 +161,11 @@ internal static class Effects
                 f.Slider("Compression", 0, 100, 1, T.Dynamics, v => $"{v:0}%", v => Tone(t => t with { Dynamics = (int)v }));
                 f.Switch("Night mode", T.Night, on => Tone(t => t with { Night = on }, true));
                 f.Note("Night mode lifts quiet parts and holds peaks down.");
-                if (Fx.Compander.On && Fx.Compander.Gains.Any(g => g != 0)) f.Note("The multiband compander is also on; together they can sound flat.", "ToneTextSecondaryBrush");
+                if (Fx.Compander.On && Fx.Compander.Gains.Any(g => g != 0)) f.Note("The compander is also on; together they can sound flat.", "ToneTextSecondaryBrush");
             }),
-        new("compander", "Multiband compander", "Seven bands: below zero evens a band out, above zero adds punch.", Compander,
+        new("compander", "Compander", "Seven bands: below zero evens a band out, above zero adds punch.", Compander,
             () => Fx.Compander.On, on => SetFx(x => x with { Compander = x.Compander with { On = on } }, true),
-            () => CompanderDelayMs is { } ms ? $"{ms} ms delay" : "Adds delay", () => Live.Trouble(FxId.Compander)),
+            () => CompanderDelayMs is { } ms ? $"{ms} ms" : "Adds delay", () => Live.Trouble(FxId.Compander)),
         new("tube", "Vacuum tube", "Soft, even harmonics.", f =>
                 f.Slider("Drive", TubeConfig.Min, TubeConfig.Max, 0.5, Fx.Tube.DriveDb, v => Fmt.Db1((float)v), v => SetFx(x => x with { Tube = x.Tube with { DriveDb = (float)v } })),
             () => Fx.Tube.On, on => SetFx(x => x with { Tube = x.Tube with { On = on } }, true), () => Fmt.Db1(Fx.Tube.DriveDb),
@@ -176,7 +176,7 @@ internal static class Effects
                     f.Note($"Holding back {Math.Abs(s.LimiterReductionDb):0.0} dB right now.");
             },
             () => T.Limiter, on => Flip(Toggle.Limiter, on), () => "On"),
-        Toggled("dynbass", "Dynamic bass", "Lifts bass at low levels and backs off as it gets loud.", Toggle.Dynbass, () => "Up to " + Fmt.Db1(T.DynBass / 10f), f =>
+        Toggled("dynbass", "Dynamic bass", "Lifts bass at low levels and backs off as it gets loud.", Toggle.Dynbass, () => Fmt.Db1(T.DynBass / 10f), f =>
         {
             f.Slider("Amount", 0, 10, 0.1, T.DynBass / 10.0, v => "Up to " + Fmt.Db1((float)v), v => Tone(t => t with { DynBass = J.Round((float)v * 10) }));
             if (Fx.VirtualBass.On && Fx.VirtualBass.Strength > 0) f.Note("Virtual bass is also on; the two add up.", "ToneTextSecondaryBrush");
@@ -188,18 +188,82 @@ internal static class Effects
             () => $"{Live.Repo.Dose.WeekPercent:0}% this week", () => Live.Trouble(FxId.EarSafety)),
         new("scripts", "Scripts", "Up to three, run from top to bottom.", Scripts,
             () => Fx.LiveProg.ScriptsOn, on => SetFx(x => x with { LiveProg = x.LiveProg.Stack.Count == 0 ? x.LiveProg : x.LiveProg.Scripts(on) }, true),
-            () => $"{Fx.LiveProg.Active.Count} running",
+            () => $"{Fx.LiveProg.Active.Count} of {Fx.LiveProg.Stack.Count}",
             () => Fx.LiveProg.Stack.Select(r => Live.ScriptTrouble(r.Id)).FirstOrDefault(x => x != null)),
     ];
 
+    // Rows of a list look like small cards: the list paints nothing, the card shows hover and selection over all of it.
+
+    private static void QuietList(ListViewBase list)
+    {
+        foreach (var state in new[] { "BackgroundPointerOver", "BackgroundPressed", "BackgroundSelected", "BackgroundSelectedPointerOver", "BackgroundSelectedPressed",
+                     "SelectionIndicatorBrush", "SelectionIndicatorPointerOverBrush", "SelectionIndicatorPressedBrush" })
+        {
+            list.Resources["ListViewItem" + state] = ToneBrushes.Get("ToneTransparentBrush");
+        }
+    }
+
+    private static Border ListCard(UIElement content, Func<bool> chosen)
+    {
+        var card = new Border { Child = content, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(10, 6, 8, 6) };
+        var over = false;
+        void Paint()
+        {
+            card.Background = ToneBrushes.Get(chosen() ? "ToneSelectedBrush" : over ? "ToneHoverBrush" : "ToneCardBrush");
+            card.BorderBrush = ToneBrushes.Get(chosen() ? "ToneSelectedBorderBrush" : "ToneCardBorderBrush");
+        }
+        card.PointerEntered += (_, _) => { over = true; Paint(); };
+        card.PointerExited += (_, _) => { over = false; Paint(); };
+        card.Loaded += (_, _) => Paint();
+        Paint();
+        return card;
+    }
+
+    private static ListViewItem ListRow(Border card, object tag, string name)
+    {
+        var row = new ListViewItem
+        {
+            Content = card, Tag = tag, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(0, 0, 0, 6), MinHeight = 0,
+        };
+        AutomationProperties.SetName(row, name);
+        return row;
+    }
+
     // Parametric EQ
 
-    private static void SetParametric(bool on) => SetFx(x =>
+    private static void SetParametric(bool on) => SetFx(x => x with { Parametric = x.Parametric with { On = on } }, true);
+
+    private static void EqPresetChoice(Form f)
     {
-        // turning it on for the first time keeps the sound: the simple curve is carried over
-        var seed = on && x.Parametric.Bands.Count == 0 && T.Gains.Any(g => g != 0);
-        return x with { Parametric = x.Parametric with { On = on, Bands = seed ? Core.Parametric.FromGraphic(T.Gains) : x.Parametric.Bands } };
-    }, true);
+        var cfg = Fx.Parametric;
+        var names = new[] { EqPresets.OwnName }.Concat(EqPresets.All.Select(p => p.Name)).ToList();
+        var at = EqPresets.All.ToList().FindIndex(p => p.Id == cfg.Preset) + 1;
+        names[at] = EqPresets.NameOf(cfg);
+        f.Combo("Preset", names, at, k =>
+        {
+            if (k == at)
+            {
+                return;
+            }
+            var before = Fx.Parametric;
+            var preset = k == 0 ? null : EqPresets.All[k - 1];
+            Live.Band = 0;
+            SetFx(x => x with { Parametric = EqPresets.Apply(x.Parametric, preset) }, true);
+            App.Main?.Notice($"{preset?.Name ?? EqPresets.OwnName} applied", () => SetFx(x => x with { Parametric = before }, true));
+        });
+    }
+
+    /// <summary>The bands take over the curve, which then has to be flat or it would count twice.</summary>
+    private static void FromCurve()
+    {
+        Live.Band = 0;
+        Live.Edit(p => p with
+        {
+            Tone = p.Tone with { Shape = EqShape.Flat, Gains = EqMath.ShapeGains(EqShape.Flat, 0) },
+            Fx = p.Fx with { Parametric = new ParametricConfig(true, Core.Parametric.FromGraphic(p.Tone.Gains)) },
+        });
+    }
 
     private static void Bands(Func<List<PeqBand>, List<PeqBand>> f, bool rebuild = true) =>
         SetFx(x => x with { Parametric = x.Parametric with { Bands = f(x.Parametric.Bands.ToList()).ToEqList() } }, rebuild);
@@ -222,8 +286,10 @@ internal static class Effects
         var bands = Fx.Parametric.Bands;
         Live.Band = Math.Clamp(Live.Band, 0, Math.Max(0, bands.Count - 1));
         var i = Live.Band;
-        var list = new ListBox { MaxHeight = 190, Background = ToneBrushes.Get("ToneTransparentBrush") };
+        EqPresetChoice(f);
+        var list = new ListView { MaxHeight = 190, SelectionMode = ListViewSelectionMode.Single };
         AutomationProperties.SetName(list, "Bands");
+        QuietList(list);
         for (var k = 0; k < bands.Count; k++)
         {
             var b = bands[k];
@@ -231,7 +297,8 @@ internal static class Effects
             var on = new ToneToggle { IsOn = b.On };
             AutomationProperties.SetName(on, $"Band {k + 1}");
             on.Toggled += (_, _) => Band(index, x => x with { On = on.IsOn });
-            list.Items.Add(Form.Split(Form.Lines($"Band {k + 1}", $"{b.Type.Label()} · {Fmt.Hz(b.Freq)}{(b.Type.UsesGain() ? " · " + Fmt.Db1(b.GainDb) : "")}"), on));
+            var card = ListCard(Form.Split(Form.Lines($"Band {k + 1}", $"{b.Type.Label()} · {Fmt.Hz(b.Freq)}{(b.Type.UsesGain() ? " · " + Fmt.Db1(b.GainDb) : "")}"), on), () => index == Live.Band);
+            list.Items.Add(ListRow(card, index, $"Band {k + 1}"));
         }
         list.SelectedIndex = bands.Count == 0 ? -1 : i;
         list.SelectionChanged += (_, _) =>
@@ -247,7 +314,8 @@ internal static class Effects
         if (bands.Count < ParametricConfig.MaxBands)
             buttons.Add(("Add", () => { Live.Band = bands.Count; Bands(l => [.. l, new PeqBand()]); }));
         if (bands.Count > 0) buttons.Add(("Delete", () => { Live.Band = Math.Max(0, i - 1); Bands(l => { l.RemoveAt(i); return l; }); }));
-        buttons.Add(("From curve", () => { Live.Band = 0; Bands(_ => Core.Parametric.FromGraphic(T.Gains).ToList()); }));
+        // a flat curve has nothing to give, and would take the bands away
+        if (T.Gains.Any(g => g != 0)) buttons.Add(("From curve", FromCurve));
         f.Buttons([.. buttons]);
         if (bands.Count == 0) return;
         var band = bands[i];
@@ -451,47 +519,18 @@ internal static class Effects
         if (l.Stack.All(x => x.Id != s_open)) s_open = l.Stack.FirstOrDefault()?.Id ?? "";
 
         // the chosen script looks like a chosen card, without the list's own marks
-        var cards = new Dictionary<string, Border>();
-        void Mark()
-        {
-            foreach (var (id, card) in cards)
-            {
-                card.Background = ToneBrushes.Get(id == s_open ? "ToneSelectedBrush" : "ToneCardBrush");
-                card.BorderBrush = ToneBrushes.Get(id == s_open ? "ToneSelectedBorderBrush" : "ToneCardBorderBrush");
-            }
-        }
         var list = new ListView { CanReorderItems = true, CanDragItems = true, AllowDrop = true, SelectionMode = ListViewSelectionMode.Single };
         AutomationProperties.SetName(list, "Scripts, in the order they run. Alt and the arrow keys move one.");
-        foreach (var state in new[] { "BackgroundPointerOver", "BackgroundPressed", "BackgroundSelected", "BackgroundSelectedPointerOver", "BackgroundSelectedPressed",
-                     "SelectionIndicatorBrush", "SelectionIndicatorPointerOverBrush", "SelectionIndicatorPressedBrush" })
-        {
-            list.Resources["ListViewItem" + state] = ToneBrushes.Get("ToneTransparentBrush");
-        }
+        QuietList(list);
         foreach (var r in l.Stack)
         {
             var on = new ToneToggle { IsOn = r.On };
             AutomationProperties.SetName(on, Name(r.Id));
             on.Toggled += (_, _) => Change(c => c.Enable(r.Id, on.IsOn));
-            var remove = new Button { Content = new FontIcon { Glyph = "\uE711", FontSize = 12 }, Width = 28, Height = 28, Padding = new Thickness(0), Background = ToneBrushes.Get("ToneTransparentBrush"), BorderThickness = new Thickness(0) };
-            AutomationProperties.SetName(remove, "Remove " + Name(r.Id));
-            ToolTipService.SetToolTip(remove, "Remove");
+            var remove = Ui.IconButton("\uE711", "Remove " + Name(r.Id), 12);
             remove.Click += (_, _) => Change(c => c.Remove(r.Id));
-            cards[r.Id] = new Border
-            {
-                Child = Form.Split(Form.Lines(Name(r.Id), Live.ScriptTrouble(r.Id)), on, remove),
-                CornerRadius = new CornerRadius(8),
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(10, 6, 4, 6),
-            };
-            var row = new ListViewItem
-            {
-                Content = cards[r.Id],
-                Tag = r.Id,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Padding = new Thickness(0, 0, 0, 6),
-                MinHeight = 0,
-            };
-            AutomationProperties.SetName(row, Name(r.Id));
+            var card = ListCard(Form.Split(Form.Lines(Name(r.Id), Live.ScriptTrouble(r.Id)), on, remove), () => r.Id == s_open);
+            var row = ListRow(card, r.Id, Name(r.Id));
             if (r.Id == s_focus)
             {
                 s_focus = null;
@@ -505,7 +544,6 @@ internal static class Effects
             if (list.SelectedItem is ListViewItem { Tag: string id } && id != s_open)
             {
                 s_open = id;
-                Mark();
                 Live.Edit(p => p);
             }
         };
@@ -526,7 +564,6 @@ internal static class Effects
                 Change(c => c.Move(s_open, by));
             }
         };
-        Mark();
         if (l.Stack.Count > 0) f.Add(list);
         var add = Ui.Secondary("Add script", (_, _) => Pickers.Scripts(id => s_open = id));
         add.IsEnabled = !l.Full;

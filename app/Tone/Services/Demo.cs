@@ -83,8 +83,11 @@ public static class Demo
         {
             switch (page)
             {
-                case "presets" or "monitor" or "settings": window.ShowSection(page); return;
-                case "licences": window.ShowSection("settings"); break;
+                case "settings": window.ShowSettings(); return;
+                case "diagnostics": window.ShowSettings()?.ShowDiagnostics(); return;
+                case "licences": window.ShowSettings(); break;
+                // one of the user's own, to show how the list marks it
+                case "presets": Presets.SaveFrom("Evening"); break;
                 case "multiband": EffectsPage.Open(2, "compander"); break;
                 case "effects-space": EffectsPage.Open(1, "reverb"); break;
                 case "effects-dynamics": EffectsPage.Open(2, "preamp"); break;
@@ -96,13 +99,14 @@ public static class Demo
             if (page != "licences")
             {
                 // the window opened on Effects already, so build it again on the wanted card
-                window.ShowSection("presets");
-                window.ShowSection("effects");
+                window.ShowSettings();
+                window.ShowEffects();
             }
             // dialogs need the page on screen
             await Task.Delay(1200);
             switch (page)
             {
+                case "presets": (window.PageContent as EffectsPage)?.ShowPresets(); break;
                 case "autoeq": Pickers.AutoEq(); break;
                 case "editor": Pickers.EditAutoEq(); break;
                 case "ddc": Pickers.Ddc(); break;

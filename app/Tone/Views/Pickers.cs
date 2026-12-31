@@ -34,6 +34,12 @@ internal static class Pickers
         s_open = true;
         try
         {
+            var plain = ToneStyles.GetButton("ToneDialogButton");
+            dialog.PrimaryButtonStyle ??= plain;
+            dialog.SecondaryButtonStyle ??= plain;
+            dialog.CloseButtonStyle ??= plain;
+            // the default button takes this one instead
+            dialog.Resources["AccentButtonStyle"] = ToneStyles.GetButton("ToneDialogAccentButton");
             return await dialog.ShowAsync();
         }
         catch (Exception ex)

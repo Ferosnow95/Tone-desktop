@@ -9,6 +9,27 @@ namespace Tone.Controls;
 /// <summary>Small builders for Carbon-styled elements created in code.</summary>
 public static class Ui
 {
+    /// <summary>The height of every one-line control.</summary>
+    public static double ControlHeight => (double)Application.Current.Resources["ToneControlHeight"];
+
+    /// <summary>A square button with only an icon, without a frame.</summary>
+    public static Button IconButton(string glyph, string name, double size = 16)
+    {
+        var b = new Button
+        {
+            Content = new FontIcon { Glyph = glyph, FontSize = size, Foreground = ToneBrushes.Get("ToneTextSecondaryBrush") },
+            Width = ControlHeight,
+            Height = ControlHeight,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(8),
+            Background = ToneBrushes.Get("ToneTransparentBrush"),
+            BorderThickness = new Thickness(0),
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, name);
+        ToolTipService.SetToolTip(b, name);
+        return b;
+    }
+
     public static TextBlock Text(string text, string style = "ToneBodyText") =>
         new() { Text = text, Style = ToneStyles.Get(style), TextTrimming = TextTrimming.CharacterEllipsis };
 
@@ -67,7 +88,7 @@ public static class Ui
     /// <summary>Label on the left, control on the right.</summary>
     public static Grid Row(string label, UIElement control, string style = "ToneBodyText")
     {
-        var g = new Grid { MinHeight = 32 };
+        var g = new Grid { MinHeight = ControlHeight };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var t = Text(label, style);
@@ -85,7 +106,7 @@ public static class Ui
     /// <summary>Label, slider filling the middle, and a value text on the right.</summary>
     public static Grid SliderRow(string label, ToneSlider slider, TextBlock value, double labelWidth = 64)
     {
-        var g = new Grid { ColumnSpacing = 10, MinHeight = 32 };
+        var g = new Grid { ColumnSpacing = 10, MinHeight = ControlHeight };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(labelWidth) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
@@ -114,7 +135,7 @@ public static class Ui
 
     public static ComboBox Select(IEnumerable<string> items, int selected, double width = 170)
     {
-        var c = new ComboBox { Width = width, Height = 32 };
+        var c = new ComboBox { Width = width };
         foreach (var i in items)
         {
             c.Items.Add(i);

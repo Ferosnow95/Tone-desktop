@@ -31,7 +31,7 @@ internal static class Log
         }
     }
 
-    /// <summary>Something the user asked for did not happen: logged, and listed in the event log on Monitor.</summary>
+    /// <summary>Something the user asked for did not happen: logged, and listed in the event log under Settings, Diagnostics.</summary>
     public static void Failure(string what, Exception ex)
     {
         Error(what, ex);

@@ -17,16 +17,24 @@ public sealed partial class Visualizer : UserControl
     private float _time, _energy;
     private long _frameAt;
     private bool _wanted;
+    private bool _inView = true;
 
     public Visualizer()
     {
         Content = _canvas;
         AutomationProperties.SetName(this, "Visualizer");
         _canvas.Draw += OnDraw;
-        RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => Want(Visibility == Microsoft.UI.Xaml.Visibility.Visible));
+        RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => Want(Seen));
+        // scrolled away is as good as hidden
+        EffectiveViewportChanged += (_, e) =>
+        {
+            var v = e.EffectiveViewport;
+            _inView = !v.IsEmpty && v.Top < ActualHeight && v.Bottom > 0;
+            Want(Seen);
+        };
         Loaded += (_, _) =>
         {
-            Want(Visibility == Microsoft.UI.Xaml.Visibility.Visible);
+            Want(Seen);
             Live.UiChanged += _canvas.Invalidate;
             CompositionTarget.Rendering += OnFrame;
         };
@@ -38,6 +46,8 @@ public sealed partial class Visualizer : UserControl
             _canvas.RemoveFromVisualTree();
         };
     }
+
+    private bool Seen => _inView && Visibility == Microsoft.UI.Xaml.Visibility.Visible;
 
     private void Want(bool on)
     {

@@ -129,7 +129,6 @@ public sealed partial class OutputCard : UserControl
         _updating = true;
         bool selected = d.Id == OutputState.SelectedId;
         _card.BorderBrush = ToneBrushes.Get(selected ? "ToneSelectedBorderBrush" : "ToneCardBorderBrush");
-        _card.Background = ToneBrushes.Get(selected ? "ToneSelectedBrush" : "ToneCardBrush");
         bool disabled = OutputState.IsDisabled(d);
         bool dim = disabled || d.IsExcluded;
         // the texts stay readable; only the controls fade
@@ -165,6 +164,7 @@ public sealed partial class OutputCard : UserControl
     {
         _node.Glyph = _hover ? HandleGlyph : _glyph;
         _chip.Visibility = _hover ? Visibility.Visible : Visibility.Collapsed;
+        _card.Background = ToneBrushes.Get(Id == OutputState.SelectedId ? "ToneSelectedBrush" : _hover ? "ToneHoverBrush" : "ToneCardBrush");
     }
 
     private void OnToggled(object? sender, EventArgs e)

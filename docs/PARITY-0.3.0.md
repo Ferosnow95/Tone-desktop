@@ -14,7 +14,10 @@ The runner has no audio device. Nothing here was heard by ear or played through 
 
 ## Tone
 
-- [x] EQ curve V, U, Flat, Custom and depth: UI shapes-and-depth
+- [x] EQ curve V, U, Flat, Custom and depth: UI shapes-and-depth, curve-with-autoeq-and-parametric; core CurveAndPresetTests
+- **Deliberately unlike Android:** with Parametric on, the curve and the parametric bands add up, in the sound and on the graph (Android uses the bands instead of the curve). A stored or phone profile with Parametric on and no `curveAndParametric` marker loads with the curve set to Flat, so it sounds as before. Core CurveAndPresetTests; engine curve check with AutoEQ
+- [x] EQ presets for the parametric bands (Windows only), with Undo: UI eq-presets; core CurveAndPresetTests
+- [x] Surround shown on the graph: core CurveAndPresetTests (the numbers); shot effects-space
 - [x] Ten points, moved by arrow keys, all reached by Tab: UI graph-keyboard
 - [ ] Dragging a point with the mouse (only the hit and drag maths, core GraphHitTestingDraggingAndShapes)
 - [x] Parametric maths, all filter types, left, right and both: core ParametricEq, ParametricSidesAndGraphicBands; engine "Parametric EQ" (one peak)
@@ -25,8 +28,8 @@ The runner has no audio device. Nothing here was heard by ear or played through 
 - [x] DDC import: UI cards-tone; sound: engine "DDC"
 - [ ] DDC search: typing in the library (shot ddc; core DdcIndexStoreAndLookup)
 - [x] Target curve and tilt: engine "Target curve", "Tilt"; UI cards-tone (tilt sliders)
-- [x] Virtual bass, Volume-aware loudness: engine cases, UI cards-tone
-- [ ] Volume-aware loudness following the Windows volume of a real device (core VolumeIsSentWhenItChanges)
+- [x] Virtual bass, Adaptive loudness (Volume-aware loudness on the phone): engine cases, UI cards-tone
+- [ ] Adaptive loudness following the Windows volume of a real device (core VolumeIsSentWhenItChanges)
 - [x] Hearing match filters and test logic: engine "Hearing match", core HearingFiltersStaircaseToneAndStore; start and cancel: UI hearing-test-start-and-cancel; "not a medical test", saved per output: shot hearing
 - [ ] Hearing test with sound: faint start, finishing it, result per output. On the runner the dialog says the tone could not be played
 
@@ -56,20 +59,22 @@ The runner has no audio device. Nothing here was heard by ear or played through 
 - [ ] Spectrum and meters moving with real audio; graph options changed in the app
 - [x] Hold for original by Space: UI hold-for-original-by-space; level matching maths: core MetersAndCompareGain
 - [ ] Level match judged by ear
-- [x] Hero shape visualizer with its settings beside it: shot monitor. There is no Overview page any more
+- [x] Hero shape visualizer with its settings beside it: shot settings, diagnostics. There is no Overview, Monitor or Presets page
 - [ ] The visualizer moving with sound, and its settings changed
 
 ## App
 
 - [x] Master switches "Tone and Dynamics" and "Space", page and mini window: UI cards-*, mini-window-masters
 - [ ] The same in the tray menu, the Game Bar widget and the local API (builds only)
-- [x] Settings per output: Custom, Link to Global, Copy to, Forget: UI custom-link-copy-forget
+- [x] Settings per output: Custom, Link to Global, copy to another output, Forget: UI custom-link-copy-forget
 - [x] Saved outputs list, Outputs column folded and reopened below 1250 px, Undo visible while folded: UI custom-link-copy-forget, narrow-window
-- [x] Pipeline view with full names, opening the effect: UI pipeline-and-self-check, core EveryStageHasItsFullName
+- [x] Pipeline under Settings, Diagnostics, with full names, opening the effect: UI pipeline-and-self-check, settings-and-back, core EveryStageHasItsFullName
 - [x] Status and failure reasons with no driver: UI no-audio-device, engine `noaudio`
 - [x] Event log export: UI event-log-export
 - [x] Self-check measures each effect: engine session checks. In the demo it only reports that the engine is not running
-- [x] Presets new, apply, duplicate, delete, export, import of a phone profile: UI presets
+- [x] Preset list in the header: save, apply, undo, rename, delete, export, import of a phone profile: UI presets
+- [x] Effect cards keep their place when switched on and off: UI cards-do-not-move
+- [x] Text centred in buttons and segments, even gaps around the chosen segment, hover over a whole card, at 100 % and 150 %: UI pixels-100, pixels-150
 - [x] Keyboard control of the graph: UI graph-keyboard
 - [ ] Gamepad control with a controller (key mapping only: core AmountBarsAndGamepad)
 - [ ] Windows notification on output change, listening reminder

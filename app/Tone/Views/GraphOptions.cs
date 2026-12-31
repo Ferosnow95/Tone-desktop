@@ -5,7 +5,7 @@ using Tone.Services;
 
 namespace Tone.Views;
 
-/// <summary>Graph and visualizer options, shared by the graph, Monitor and Settings.</summary>
+/// <summary>Graph and visualizer options, shared by the graph and Settings.</summary>
 internal static class GraphOptions
 {
     public static Microsoft.UI.Xaml.Controls.StackPanel Build(double width)

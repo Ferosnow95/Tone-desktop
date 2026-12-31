@@ -115,6 +115,38 @@ public sealed class Form
         return b;
     }
 
+    /// <summary>
+    /// A button as large as the card it lies in. It paints nothing itself, so the card shows the hover and pressed
+    /// wash over all of it; the focus ring goes around the whole card.
+    /// </summary>
+    public static Button CardButton(UIElement content, Action click, string name)
+    {
+        var b = RowButton(content, click, name);
+        b.Template = (ControlTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+            "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'>" +
+            "<Border Background='Transparent' CornerRadius='{TemplateBinding CornerRadius}'><ContentPresenter Content='{TemplateBinding Content}' " +
+            "Margin='{TemplateBinding Padding}' VerticalAlignment='Center'/></Border></ControlTemplate>");
+        b.UseSystemFocusVisuals = true;
+        b.CornerRadius = new CornerRadius(7);
+        b.VerticalAlignment = VerticalAlignment.Stretch;
+        return b;
+    }
+
+    /// <summary>The wash of a card with a <see cref="CardButton"/> in it, following the pointer over the card.</summary>
+    public static Border Wash(Border card)
+    {
+        var wash = new Border { CornerRadius = new CornerRadius(7), IsHitTestVisible = false };
+        var over = false;
+        void Paint(bool pressed) => wash.Background = ToneBrushes.Get(!over ? "ToneTransparentBrush" : pressed ? "TonePressedWashBrush" : "ToneHoverWashBrush");
+        card.PointerEntered += (_, _) => { over = true; Paint(false); };
+        card.PointerExited += (_, _) => { over = false; Paint(false); };
+        card.PointerCanceled += (_, _) => { over = false; Paint(false); };
+        // the button inside handles these
+        card.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => Paint(true)), true);
+        card.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler((_, _) => Paint(false)), true);
+        return wash;
+    }
+
     /// <summary>Two lines: a name and what there is to say about it.</summary>
     public static StackPanel Lines(string title, string? sub)
     {

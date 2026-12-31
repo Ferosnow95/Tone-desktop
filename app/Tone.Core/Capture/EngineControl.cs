@@ -26,8 +26,8 @@ public sealed class EngineControl(INativeChain chain, Convolvers convolvers, str
     /// <summary>Set once the engine produced invalid audio that no script explains.</summary>
     public string? Failed { get; private set; }
 
-    public void Apply(Profile p, FxEnv env, DeviceClass cls = DeviceClass.Headphones) =>
-        Apply(fs => CapturePlan.Build(p, EffectPlan.Build(p, cls: cls, autoEq: env.AutoEq, ddc: env.Ddc), env, fs, _status));
+    public void Apply(Profile p, FxEnv env, DeviceClass cls = DeviceClass.Headphones, bool additive = false) =>
+        Apply(fs => CapturePlan.Build(p, EffectPlan.Build(p, cls: cls, autoEq: env.AutoEq, ddc: env.Ddc, additive: additive), env, fs, _status));
 
     /// <summary>plan builds the settings for a sample rate; it is kept and used again when the engine is rebuilt.</summary>
     public void Apply(Func<double, CapturePlan> plan)

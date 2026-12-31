@@ -48,7 +48,8 @@ public static class PresetFile
     public static string Write(string name, Profile p)
     {
         var o = new JsonObject { ["name"] = name };
-        foreach (var (k, v) in ProfileJson.ToJson(p)) o[k] = v?.DeepClone();
+        // the marker only matters with Parametric on; the factory files stay as they are
+        foreach (var (k, v) in p.Fx.Parametric.On ? ProfileJson.ToStored(p) : ProfileJson.ToJson(p)) o[k] = v?.DeepClone();
         return o.ToJsonString();
     }
 
@@ -59,7 +60,7 @@ public static class PresetFile
         try
         {
             var name = o["name"] == null ? null : o.OptString("name").Trim();
-            return (string.IsNullOrEmpty(name) ? null : name, ProfileJson.FromJson(o));
+            return (string.IsNullOrEmpty(name) ? null : name, ProfileJson.FromStored(o));
         }
         catch (Exception e) when (e is InvalidOperationException or FormatException or ArgumentException) { return null; }
     }

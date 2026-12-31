@@ -7,68 +7,10 @@
 
     <Grid x:Name="Root">
         <Grid.Resources>
-            <!-- 40px square rail item; selected = raised fill, light icon. -->
-            <Style x:Key="ToneRailItem" TargetType="ToggleButton">
-                <Setter Property="Width" Value="{StaticResource ToneRailItemSize}" />
-                <Setter Property="Height" Value="{StaticResource ToneRailItemSize}" />
-                <Setter Property="Padding" Value="0" />
-                <Setter Property="Foreground" Value="{StaticResource ToneLabelBrush}" />
-                <Setter Property="Background" Value="{StaticResource ToneTransparentBrush}" />
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="ToggleButton">
-                            <Border x:Name="Root"
-                                    Background="{TemplateBinding Background}"
-                                    CornerRadius="{StaticResource ToneRadius}">
-                                <VisualStateManager.VisualStateGroups>
-                                    <VisualStateGroup x:Name="CommonStates">
-                                        <VisualState x:Name="Normal" />
-                                        <VisualState x:Name="PointerOver">
-                                            <VisualState.Setters>
-                                                <Setter Target="Root.Background" Value="{StaticResource ToneCardBrush}" />
-                                                <Setter Target="Icon.Foreground" Value="{StaticResource ToneTextSecondaryBrush}" />
-                                            </VisualState.Setters>
-                                        </VisualState>
-                                        <VisualState x:Name="Pressed">
-                                            <VisualState.Setters>
-                                                <Setter Target="Root.Background" Value="{StaticResource ToneRaisedBrush}" />
-                                            </VisualState.Setters>
-                                        </VisualState>
-                                        <VisualState x:Name="Checked">
-                                            <VisualState.Setters>
-                                                <Setter Target="Root.Background" Value="{StaticResource ToneTextBrush}" />
-                                                <Setter Target="Icon.Foreground" Value="{StaticResource ToneBaseBrush}" />
-                                            </VisualState.Setters>
-                                        </VisualState>
-                                        <VisualState x:Name="CheckedPointerOver">
-                                            <VisualState.Setters>
-                                                <Setter Target="Root.Background" Value="{StaticResource ToneValueBrush}" />
-                                                <Setter Target="Icon.Foreground" Value="{StaticResource ToneBaseBrush}" />
-                                            </VisualState.Setters>
-                                        </VisualState>
-                                        <VisualState x:Name="CheckedPressed">
-                                            <VisualState.Setters>
-                                                <Setter Target="Root.Background" Value="{StaticResource ToneTextSecondaryBrush}" />
-                                                <Setter Target="Icon.Foreground" Value="{StaticResource ToneBaseBrush}" />
-                                            </VisualState.Setters>
-                                        </VisualState>
-                                    </VisualStateGroup>
-                                </VisualStateManager.VisualStateGroups>
-                                <FontIcon x:Name="Icon"
-                                          Glyph="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                                          FontSize="18"
-                                          Foreground="{TemplateBinding Foreground}"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
-
             <!-- Processing on/off: light fill when on. -->
             <Style x:Key="TonePowerItem" TargetType="ToggleButton">
-                <Setter Property="Width" Value="{StaticResource ToneRailItemSize}" />
-                <Setter Property="Height" Value="{StaticResource ToneRailItemSize}" />
+                <Setter Property="Width" Value="{StaticResource ToneControlHeight}" />
+                <Setter Property="Height" Value="{StaticResource ToneControlHeight}" />
                 <Setter Property="Padding" Value="0" />
                 <Setter Property="Foreground" Value="{StaticResource ToneLabelBrush}" />
                 <Setter Property="Background" Value="{StaticResource ToneTransparentBrush}" />
@@ -135,48 +77,17 @@
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="{StaticResource ToneRailColumnWidth}" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-
-            <!-- Left rail: 60px wide, 40px items. -->
-            <Grid Grid.Column="0" Padding="10,8,10,12">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <StackPanel Spacing="8">
-                    <ToggleButton x:Name="EffectsItem" Style="{StaticResource ToneRailItem}"
-                                  Tag="&#xE9E9;" Checked="OnRailItemClick" Click="OnRailItemClick"
-                                  ToolTipService.ToolTip="Effects"
-                                  AutomationProperties.Name="Effects" />
-                    <ToggleButton x:Name="PresetsItem" Style="{StaticResource ToneRailItem}"
-                                  Tag="&#xE8FD;" Checked="OnRailItemClick" Click="OnRailItemClick"
-                                  ToolTipService.ToolTip="Presets"
-                                  AutomationProperties.Name="Presets" />
-                    <ToggleButton x:Name="MonitorItem" Style="{StaticResource ToneRailItem}"
-                                  Tag="&#xE9D2;" Checked="OnRailItemClick" Click="OnRailItemClick"
-                                  ToolTipService.ToolTip="Monitor"
-                                  AutomationProperties.Name="Monitor" />
-                </StackPanel>
-
-                <StackPanel Grid.Row="1" Spacing="8">
-                    <ToggleButton x:Name="PowerItem" Style="{StaticResource TonePowerItem}"
-                                  Checked="OnPowerClick" Unchecked="OnPowerClick" Click="OnPowerClick"
-                                  ToolTipService.ToolTip="Processing on or off"
-                                  AutomationProperties.Name="Processing" />
-                    <ToggleButton x:Name="SettingsItem" Style="{StaticResource ToneRailItem}"
-                                  Tag="&#xE713;" Checked="OnRailItemClick" Click="OnRailItemClick"
-                                  ToolTipService.ToolTip="Settings"
-                                  AutomationProperties.Name="Settings" />
-                </StackPanel>
-            </Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
             <!-- Collapsed sources: a strip of device icons with an expand button. -->
-            <StackPanel x:Name="SourcesStrip" Grid.Column="1" Width="40" Margin="10,8,10,12" Spacing="10" Visibility="Collapsed">
-                <Button Click="OnToggleSources" Width="28" Height="28" Padding="0" HorizontalAlignment="Center"
+            <StackPanel x:Name="SourcesStrip" Width="40" Margin="10,8,10,12" Spacing="10" Visibility="Collapsed">
+                <Button Click="OnToggleSources" Width="{StaticResource ToneControlHeight}" Height="{StaticResource ToneControlHeight}" Padding="0" HorizontalAlignment="Center"
                         Background="Transparent" BorderThickness="0" CornerRadius="6"
                         ToolTipService.ToolTip="Show sources" AutomationProperties.Name="Show sources">
                     <FontIcon Glyph="&#xE8A0;" FontSize="16" Foreground="{StaticResource ToneTextSecondaryBrush}" />
@@ -185,7 +96,7 @@
             </StackPanel>
 
             <!-- Sources column: outputs in failover priority order (top plays first), then inputs. -->
-            <Grid x:Name="SourcesPane" Grid.Column="1" Width="{StaticResource ToneOutputsWidth}" Margin="10,6,20,12">
+            <Grid x:Name="SourcesPane" Width="{StaticResource ToneOutputsWidth}" Margin="14,6,16,12">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -194,9 +105,9 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Grid Height="32">
+                <Grid Height="{StaticResource ToneControlHeight}">
                     <TextBlock Text="Outputs" Style="{StaticResource ToneCardTitleText}" VerticalAlignment="Center" />
-                    <Button Click="OnToggleSources" Width="28" Height="28" Padding="0" HorizontalAlignment="Right"
+                    <Button Click="OnToggleSources" Width="{StaticResource ToneControlHeight}" Height="{StaticResource ToneControlHeight}" Padding="0" HorizontalAlignment="Right"
                             Background="Transparent" BorderThickness="0" CornerRadius="6"
                             ToolTipService.ToolTip="Hide sources" AutomationProperties.Name="Hide sources">
                         <FontIcon Glyph="&#xE89F;" FontSize="16" Foreground="{StaticResource ToneTextSecondaryBrush}" />
@@ -238,7 +149,20 @@
                            HorizontalAlignment="Center" Margin="0,0,0,16" Visibility="Collapsed" />
             </Grid>
 
-            <Grid Grid.Column="2">
+            <!-- Under the outputs, also when they are folded to icons. -->
+            <StackPanel x:Name="Footer" Grid.Row="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left" Margin="14,0,0,12">
+                <ToggleButton x:Name="PowerItem" Style="{StaticResource TonePowerItem}"
+                              Checked="OnPowerClick" Unchecked="OnPowerClick" Click="OnPowerClick"
+                              ToolTipService.ToolTip="Processing on or off"
+                              AutomationProperties.Name="Processing" />
+                <Button x:Name="SettingsItem" Click="OnSettingsClick" Width="{StaticResource ToneControlHeight}" Height="{StaticResource ToneControlHeight}"
+                        Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="{StaticResource ToneRadius}"
+                        ToolTipService.ToolTip="Settings" AutomationProperties.Name="Settings">
+                    <FontIcon Glyph="&#xE713;" FontSize="18" Foreground="{StaticResource ToneTextSecondaryBrush}" />
+                </Button>
+            </StackPanel>
+
+            <Grid Grid.Column="1" Grid.RowSpan="2">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
@@ -246,21 +170,22 @@
                 <InfoBar x:Name="EngineBar" Severity="Warning" IsOpen="False" IsClosable="True"
                          Title="Audio engine unavailable" Margin="0,0,8,8" />
                 <Frame x:Name="ContentFrame" Grid.Row="1" />
-                <!-- beside the Outputs column, so it shows while that column is folded too -->
-                <Border x:Name="SwitchNotice" Grid.RowSpan="2" VerticalAlignment="Bottom" HorizontalAlignment="Left" Width="240" Margin="0,0,0,16" Padding="12,8"
-                        Background="{StaticResource ToneCardBrush}" BorderBrush="{StaticResource ToneCardBorderBrush}"
-                        BorderThickness="1" CornerRadius="{StaticResource ToneRadius}" Visibility="Collapsed"
-                        AutomationProperties.LiveSetting="Polite">
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="SwitchText" Style="{StaticResource ToneBodyText}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Content="Undo" Click="OnUndoSwitch" />
-                    </Grid>
-                </Border>
             </Grid>
+
+            <!-- above power and Settings; also what a preset did, with Undo -->
+            <Border x:Name="SwitchNotice" Grid.ColumnSpan="2" VerticalAlignment="Bottom" HorizontalAlignment="Left" Width="272" Margin="14,0,0,56" Padding="12,8"
+                    Background="{StaticResource ToneCardBrush}" BorderBrush="{StaticResource ToneCardBorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource ToneRadius}" Visibility="Collapsed"
+                    AutomationProperties.LiveSetting="Polite">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="SwitchText" Style="{StaticResource ToneBodyText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Button x:Name="UndoButton" Grid.Column="1" Content="Undo" Style="{StaticResource ToneSecondaryButton}" Click="OnUndoSwitch" />
+                </Grid>
+            </Border>
         </Grid>
     </Grid>
 </Window>

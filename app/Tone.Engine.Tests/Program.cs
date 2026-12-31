@@ -56,6 +56,33 @@ harness.Control.SetVolume(0, 0);
 
 if (only.Length == 0)
 {
+    // ---------------------------------------------------------------- the curve beside AutoEQ and parametric bands
+    Console.WriteLine();
+    double Level(Profile p, double hz)
+    {
+        var tone = new float[harness.Rate / 512 * 512 * 2];
+        for (var i = 0; i < tone.Length / 2; i++) tone[2 * i] = tone[2 * i + 1] = (float)(.05 * Math.Sin(2 * Math.PI * hz * i / harness.Rate));
+        harness.Apply(p, new FxEnv(AutoEq: Cases.Headphones));
+        harness.Process(tone);
+        var wet = harness.Process(tone);
+        double sum = 0;
+        for (var i = wet.Length / 2; i < wet.Length; i++) sum += (double)wet[i] * wet[i];
+        return 10 * Math.Log10(sum / (wet.Length - wet.Length / 2) + 1e-20);
+    }
+    Profile Deep(int depth) => Cases.Dry with
+    {
+        Tone = Cases.Dry.Tone with { Shape = EqShape.V, Base = EqShape.V, Depth = depth, Gains = EqMath.ShapeGains(EqShape.V, depth) },
+        Switches = Cases.Dry.Switches with { Tone = true, Eq = true, Autoeq = true },
+        Fx = new EffectsConfig { Parametric = new ParametricConfig(true, new[] { new PeqBand(PeqType.Peak, 3000, 4, 1) }.ToEqList()) },
+    };
+    // 63 Hz against 1 kHz, so that the preamp's own share drops out
+    var measured = Level(Deep(90), 63) - Level(Deep(30), 63) - (Level(Deep(90), 1000) - Level(Deep(30), 1000));
+    var deep = Layers.UserCurve(EqMath.ShapeGains(EqShape.V, 90));
+    var shallow = Layers.UserCurve(EqMath.ShapeGains(EqShape.V, 30));
+    var expected = deep[5] - shallow[5] - (deep[17] - shallow[17]);
+    Check(Math.Abs(measured - expected) < 1, $"AutoEQ + parametric + V: depth 90 against 30 moves 63 Hz by {measured:0.00} dB over 1 kHz, the curve says {expected:0.00}");
+    harness.Apply(Cases.Dry, new FxEnv());
+
     // ---------------------------------------------------------------- everything at once
     Console.WriteLine();
     Console.WriteLine($"{"everything on",-30} {"delay ms",9} {"CPU % of a core",16}  result");

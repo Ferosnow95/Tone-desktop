@@ -167,6 +167,24 @@ public sealed record ToneConfig
     public int DynBass { get; init; }
     public int Dynamics { get; init; }
     public bool Night { get; init; }
+    /// <summary>The custom curve as it was drawn and how much of it <see cref="Gains"/> holds (Windows' Depth on a custom curve).</summary>
+    public EqList<float>? Drawn { get; init; }
+    public int DrawnDepth { get; init; } = 100;
+
+    // anything else that sets the gains leaves these behind, and then what is there counts as drawn
+    private bool Scaled => Drawn != null && Drawn.Count == Gains.Count && EqMath.Scale(Drawn, DrawnDepth).Equals(Gains);
+    public EqList<float> DrawnCurve => Scaled ? Drawn! : Gains;
+    /// <summary>What the Depth slider shows.</summary>
+    public int ShownDepth => Shape != EqShape.Custom ? Depth : Scaled ? DrawnDepth : 100;
+    /// <summary>Depth has nothing to scale on a flat curve.</summary>
+    public bool HasDepth => Shape switch { EqShape.Flat => false, EqShape.Custom => DrawnCurve.Any(g => g != 0f), _ => true };
+
+    public ToneConfig WithDepth(int depth) => Shape switch
+    {
+        EqShape.Flat => this,
+        EqShape.Custom => this with { Drawn = DrawnCurve, DrawnDepth = depth, Gains = EqMath.Scale(DrawnCurve, depth) },
+        _ => this with { Depth = depth, Base = Shape, Gains = EqMath.ShapeGains(Shape, depth) },
+    };
 }
 
 public sealed record Seg(float C1x, float C1y, float C2x, float C2y, float X, float Y);
@@ -182,6 +200,11 @@ public static class EqMath
     public static EqList<float> ShapeGains(EqShape shape, int depth)
     {
         var b = shape switch { EqShape.V => V, EqShape.U => U, _ => new float[10] };
+        return Scale(b, depth);
+    }
+
+    public static EqList<float> Scale(IReadOnlyList<float> b, int depth)
+    {
         var d = Math.Clamp(depth, 0, 100) / 100f;
         return b.Select(x => J.Round(x * d * 10) / 10f).ToEqList();
     }
@@ -330,7 +353,7 @@ public sealed record EffectPlan(
     float[] InputGainsDb, MbcPlan Mbc, LimiterCfg LimiterCfg, EqBreakdown? Breakdown)
 {
     public static EffectPlan Build(Profile p, DeviceCaps? caps = null, DeviceClass cls = DeviceClass.Headphones, string routeKey = "",
-        AutoEqProfile? autoEq = null, DdcData? ddc = null)
+        AutoEqProfile? autoEq = null, DdcData? ddc = null, bool additive = false)
     {
         caps ??= DeviceCaps.Current();
         var sw = p.Switches; var t = p.Tone;
@@ -339,7 +362,7 @@ public sealed record EffectPlan(
         var virt = sw.VirtOn ? VirtMath.ToParams(p.Space.VirtMode, p.Space.VirtStrength, amount, caps, cls, routeKey) : null;
         var night = sw.CompOn && t.Night;
         var limiter = sw.Tone && (t.Limiter || night);
-        var b = EqLayers.Compute(p, cls == DeviceClass.Headphones ? autoEq : null, caps, ddc);
+        var b = EqLayers.Compute(p, cls == DeviceClass.Headphones ? autoEq : null, caps, ddc, additive);
         int? loud = sw.LoudnessOn && t.Loudness > 0 ? Math.Clamp(EqMath.LoudnessMb(t.Loudness), Math.Max(0, caps.LoudMinMb), caps.LoudMaxMb) : null;
 
         var dynBassDb = sw.DynBassOn && t.DynBass > 0 ? t.DynBass / 100f * MbcMath.MaxDynBassDb : 0f;

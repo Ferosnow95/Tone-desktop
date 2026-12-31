@@ -38,6 +38,8 @@ public sealed partial class CurveGraph : UserControl
 
     private CurveData _curve = CurveData.Empty;
     private List<GraphPoint> _nodes = [];
+    /// <summary>The ten points while the bands are the ones to drag: shown dimmed.</summary>
+    private List<GraphPoint> _dimmed = [];
     private float _range = 12f;
     private bool _parametric;
     private bool _comparing;
@@ -67,6 +69,7 @@ public sealed partial class CurveGraph : UserControl
         set
         {
             _comparing = value;
+            Describe();
             _canvas.Invalidate();
         }
     }
@@ -128,6 +131,23 @@ public sealed partial class CurveGraph : UserControl
 
     private void OnChanged(bool rebuild) => Rebuild();
 
+    // the drawing in words, for screen readers and the interface tests
+    private void Describe()
+    {
+        var db = GraphMath.Points(Live.Profile.Tone.Gains).Select(p => (_comparing ? 0f : Response(p.Freq, true)).ToString("0.0", CultureInfo.InvariantCulture));
+        var s = _comparing ? default : _surround;
+        AutomationProperties.SetItemStatus(this, string.Create(CultureInfo.InvariantCulture,
+            $"{string.Join(' ', db)}; surround {s.Halo:0.00} {s.HfDamp:0.00} {s.Outline:0.00}"));
+    }
+
+    protected override Microsoft.UI.Xaml.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed partial class Peer(CurveGraph owner) : Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer(owner)
+    {
+        protected override Microsoft.UI.Xaml.Automation.Peers.AutomationControlType GetAutomationControlTypeCore() => Microsoft.UI.Xaml.Automation.Peers.AutomationControlType.Group;
+        protected override string GetClassNameCore() => nameof(CurveGraph);
+    }
+
     private void OnUi()
     {
         _moving = true;
@@ -139,7 +159,9 @@ public sealed partial class CurveGraph : UserControl
         var p = Live.Profile;
         var autoEq = Live.Cls == DeviceClass.Headphones ? Live.AutoEq?.Profile : null;
         var ddc = Live.Ddc?.Data;
-        _curve = CurveModel.Build(EffectPlan.Build(p, cls: Live.Cls, routeKey: Live.Route.Key, autoEq: autoEq, ddc: ddc));
+        var plan = EffectPlan.Build(p, cls: Live.Cls, routeKey: Live.Route.Key, autoEq: autoEq, ddc: ddc, additive: true);
+        _curve = CurveModel.Build(plan);
+        _surround = LookOf(p, plan);
         _parametric = ParametricSelected && p.Fx.Parametric.On;
         // the scale does not move under a point that is being dragged
         if (_drag < 0)
@@ -149,6 +171,8 @@ public sealed partial class CurveGraph : UserControl
         _nodes = _parametric
             ? p.Fx.Parametric.Bands.Select((b, i) => new GraphPoint(i, b.Freq, b.Type.UsesGain() ? b.GainDb : 0f, b.Q)).ToList()
             : GraphMath.Points(p.Tone.Gains);
+        _dimmed = _parametric && p.Switches.EqOn ? GraphMath.Points(p.Tone.Gains) : [];
+        Describe();
         SyncThumbs();
         Layout();
     }
@@ -262,6 +286,10 @@ public sealed partial class CurveGraph : UserControl
         var now = Environment.TickCount64;
         var dt = Math.Clamp((now - _frameAt) / 1000f, 0.001f, 0.1f);
         _frameAt = now;
+        if (StepSurround(dt))
+        {
+            _canvas.Invalidate();
+        }
         if (Live.Ui.SpectrumStyle == UiSettings.SpectrumOff)
         {
             return;
@@ -353,6 +381,7 @@ public sealed partial class CurveGraph : UserControl
         {
             DrawSpectrum(ds, sender, ThemeColor.Of("ToneLabelBrush", 48));
         }
+        DrawSurround(ds, sender, w);
         var accent = ThemeColor.Of("ToneAccentBrush");
         var channels = Live.Profile.Fx.Parametric.On && Live.Profile.Fx.Parametric.Bands.Any(b => b.Channel != PeqChannel.Both);
         for (var side = channels ? 1 : 0; side >= 0; side--)
@@ -387,6 +416,13 @@ public sealed partial class CurveGraph : UserControl
         }
         var fill = ThemeColor.Of("ToneShellBrush");
         var ring = ThemeColor.Of("ToneTextBrush");
+        foreach (var n in _dimmed)
+        {
+            var at = new Vector2(X(n.Freq), Y(Response(n.Freq, true)));
+            var grey = ThemeColor.Of("ToneLabelBrush", 110);
+            ds.FillCircle(at, 4, fill);
+            ds.DrawCircle(at, 4, grey, 1.5f);
+        }
         for (var i = 0; i < _nodes.Count; i++)
         {
             var at = At(i);

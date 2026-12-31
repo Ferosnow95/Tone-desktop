@@ -32,6 +32,9 @@ public sealed record ParametricConfig(bool On, EqList<PeqBand> Bands)
 {
     public const int MaxBands = 32;
     public ParametricConfig() : this(false, EqList<PeqBand>.Empty) { }
+    /// <summary>The <see cref="EqPresets"/> entry the bands came from, and the user's own bands kept meanwhile.</summary>
+    public string? Preset { get; init; }
+    public EqList<PeqBand>? Own { get; init; }
 }
 
 /// <summary>Seven-band compander; the gains are the engine's own dynamic-range factors, 0 leaves a band alone.</summary>
@@ -186,16 +189,9 @@ public static class FxJson
             foreach (var (key, x) in m) v[key] = D(x);
             values[id] = v;
         }
-        return new JsonObject
+        var o = new JsonObject
         {
-            ["peq"] = new JsonObject
-            {
-                ["on"] = c.Parametric.On,
-                ["bands"] = Json.Array(c.Parametric.Bands.Select(b => (JsonNode)new JsonObject
-                {
-                    ["type"] = J.Name(b.Type), ["f"] = D(b.Freq), ["g"] = D(b.GainDb), ["q"] = D(b.Q), ["ch"] = J.Name(b.Channel), ["on"] = b.On,
-                })),
-            },
+            ["peq"] = new JsonObject { ["on"] = c.Parametric.On, ["bands"] = Bands(c.Parametric.Bands) },
             ["comp"] = new JsonObject { ["on"] = k.On, ["tc"] = D(k.TimeConstant), ["gran"] = k.Granularity, ["res"] = k.Resolution, ["freqs"] = Json.Array(k.Freqs), ["gains"] = Json.Array(k.Gains) },
             ["tube"] = new JsonObject { ["on"] = c.Tube.On, ["drive"] = D(c.Tube.DriveDb) },
             ["vbass"] = new JsonObject { ["on"] = c.VirtualBass.On, ["strength"] = c.VirtualBass.Strength, ["cutoff"] = c.VirtualBass.CutoffHz },
@@ -211,7 +207,23 @@ public static class FxJson
             ["reverb"] = new JsonObject { ["engine"] = c.Reverb.UseEngine, ["preset"] = c.Reverb.Preset },
             ["ir"] = new JsonObject { ["mode"] = J.Name(c.Convolver.Mode), ["norm"] = c.Convolver.Normalise },
         };
+        if (c.Parametric.Preset is { } preset)
+        {
+            o["peq"]!["preset"] = preset;
+            o["peq"]!["own"] = Bands(c.Parametric.Own ?? EqList<PeqBand>.Empty);
+        }
+        return o;
     }
+
+    private static JsonArray Bands(EqList<PeqBand> bands) => Json.Array(bands.Select(b => (JsonNode)new JsonObject
+    {
+        ["type"] = J.Name(b.Type), ["f"] = D(b.Freq), ["g"] = D(b.GainDb), ["q"] = D(b.Q), ["ch"] = J.Name(b.Channel), ["on"] = b.On,
+    }));
+
+    private static EqList<PeqBand> Bands(JsonArray? a) =>
+        a == null ? EqList<PeqBand>.Empty : a.Take(ParametricConfig.MaxBands).Select(n => n as JsonObject ?? new JsonObject()).Select(b =>
+            new PeqBand(J.EnumOr(b.OptString("type"), PeqType.Peak), b.OptFloat("f", 1000), b.OptFloat("g", 0), b.OptFloat("q", 1),
+                J.EnumOr(b.OptString("ch"), PeqChannel.Both), b.OptBoolean("on", true)).Clamped()).ToEqList();
 
     private static LiveProgConfig LiveProg(JsonObject l, EqMap<string, EqMap<string, float>> values)
     {
@@ -243,10 +255,9 @@ public static class FxJson
         JsonObject Sub(string k) => o.OptObject(k) ?? new JsonObject();
 
         var p = Sub("peq");
-        var a = p.OptArray("bands");
-        var bands = a == null ? EqList<PeqBand>.Empty : a.Take(ParametricConfig.MaxBands).Select(n => n as JsonObject ?? new JsonObject()).Select(b =>
-            new PeqBand(J.EnumOr(b.OptString("type"), PeqType.Peak), b.OptFloat("f", 1000), b.OptFloat("g", 0), b.OptFloat("q", 1),
-                J.EnumOr(b.OptString("ch"), PeqChannel.Both), b.OptBoolean("on", true)).Clamped()).ToEqList();
+        var bands = Bands(p.OptArray("bands"));
+        var named = p.OptString("preset");
+        var own = EqPresets.Find(named) == null ? null : Bands(p.OptArray("own"));
 
         var co = Sub("comp");
         var comp = new CompanderConfig
@@ -274,7 +285,7 @@ public static class FxJson
         var ir = Sub("ir");
         return new EffectsConfig
         {
-            Parametric = new ParametricConfig(p.OptBoolean("on", false), bands),
+            Parametric = new ParametricConfig(p.OptBoolean("on", false), bands) { Preset = own == null ? null : named, Own = own },
             Compander = comp,
             Tube = new TubeConfig(tu.OptBoolean("on", false), Math.Clamp(tu.OptFloat("drive", 2).Fin(2f), TubeConfig.Min, TubeConfig.Max)),
             VirtualBass = new VirtualBassConfig(vb.OptBoolean("on", false), Math.Clamp(vb.OptInt("strength", 25), 0, 100),

@@ -17,6 +17,33 @@
             <Color x:Key="SystemAccentColorDark1">#5B8DEF</Color>
             <Color x:Key="SystemAccentColorDark2">#4A77D1</Color>
             <Color x:Key="SystemAccentColorDark3">#3C62AE</Color>
+
+            <!-- One-line controls are all ToneControlHeight, their text centred cap height to baseline. -->
+            <DataTemplate x:Key="ToneComboText">
+                <TextBlock Text="{Binding}" TextLineBounds="Tight" TextTrimming="CharacterEllipsis" />
+            </DataTemplate>
+            <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
+                <Setter Property="Height" Value="{StaticResource ToneControlHeight}" />
+                <Setter Property="Padding" Value="12,0,0,0" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="ItemTemplate" Value="{StaticResource ToneComboText}" />
+            </Style>
+            <Style TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
+                <Setter Property="MinHeight" Value="{StaticResource ToneControlHeight}" />
+                <Setter Property="Padding" Value="11,8,6,7" />
+                <Setter Property="FontSize" Value="13" />
+            </Style>
+            <Style x:Key="ToneDialogButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Height" Value="{StaticResource ToneControlHeight}" />
+                <Setter Property="Padding" Value="16,0" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+            <Style x:Key="ToneDialogAccentButton" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+                <Setter Property="Height" Value="{StaticResource ToneControlHeight}" />
+                <Setter Property="Padding" Value="16,0" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

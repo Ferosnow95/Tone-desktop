@@ -19,6 +19,8 @@ public sealed partial class SegmentedControl : UserControl
     public SegmentedControl()
     {
         InitializeComponent();
+        // 1 px frame and 3 px inside it around 28 px segments
+        Height = Ui.ControlHeight;
     }
 
     public event EventHandler? SelectionChanged;

@@ -64,7 +64,7 @@ internal sealed unsafe partial class Harness
     {
         var scripts = p.Fx.LiveProg.Slots().Values.Distinct().ToDictionary(id => id, id => Repo.ScriptText(id)!);
         env = env with { Scripts = scripts };
-        Control.Apply(fs => CapturePlan.Build(p, EffectPlan.Build(p, cls: cls, autoEq: env.AutoEq, ddc: env.Ddc), env, fs, Status));
+        Control.Apply(fs => CapturePlan.Build(p, EffectPlan.Build(p, cls: cls, autoEq: env.AutoEq, ddc: env.Ddc, additive: true), env, fs, Status));
     }
 
     /// <summary>Noise and tones in bursts of different levels, partly different left and right, with a little offset.</summary>

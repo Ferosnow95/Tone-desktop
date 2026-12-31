@@ -5,6 +5,8 @@ Tone is a Windows-first rebuild of FxSound: a WinUI 3 app on the same virtual au
 ## What 0.3.0 does
 
 - Effects in three groups: Tone (equalizer, parametric EQ, AutoEq, DDC, bass, loudness and more), Space (reverb, virtualizer, crossfeed, widening, impulse responses) and Dynamics (compressor, limiter, scripts, ear safety).
+- One page: outputs, the graph and the effects. Settings, with Diagnostics at its end, opens in its place.
+- Ready-made sets of parametric bands (Rock, Vocal clarity and so on). The curve and the parametric bands add up.
 - One-tap styles, and presets saved as `.tone.json` files (the phone app's profile with a name). An FxSound `.fac` preset can be imported for its EQ curve.
 - Settings per output, or linked to Global. A new output starts flat with every effect off and the limiter on.
 - Tray panel, mini window and Xbox Game Bar widget with the Tone, Space and Dynamics switches, styles and presets.

@@ -4,11 +4,11 @@ internal static class Tests
 {
     private static readonly (string Group, (string Id, string Title)[] Cards)[] Groups =
     [
-        ("Tone", [("parametric", "Parametric EQ"), ("bass", "Bass"), ("vbass", "Virtual bass"), ("loudness", "Loudness"), ("dynloud", "Volume-aware loudness"),
+        ("Tone", [("parametric", "Parametric EQ"), ("bass", "Bass"), ("vbass", "Virtual bass"), ("loudness", "Loudness"), ("dynloud", "Adaptive loudness"),
             ("balance", "Balance"), ("autoeq", "AutoEQ"), ("target", "Target and tilt"), ("ddc", "DDC"), ("hearing", "Hearing match")]),
         ("Space", [("style", "Style"), ("reverb", "Reverb"), ("virtualizer", "Virtualizer"), ("depth", "Depth surround"), ("crossfeed", "Crossfeed"),
             ("widen", "Stereo widening"), ("convolver", "Convolver")]),
-        ("Dynamics", [("preamp", "Preamp"), ("comp", "Compressor"), ("compander", "Multiband compander"), ("tube", "Vacuum tube"), ("limiter", "Limiter"),
+        ("Dynamics", [("preamp", "Preamp"), ("comp", "Compressor"), ("compander", "Compander"), ("tube", "Vacuum tube"), ("limiter", "Limiter"),
             ("dynbass", "Dynamic bass"), ("warmth", "Analog warmth"), ("safety", "Ear safety"), ("scripts", "Scripts")]),
     ];
 
@@ -31,8 +31,14 @@ internal static class Tests
         ("scripts", "effects", "1440x900", Scripts),
         ("hearing-test-start-and-cancel", "effects", "1440x900", HearingTest),
         ("presets", "effects", "1440x900", Presets),
-        ("pipeline-and-self-check", "effects", "1440x900", Monitor),
+        ("cards-do-not-move", "effects", "1440x900", CardsStay),
+        ("curve-with-autoeq-and-parametric", "effects", "1440x900", CurveShows),
+        ("eq-presets", "effects", "1440x900", EqPresetList),
+        ("settings-and-back", "effects", "1440x900", SettingsAndBack),
+        ("pipeline-and-self-check", "effects", "1440x900", PipelineAndCheck),
         ("event-log-export", "effects", "1440x900", LogExport),
+        ("pixels-100", "effects", "1440x900", a => Pixels.Measure(a, 100)),
+        ("pixels-150", "effects", "1800x1050", a => Pixels.Measure(a, 150)),
         ("narrow-window", "effects", "1100x700", Narrow),
         ("mini-window-masters", "mini", "1440x900", Mini),
         ("no-audio-device", null, "", NoDevice),
@@ -246,11 +252,12 @@ internal static class Tests
         App.Until(() => a.Store.Linked(Phones), "Link to Global did not link");
         Thread.Sleep(600);
         Check(Others.All(a.Store.Linked), "the other outputs are not linked to start with");
-        a.Press("Copy to…");
+        App.Invoke(a.Id("preset"));
+        a.Press("Copy to another output…");
         App.Invoke(a.Named("All other outputs", ControlType.MenuItem));
         App.Until(() => Others.All(k => !a.Store.Linked(k)), "Copy to did not give the others their own settings");
         Check(a.Store.Load(Others[0], DeviceClass.Speaker).Tone.Shape == a.Profile.Tone.Shape, "the copy differs");
-        a.Go("Settings");
+        a.OpenSettings();
         a.Press("Forget Odyssey G95SC (NVIDIA High Definition Audio)");
         App.Until(() => a.Store.Linked(Others[0]), "Forget left the output its own settings");
         Check(!a.Store.Linked(Others[1]), "Forget touched another output");
@@ -341,66 +348,202 @@ internal static class Tests
         Check(!a.Profile.Fx.Hearing.On, "a cancelled test switched the effect on");
     }
 
+    /// <summary>The preset list: opens it and presses one of its rows or commands.</summary>
+    private static void FromList(App a, string name)
+    {
+        App.Invoke(a.Id("preset"));
+        a.Press(name);
+        Thread.Sleep(500);
+    }
+
+    private static void FromMenu(App a, string preset, string item)
+    {
+        App.Invoke(a.Id("preset"));
+        a.Press("More for " + preset);
+        App.Invoke(a.Named(item, ControlType.MenuItem));
+        Thread.Sleep(500);
+    }
+
+    private static void TypeName(App a, string name)
+    {
+        App.Until(() => a.DialogOpen, "no name dialog");
+        a.Named("Preset name", ControlType.Edit).Patterns.Value.Pattern.SetValue(name);
+        App.Invoke(a.Id("PrimaryButton"));
+        Thread.Sleep(500);
+    }
+
     private static void Presets(App a)
     {
-        var mine = Path.Combine(a.Folder, "Presets", "Test preset.tone.json");
-        var copy = Path.Combine(a.Folder, "Presets", "Test preset copy.tone.json");
-        a.Go("Presets");
-        a.Press("New from current");
-        App.Until(() => a.DialogOpen, "no name dialog");
-        App.Wait(() => a.All(ControlType.Edit).FirstOrDefault(), "no name box").Patterns.Value.Pattern.SetValue("Test preset");
-        App.Invoke(a.Id("PrimaryButton"));
-        App.Until(() => File.Exists(mine), "New did not write the preset");
+        string File_(string name) => Path.Combine(a.Folder, "Presets", name + ".tone.json");
+        string Button() => a.Id("preset").Name;
+        Check(Button() == "Preset: No preset", "the button reads " + Button());
+        FromList(a, "Save as preset…");
+        TypeName(a, "Test preset");
+        App.Until(() => File.Exists(File_("Test preset")), "Save did not write the preset");
+        App.Until(() => Button() == "Preset: Test preset", "the button reads " + Button());
         var saved = a.Profile;
-        Thread.Sleep(500);
 
-        var factory = Directory.GetFiles(Path.Combine(Path.GetDirectoryName(App.Exe)!, "Assets", "Presets"), "Bass Boost.tone.json").Single();
-        a.Changes("Apply a factory preset", () => a.Press("Apply Bass Boost"));
-        a.Changes("Apply my preset", () => a.Press("Apply Test preset"));
+        a.Changes("Apply a factory preset", () => FromList(a, "Apply Bass Boost"));
+        Check(Button() == "Preset: Bass Boost", "the button reads " + Button());
+        a.Changes("Undo", () => App.Invoke(a.Id("UndoButton")));
+        Check(a.Profile.Tone.Bass == saved.Tone.Bass && a.Profile.Tone.Gains.SequenceEqual(saved.Tone.Gains), "Undo did not bring the settings back");
+        a.Changes("Apply the factory preset again", () => FromList(a, "Apply Bass Boost"));
+        a.Changes("a change to it", () => a.Segment("Curve", "Flat"));
+        App.Until(() => Button() == "Preset: Bass Boost, edited", "the button reads " + Button());
+        a.Changes("Apply my preset", () => FromList(a, "Apply Test preset"));
         Check(a.Profile.Tone.Bass == saved.Tone.Bass && a.Profile.Tone.Gains.SequenceEqual(saved.Tone.Gains), "applying did not bring the saved settings back");
-        Check(File.Exists(factory), "the factory preset is gone");
 
-        a.Press("Test preset");
-        a.Press("Duplicate");
-        App.Until(() => File.Exists(copy), "no duplicate");
-        a.Press("Test preset copy");
-        a.Press("Delete preset");
-        App.Until(() => a.DialogOpen, "no confirmation");
-        App.Invoke(a.Id("PrimaryButton"));
-        App.Until(() => !File.Exists(copy), "not deleted");
+        FromMenu(a, "Test preset", "Rename…");
+        TypeName(a, "Renamed preset");
+        App.Until(() => File.Exists(File_("Renamed preset")) && !File.Exists(File_("Test preset")), "not renamed");
+        App.Until(() => Button() == "Preset: Renamed preset", "the button reads " + Button());
 
-        a.Press("Test preset");
-        a.Press("Export");
-        var exported = Path.Combine(a.Folder, "Presets export", "Test preset.tone.json");
-        App.Until(() => File.Exists(exported), "not exported");
+        FromMenu(a, "Renamed preset", "Export");
+        App.Until(() => File.Exists(Path.Combine(a.Folder, "Presets export", "Renamed preset.tone.json")), "not exported");
 
         // a profile in the phone's format, under another name
         var phone = Path.Combine(a.Folder, "From phone.tone.json");
         var profile = saved with { Tone = saved.Tone with { Balance = 40 } };
         File.WriteAllText(phone, PresetFile.Write("From phone", profile));
-        a.Press("Import");
+        FromList(a, "Import…");
         a.PickFile(phone);
-        App.Until(() => File.Exists(Path.Combine(a.Folder, "Presets", "From phone.tone.json")), "not imported");
-        a.Changes("Apply the imported profile", () => a.Press("Apply From phone"));
+        App.Until(() => File.Exists(File_("From phone")), "not imported");
+        a.Changes("Apply the imported profile", () => FromList(a, "Apply From phone"));
         Check(a.Profile.Tone.Balance == 40, "the imported profile did not arrive");
+
+        FromMenu(a, "Renamed preset", "Delete…");
+        App.Until(() => a.DialogOpen, "no confirmation");
+        App.Invoke(a.Id("PrimaryButton"));
+        App.Until(() => !File.Exists(File_("Renamed preset")), "not deleted");
     }
 
-    private static void Monitor(App a)
+    /// <summary>Switching effects on and off moves neither a title, nor a switch, nor a card.</summary>
+    private static void CardsStay(App a)
     {
-        a.Go("Monitor");
+        var problems = new List<string>();
+        foreach (var (group, cards) in Groups)
+        {
+            a.Segment("Effect group", group);
+            Thread.Sleep(800);
+            Dictionary<string, System.Drawing.Rectangle> Places()
+            {
+                // from the graph, so that a scrolled page does not count as a move
+                var from = a.Id("graph").BoundingRectangle;
+                var places = new Dictionary<string, System.Drawing.Rectangle>();
+                foreach (var (id, _) in cards)
+                    foreach (var part in new[] { "title:", "card:", "on:" })
+                        if (a.TryId(part + id) is { } e)
+                        {
+                            var r = e.BoundingRectangle;
+                            r.Offset(-from.Left, -from.Top);
+                            places[part + id] = r;
+                        }
+                return places;
+            }
+            var before = Places();
+            Check(before.Count(p => p.Key.StartsWith("title:")) == cards.Length, "not every card shows its title");
+            foreach (var (id, _) in cards)
+            {
+                if (a.TryId("on:" + id) == null) continue;
+                foreach (var time in new[] { "switched", "switched back" })
+                {
+                    App.Toggle(a.Id("on:" + id));
+                    Thread.Sleep(800);
+                    if (a.DialogOpen) a.CloseDialog();
+                    foreach (var (key, now) in Places())
+                        if (before[key] != now) problems.Add($"{key} moved from {before[key]} to {now} when {id} was {time}");
+                }
+            }
+        }
+        Check(problems.Count == 0, string.Join("; ", problems.Take(8)));
+    }
+
+    private static void WithParametric(App a)
+    {
+        a.Card("Tone", "parametric");
+        if (!a.Profile.Fx.Parametric.On) a.Changes("Parametric on", () => App.Toggle(a.Id("on:parametric")));
+        if (!a.Profile.Fx.Parametric.Bands.Any()) a.Changes("Add band", () => a.Press("Add", a.Details));
+    }
+
+    /// <summary>With AutoEQ and Parametric on, the curve buttons and Depth still change the drawn response.</summary>
+    private static void CurveShows(App a)
+    {
+        WithParametric(a);
+        Check(a.Profile.Switches.AutoEqOn, "AutoEQ is not on in the demo profile");
+        string Drawn() => (a.Id("graph").Properties.ItemStatus.ValueOrDefault ?? "").Split(';')[0];
+        AutomationElement Depth() => a.Named("Depth", ControlType.Slider);
+        string After(string what, Action act)
+        {
+            var before = Drawn();
+            act();
+            App.Until(() => Drawn() != before, what + " did not change the drawn response: " + before);
+            Thread.Sleep(600);
+            Console.WriteLine($"      {what}: {Drawn()}");
+            return Drawn();
+        }
+        a.Segment("Curve", EqShape.Flat.Label());
+        Thread.Sleep(800);
+        After("V-shape", () => a.Segment("Curve", EqShape.V.Label()));
+        After("depth 90", () => Depth().Patterns.RangeValue.Pattern.SetValue(90));
+        After("depth 30", () => Depth().Patterns.RangeValue.Pattern.SetValue(30));
+        After("U-shape", () => a.Segment("Curve", EqShape.U.Label()));
+        After("Flat", () => a.Segment("Curve", EqShape.Flat.Label()));
+        Check(!Depth().IsEnabled, "Depth can still be moved on a flat curve");
+    }
+
+    private static void EqPresetList(App a)
+    {
+        WithParametric(a);
+        var own = a.Profile.Fx.Parametric.Bands.ToList();
+        a.Changes("choose R&B", () =>
+        {
+            var box = a.Named("Preset", ControlType.ComboBox, a.Details);
+            box.Patterns.ExpandCollapse.Pattern.Expand();
+            a.Named("R&B", ControlType.ListItem).Patterns.SelectionItem.Pattern.Select();
+            Thread.Sleep(300);
+        });
+        App.Until(() => a.Profile.Fx.Parametric.Preset == "rnb" && a.Profile.Fx.Parametric.On, "R&B was not applied");
+        Check(!a.Profile.Fx.Parametric.Bands.SequenceEqual(own), "the bands did not change");
+        a.Changes("Undo", () => App.Invoke(a.Id("UndoButton")));
+        Check(a.Profile.Fx.Parametric.Bands.SequenceEqual(own), "Undo did not bring my bands back");
+    }
+
+    private static void SettingsAndBack(App a)
+    {
+        a.OpenSettings();
+        foreach (var name in new[] { "Self-check", "Event log", "Pipeline", "Meters" }) a.Named(name);
+        Check(a.TryNamed("Run self-check") == null, "Diagnostics is open to begin with");
+        a.Back();
+        a.OpenSettings();
+        a.Window.SetForeground();
+        Thread.Sleep(300);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        App.Until(() => a.TryId("card:bass") != null, "Esc did not leave Settings");
+    }
+
+    private static void PipelineAndCheck(App a)
+    {
+        a.OpenSettings();
+        a.Expand("Self-check");
         a.Press("Run self-check");
         a.Named("The audio engine is not running.");
+        a.Expand("Pipeline");
         Check(a.TryNamed("Open Loud") == null && a.TryNamed("Open Limit") == null, "the pipeline shows tile names");
         a.Press("Open AutoEQ");
         App.Until(() => a.TryId("details") != null && a.TryNamed("AutoEQ", ControlType.Text, a.Details) != null, "the pipeline did not open AutoEQ");
-        a.Go("Monitor");
+        a.OpenSettings();
+        a.Expand("Pipeline");
         a.Press("Open Bass");
         App.Until(() => a.TryId("details") != null && a.TryNamed("Bass", ControlType.Text, a.Details) != null, "the pipeline did not open Bass");
+        a.OpenSettings();
+        a.Expand("Meters");
+        a.Named("Input left");
     }
 
     private static void LogExport(App a)
     {
-        a.Go("Monitor");
+        a.OpenSettings();
+        a.Expand("Event log");
         var file = Path.Combine(a.Folder, "events.txt");
         a.Press("Export");
         a.PickFile(file);
@@ -415,6 +558,7 @@ internal static class Tests
         a.Press("Show sources");
         a.Named("Outputs", ControlType.List);
         a.Named("Hide sources", ControlType.Button);
+        a.Named("Settings", ControlType.Button);
         a.Press("Hide sources");
         a.Named("Show sources", ControlType.Button);
     }
@@ -437,11 +581,10 @@ internal static class Tests
         App.Wait(() => a.All(ControlType.Text).FirstOrDefault(t => t.Name.Contains("The Tone audio driver is not installed") ||
             t.Name.Contains("Tone needs its virtual audio device")), "no message about the missing driver", 20);
         a.Named("Install audio driver", ControlType.Button);
-        foreach (var section in new[] { "Presets", "Monitor", "Settings", "Effects" })
-        {
-            a.Go(section);
-            a.Healthy();
-        }
+        a.OpenSettings();
+        a.Healthy();
+        a.Back();
+        a.Healthy();
         a.Card("Dynamics", "compander");
         a.Card("Tone", "hearing");
     }

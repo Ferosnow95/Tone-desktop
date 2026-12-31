@@ -294,11 +294,12 @@ public static class EqLayers
 {
     public const float MinDb = -24f, MaxDb = 15f;
 
-    public static EqBreakdown Compute(Profile p, AutoEqProfile? auto, DeviceCaps? caps = null, DdcData? ddcOverride = null)
+    public static EqBreakdown Compute(Profile p, AutoEqProfile? auto, DeviceCaps? caps = null, DdcData? ddcOverride = null,
+        bool additive = false)
     {
         var sw = p.Switches; var t = p.Tone;
-        // parametric mode takes the place of the ten sliders
-        var user = sw.EqOn && !p.Fx.Parametric.On ? Layers.UserCurve(t.Gains) : Grid.Zeros();
+        // on the phone parametric mode takes the place of the ten sliders; Windows asks for the two to add up
+        var user = sw.EqOn && (additive || !p.Fx.Parametric.On) ? Layers.UserCurve(t.Gains) : Grid.Zeros();
         var bass = sw.BassOn ? Layers.BassShelf(EqMath.BassDb(t.Bass), t.BassFreq) : Grid.Zeros();
         var a = sw.AutoEqOn ? auto : null;
         var autoC = a != null ? Biquad.ToGrid(a.Filters) : Grid.Zeros();

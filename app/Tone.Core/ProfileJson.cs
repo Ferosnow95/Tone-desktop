@@ -17,7 +17,7 @@ public static class ProfileJson
     public static JsonObject ToJson(Profile p)
     {
         var s = p.Space; var t = p.Tone; var w = p.Switches; var c = p.Capture;
-        return new JsonObject
+        var o = new JsonObject
         {
             ["room"] = J.Name(s.Room), ["controls"] = Controls(s.Controls), ["virtMode2"] = J.Name(s.VirtMode),
             ["virtStrength"] = D(s.VirtStrength), ["amount"] = s.Amount, ["preset"] = s.PresetId,
@@ -39,6 +39,33 @@ public static class ProfileJson
                 ["crossfeedMode"] = c.CrossfeedMode, ["widen"] = c.Widen, ["convolverFile"] = c.ConvolverFile, ["trimDb"] = D(c.TrimDb), ["trimOn"] = c.TrimOn,
             },
         };
+        if (t.Drawn != null)
+        {
+            o["drawn"] = Json.Array(t.Drawn);
+            o["drawnDepth"] = t.DrawnDepth;
+        }
+        return o;
+    }
+
+    /// <summary>Marks a profile saved since the curve and the parametric bands add up.</summary>
+    public const string Additive = "curveAndParametric";
+
+    public static JsonObject ToStored(Profile p)
+    {
+        var o = ToJson(p);
+        o[Additive] = true;
+        return o;
+    }
+
+    /// <summary>
+    /// A stored or imported profile. Without the marker, one with Parametric on was heard without its curve, so the
+    /// curve becomes flat (Base and Depth stay) and it sounds as before.
+    /// </summary>
+    public static Profile FromStored(JsonObject o)
+    {
+        var p = FromJson(o);
+        if (o.OptBoolean(Additive, false) || !p.Fx.Parametric.On) return p;
+        return p with { Tone = p.Tone with { Shape = EqShape.Flat, Gains = EqMath.ShapeGains(EqShape.Flat, 0), Drawn = null, DrawnDepth = 100 } };
     }
 
     public static Profile FromJson(string s) => FromJson(Json.Parse(s));
@@ -62,6 +89,8 @@ public static class ProfileJson
             Balance = Math.Clamp(o.OptInt("balance", 0), -100, 100), Ddc = DdcFromJson(o.OptObject("ddc")),
             Warmth = Math.Clamp(o.OptInt("warmth", 0), 0, 100), DynBass = Math.Clamp(o.OptInt("dynBass", 0), 0, 100),
             Dynamics = Math.Clamp(o.OptInt("dynamics", 0), 0, 100), Night = o.OptBoolean("night", false),
+            Drawn = o.OptArray("drawn") is { Count: 10 } d ? d.Select(x => (float)(Json.AsDouble(x) ?? 0)).ToEqList() : null,
+            DrawnDepth = Math.Clamp(o.OptInt("drawnDepth", 100), 0, 100),
         };
         var sw = o.OptObject("switches") is { } j
             ? new Switches(j.OptBoolean("space", true), j.OptBoolean("tone", true), j.OptBoolean("reverb", true), j.OptBoolean("virtualizer", true),

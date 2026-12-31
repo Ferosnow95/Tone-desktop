@@ -21,9 +21,9 @@ public static class PipelineStages
 
     private static readonly Dictionary<string, string> Titles = new()
     {
-        ["Param EQ"] = "Parametric EQ", ["Hearing"] = "Hearing match", ["Tube"] = "Vacuum tube", ["Compander"] = "Multiband compander",
+        ["Param EQ"] = "Parametric EQ", ["Hearing"] = "Hearing match", ["Tube"] = "Vacuum tube", ["Compander"] = "Compander",
         ["V. bass"] = "Virtual bass", ["Target"] = "Target and tilt", ["EQ"] = "Equalizer", ["Loud"] = "Loudness", ["Widen"] = "Stereo widening",
-        ["Studio"] = "Studio reverb", ["Vol. loud"] = "Volume-aware loudness", ["Limit"] = "Limiter", ["Dynamics"] = "Compressor",
+        ["Studio"] = "Studio reverb", ["Vol. loud"] = "Adaptive loudness", ["Limit"] = "Limiter", ["Dynamics"] = "Compressor",
         ["Night"] = "Night mode", ["Dyn bass"] = "Dynamic bass", ["Warmth"] = "Analog warmth", ["Virtual"] = "Virtualizer", ["Depth"] = "Depth surround",
     };
 
@@ -38,7 +38,7 @@ public static class PipelineStages
     }
 
     /// <summary>captured: the full engine runs, which alone has the extra effects. on: Tone is enabled.</summary>
-    public static List<Stage> Build(Profile p, bool on, bool captured, bool autoEq, DdcData? ddc, bool hearingSaved, bool speaker)
+    public static List<Stage> Build(Profile p, bool on, bool captured, bool autoEq, DdcData? ddc, bool hearingSaved, bool speaker, bool additive = false)
     {
         var sw = p.Switches; var t = p.Tone; var s = p.Space; var x = p.Fx; var c = p.Capture;
         var tone = on && sw.Tone;
@@ -47,7 +47,7 @@ public static class PipelineStages
         var ddcOn = ddc != null && Has(Toggle.Ddc);
         var para = on && sw.EqOn && x.Parametric.On && x.Parametric.Bands.Count > 0;
         var target = tone && (t.Target != TargetCurve.Off || t.BassTilt != 0f || t.TrebleTilt != 0f);
-        var eq = Has(Toggle.Eq) && !x.Parametric.On;
+        var eq = Has(Toggle.Eq) && (additive || !x.Parametric.On);
         var bass = Has(Toggle.Bass) && t.Bass > 0;
         var balance = tone && t.Balance != 0;
         var comp = Has(Toggle.Comp) && (t.Dynamics > 0 || t.Night);
@@ -62,7 +62,7 @@ public static class PipelineStages
 
         if (!captured) return
         [
-            St("AutoEQ", auto), St("DDC", ddcOn), St("Target", target), x.Parametric.On ? St("Param EQ", para) : St("EQ", eq), St("Bass", bass),
+            St("AutoEQ", auto), St("DDC", ddcOn), St("Target", target), .. x.Parametric.On ? additive ? new[] { St("EQ", eq), St("Param EQ", para) } : [St("Param EQ", para)] : [St("EQ", eq)], St("Bass", bass),
             St("Loud", loud), St("Balance", balance), St("Dynamics", comp), St("Night", night), St("Dyn bass", dynBass),
             St("Warmth", warmth), St("Limit", limit), St("Reverb", reverb), St("Virtual", virt),
         ];

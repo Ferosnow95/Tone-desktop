@@ -17,7 +17,7 @@ public sealed class AppSettings
     public bool Power { get; set; } = true;
     /// <summary>The preset last applied to each output, by route key.</summary>
     public Dictionary<string, string> PresetByOutput { get; set; } = [];
-    /// <summary>The visualizer on Monitor.</summary>
+    /// <summary>The visualizer preview in Settings.</summary>
     public bool Visualizer { get; set; } = true;
 
     // Devices and failover
