@@ -63,7 +63,8 @@ internal static partial class Soak
             {
                 nextReport += 60;
                 Console.WriteLine($"minute {clock.Elapsed.TotalMinutes,3:0}: callbacks {counts.Callbacks}, late {counts.Late}, missed blocks {info.MissedBlocks - missedAtStart}, " +
-                    $"load {info.LoadPercent:0}%, private {Memory() / 1048576.0:0.0} MB");
+                    $"load {info.LoadPercent:0}%, private {Memory() / 1048576.0:0.0} MB, " +
+                    $".NET heap {GC.GetGCMemoryInfo().TotalCommittedBytes / 1048576.0:0.0} MB");
             }
         }
         var last = Memory();

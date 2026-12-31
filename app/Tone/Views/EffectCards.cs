@@ -136,7 +136,7 @@ internal static class Effects
             }, () => Live.SelectedPlays && S.VirtMode != VirtMode.Off ? Live.State?.SessionNote : null),
         new("depth", "Depth surround", "Depth and width from short cross-delays.", f => ScriptParams(f, LiveProgConfig.DepthId),
             () => Fx.LiveProg.DepthOn, on => SetFx(x => x with { LiveProg = x.LiveProg.Depth(on) }, true),
-            () => Live.Repo.Params(LiveProgConfig.DepthId, Values(LiveProgConfig.DepthId)) is [var p, ..] ? p.Format(p.Value) : null,
+            () => Live.Repo.Params(LiveProgConfig.DepthId, Values(LiveProgConfig.DepthId)) is [var p, ..] ? Shown(p, p.Value) : null,
             () => Live.ScriptTrouble(LiveProgConfig.DepthId)),
         new("crossfeed", "Crossfeed", "Lets each ear hear a little of the other side.", f =>
                 f.Combo("Mode", CaptureFx.CrossfeedModes, Cap.CrossfeedMode, i => SetCapture(c => c with { CrossfeedMode = i }, true)),
@@ -425,7 +425,7 @@ internal static class Effects
                 f.Combo(q.Label, q.Options.Select(o => o.Trim()).ToList(), J.Round(q.Value), k => Put(q.Key, k));
             else if (q.Max > q.Min)
                 f.Slider(q.Label, q.Min, q.Max, q.Step > 0 ? q.Step : (q.Max - q.Min) / 100, q.Value,
-                    v => q.Max - q.Min >= 100 && Math.Abs(v - Math.Round(v)) < 1e-4 ? $"{v:0}" : q.Format((float)v), v => Put(q.Key, q.Clamp((float)v)));
+                    v => Shown(q, v), v => Put(q.Key, q.Clamp((float)v)));
         }
         if (Values(id).Count > 0)
             f.Buttons(("Reset parameters", () => SetFx(x => x with
@@ -433,6 +433,9 @@ internal static class Effects
                 LiveProg = x.LiveProg with { Values = new EqMap<string, EqMap<string, float>>(x.LiveProg.Values.Where(p => p.Key != id)) },
             }, true)));
     }
+
+    private static string Shown(EelParam p, double v) =>
+        p.Max - p.Min >= 100 && Math.Abs(v - Math.Round(v)) < 1e-4 ? $"{v:0}" : p.Format((float)v);
 
     /// <summary>The script whose parameters are open.</summary>
     private static string s_open = "";
