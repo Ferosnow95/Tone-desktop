@@ -156,6 +156,7 @@ jobs:
           }
           $log = Join-Path $env:LOCALAPPDATA 'Tone/tone.log'
           if (Test-Path $log) { Copy-Item $log $out; Select-String -Path $log -Pattern 'ERROR|Exception' | Select-Object -First 40 | ForEach-Object Line }
+          if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'Unhandled exception' -Quiet)) { throw 'Tone logged an unhandled exception during the screenshots' }
           if ($failed) { throw "Tone closed by itself on: $($failed -join ', ')" }
 
       - uses: actions/upload-artifact@v7

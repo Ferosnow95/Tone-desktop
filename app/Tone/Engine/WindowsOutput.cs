@@ -52,7 +52,8 @@ public sealed class WindowsOutput
                 System.Runtime.InteropServices.Marshal.FreeCoTaskMem(format);
             }
         }
-        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidCastException) { }
+        // an id Windows does not know throws ArgumentException rather than a COMException
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidCastException or ArgumentException) { }
         return s_channels[id] = channels;
     }
 

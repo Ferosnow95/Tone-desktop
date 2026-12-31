@@ -479,7 +479,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
         var why = (current.IsOn?.Invoke() ?? true) ? current.Trouble?.Invoke() : null;
         _trouble.Text = why ?? "";
         _trouble.Visibility = why == null ? Visibility.Collapsed : Visibility.Visible;
-        var many = WindowsOutput.Channels(Live.Route.Address) > 2;
+        var many = App.Demo ? App.DemoPage == "surround" : WindowsOutput.Channels(Live.Route.Address) > 2;
         _channels.Text = many ? "Only front left and right are processed." : "";
         _channels.Visibility = many ? Visibility.Visible : Visibility.Collapsed;
         UpdatePreamp();
