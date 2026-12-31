@@ -1,0 +1,72 @@
+{"controls":{"pre":0.3499999940395355,"size":0.6000000238418579,"wet":0.699999988079071,"dens":0.8999999761581421,"decay":0.6399999856948853,"damp":0.4000000059604645},"loudness":30,"switches":{"comp":true,"ddc":true,"convolver":false,"tone":true,"warmth":true,"widen":false,"virtualizer":true,"loudness":true,"eq":true,"crossfeed":false,"space":true,"dynBass":true,"bass":true,"autoeq":true,"reverb":true},"preset":"concert","gains":[3.5999999046325684,3,2.0999999046325684,0.8999999761581421,0,-0.30000001192092896,0,1.100000023841858,2.4000000953674316,3.5999999046325684],"trebleTilt":0,"dynamics":0,"virtStrength":0.8500000238418579,"bassFreq":120,"balance":0,"bassTilt":0,"limiter":true,"amount":68,"ddc":null,"shape":"V","warmth":0,"night":false,"capture":{"convolverFile":"","widen":60,"crossfeedMode":0,"trimDb":0},"virtMode2":"AUTO","room":"HALL","target":"OFF","dynBass":0,"bass":40,"depth":60,"style":null,"base":"V"}
+=====
+reverb=ReverbParams(roomMb=-190, roomHfMb=-2100, decayMs=2434, decayHfRatio=830, reflectionsMb=0, reflectionsDelayMs=1, reverbMb=-3144, reverbDelayMs=23, diffusion=658, density=677, unsupported=[4, 5])
+virt=VirtParams(binaural=true, strength=578, auto=false, routeKey=Bluetooth)
+eq=7.492,7.434,7.342,7.062,6.669,6.153,5.512,4.816,4.054,3.165,2.376,1.685,1.097,0.594,0.239,-0.013,-0.174,-0.243,-0.245,-0.168,-0.009,0.261,0.639,1.062,1.465,1.907,2.358,2.789,3.224,3.578
+post=0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000
+input=0.000,0.000
+loud=300
+limiter=true LimiterCfg(attackMs=3.0, releaseMs=80.0, ratio=12.0, thresholdDb=-2.0, postGainDb=0.0)
+dp=true true false
+mbc=MbcPlan(on=false, bands=[MbcBandPlan(enabled=false, cutoffHz=140.0, attackMs=20.0, releaseMs=200.0, ratio=1.0, thresholdDb=0.0, kneeDb=0.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=0.0, postGainDb=0.0), MbcBandPlan(enabled=false, cutoffHz=1000.0, attackMs=20.0, releaseMs=200.0, ratio=1.0, thresholdDb=0.0, kneeDb=0.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=0.0, postGainDb=0.0), MbcBandPlan(enabled=false, cutoffHz=5000.0, attackMs=20.0, releaseMs=200.0, ratio=1.0, thresholdDb=0.0, kneeDb=0.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=0.0, postGainDb=0.0), MbcBandPlan(enabled=false, cutoffHz=20000.0, attackMs=20.0, releaseMs=200.0, ratio=1.0, thresholdDb=0.0, kneeDb=0.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=0.0, postGainDb=0.0)])
+capture eq=GraphicEQ: 20.0 7.49; 25.0 7.43; 31.5 7.34; 40.0 7.06; 50.0 6.67; 63.0 6.15; 80.0 5.51; 100.0 4.82; 125.0 4.05; 160.0 3.17; 200.0 2.38; 250.0 1.69; 315.0 1.10; 400.0 0.59; 500.0 0.24; 630.0 -0.01; 800.0 -0.17; 1000.0 -0.24; 1250.0 -0.24; 1600.0 -0.17; 2000.0 -0.01; 2500.0 0.26; 3150.0 0.64; 4000.0 1.06; 5000.0 1.46; 6300.0 1.91; 8000.0 2.36; 10000.0 2.79; 12500.0 3.22; 16000.0 3.58; 
+gain=0.0 0.0 post=3.0 lim=-2.0 80.0 true
+xfeed=null widen=null ir=null
+session=reverb=ReverbParams(roomMb=-190, roomHfMb=-2100, decayMs=2434, decayHfRatio=830, reflectionsMb=0, reflectionsDelayMs=1, reverbMb=-3144, reverbDelayMs=23, diffusion=658, density=677, unsupported=[4, 5])
+virt=VirtParams(binaural=true, strength=578, auto=false, routeKey=Bluetooth)
+eq=0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000
+post=0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000
+input=0.000,0.000
+loud=null
+limiter=true LimiterCfg(attackMs=3.0, releaseMs=80.0, ratio=12.0, thresholdDb=-2.0, postGainDb=0.0)
+dp=true false false
+mbc=MbcPlan(on=false, bands=[MbcBandPlan(enabled=false, cutoffHz=140.0, attackMs=20.0, releaseMs=200.0, ratio=1.0, thresholdDb=0.0, kneeDb=0.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=0.0, postGainDb=0.0), MbcBandPlan(enabled=false, cutoffHz=1000.0, attackMs=20.0, releaseMs=200.0, ratio=1.0, thresholdDb=0.0, kneeDb=0.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=0.0, postGainDb=0.0), MbcBandPlan(enabled=false, cutoffHz=5000.0, attackMs=20.0, releaseMs=200.0, ratio=1.0, thresholdDb=0.0, kneeDb=0.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=0.0, postGainDb=0.0), MbcBandPlan(enabled=false, cutoffHz=20000.0, attackMs=20.0, releaseMs=200.0, ratio=1.0, thresholdDb=0.0, kneeDb=0.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=0.0, postGainDb=0.0)])
+#####
+{"controls":{"pre":0.05000000074505806,"size":0.25,"wet":0.30000001192092896,"dens":0.699999988079071,"decay":0.2199999988079071,"damp":0.6000000238418579},"loudness":40,"switches":{"comp":true,"ddc":true,"convolver":false,"tone":true,"warmth":true,"widen":false,"virtualizer":true,"loudness":true,"eq":true,"crossfeed":false,"space":true,"dynBass":true,"bass":true,"autoeq":true,"reverb":true},"preset":null,"gains":[3.5999999046325684,3,2.0999999046325684,0.8999999761581421,0,-0.30000001192092896,0,1.100000023841858,2.4000000953674316,3.5999999046325684],"trebleTilt":0,"dynamics":0,"virtStrength":0.44999998807907104,"bassFreq":80,"balance":0,"bassTilt":1,"limiter":true,"amount":45,"ddc":null,"shape":"V","warmth":0,"night":false,"capture":{"convolverFile":"","widen":60,"crossfeedMode":0,"trimDb":0},"virtMode2":"AUTO","room":"SMALL_ROOM","target":"OFF","dynBass":55,"bass":65,"depth":60,"style":"club","base":"V"}
+=====
+reverb=ReverbParams(roomMb=-54, roomHfMb=-2175, decayMs=460, decayHfRatio=757, reflectionsMb=0, reflectionsDelayMs=1, reverbMb=-5190, reverbDelayMs=3, diffusion=359, density=389, unsupported=[4, 5])
+virt=VirtParams(binaural=true, strength=202, auto=false, routeKey=Bluetooth)
+eq=10.711,10.512,10.212,9.637,8.896,7.969,6.900,5.854,4.825,3.735,2.824,2.040,1.370,0.795,0.383,0.087,-0.109,-0.199,-0.216,-0.150,0.002,0.269,0.643,1.065,1.467,1.908,2.359,2.789,3.224,3.579
+post=0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000
+input=0.000,0.000
+loud=400
+limiter=true LimiterCfg(attackMs=3.0, releaseMs=80.0, ratio=12.0, thresholdDb=-2.0, postGainDb=0.0)
+dp=true true false
+mbc=MbcPlan(on=true, bands=[MbcBandPlan(enabled=true, cutoffHz=140.0, attackMs=20.0, releaseMs=250.0, ratio=3.0, thresholdDb=-8.75, kneeDb=4.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=5.5, postGainDb=0.0), MbcBandPlan(enabled=false, cutoffHz=1000.0, attackMs=20.0, releaseMs=200.0, ratio=1.0, thresholdDb=0.0, kneeDb=0.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=0.0, postGainDb=0.0), MbcBandPlan(enabled=false, cutoffHz=5000.0, attackMs=20.0, releaseMs=200.0, ratio=1.0, thresholdDb=0.0, kneeDb=0.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=0.0, postGainDb=0.0), MbcBandPlan(enabled=false, cutoffHz=20000.0, attackMs=20.0, releaseMs=200.0, ratio=1.0, thresholdDb=0.0, kneeDb=0.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=0.0, postGainDb=0.0)])
+capture eq=GraphicEQ: 20.0 10.71; 25.0 10.51; 31.5 10.21; 40.0 9.64; 50.0 8.90; 63.0 7.97; 80.0 6.90; 100.0 5.85; 125.0 4.82; 160.0 3.73; 200.0 2.82; 250.0 2.04; 315.0 1.37; 400.0 0.79; 500.0 0.38; 630.0 0.09; 800.0 -0.11; 1000.0 -0.20; 1250.0 -0.22; 1600.0 -0.15; 2000.0 0.00; 2500.0 0.27; 3150.0 0.64; 4000.0 1.07; 5000.0 1.47; 6300.0 1.91; 8000.0 2.36; 10000.0 2.79; 12500.0 3.22; 16000.0 3.58; 
+gain=0.0 0.0 post=4.0 lim=-2.0 80.0 true
+xfeed=null widen=null ir=null
+session=reverb=ReverbParams(roomMb=-54, roomHfMb=-2175, decayMs=460, decayHfRatio=757, reflectionsMb=0, reflectionsDelayMs=1, reverbMb=-5190, reverbDelayMs=3, diffusion=359, density=389, unsupported=[4, 5])
+virt=VirtParams(binaural=true, strength=202, auto=false, routeKey=Bluetooth)
+eq=0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000
+post=0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000
+input=0.000,0.000
+loud=null
+limiter=true LimiterCfg(attackMs=3.0, releaseMs=80.0, ratio=12.0, thresholdDb=-2.0, postGainDb=0.0)
+dp=true false false
+mbc=MbcPlan(on=true, bands=[MbcBandPlan(enabled=true, cutoffHz=140.0, attackMs=20.0, releaseMs=250.0, ratio=3.0, thresholdDb=-8.75, kneeDb=4.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=5.5, postGainDb=0.0), MbcBandPlan(enabled=false, cutoffHz=1000.0, attackMs=20.0, releaseMs=200.0, ratio=1.0, thresholdDb=0.0, kneeDb=0.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=0.0, postGainDb=0.0), MbcBandPlan(enabled=false, cutoffHz=5000.0, attackMs=20.0, releaseMs=200.0, ratio=1.0, thresholdDb=0.0, kneeDb=0.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=0.0, postGainDb=0.0), MbcBandPlan(enabled=false, cutoffHz=20000.0, attackMs=20.0, releaseMs=200.0, ratio=1.0, thresholdDb=0.0, kneeDb=0.0, noiseGateDb=-90.0, expanderRatio=1.0, preGainDb=0.0, postGainDb=0.0)])
+#####
+{"controls":{"pre":0.3499999940395355,"size":0.6000000238418579,"wet":0.699999988079071,"dens":0.8999999761581421,"decay":0.6399999856948853,"damp":0.4000000059604645},"loudness":55,"switches":{"comp":true,"ddc":true,"convolver":true,"tone":true,"warmth":true,"widen":true,"virtualizer":true,"loudness":true,"eq":true,"crossfeed":true,"space":true,"dynBass":true,"bass":true,"autoeq":true,"reverb":true},"preset":"concert","gains":[4,3,1,-2,-1,0,1,2.5,3,-4],"trebleTilt":-1,"dynamics":50,"virtStrength":0.8500000238418579,"bassFreq":120,"balance":-20,"bassTilt":1.5,"limiter":true,"amount":68,"ddc":null,"shape":"CUSTOM","warmth":40,"night":true,"capture":{"convolverFile":"builtin:Church.flac","widen":60,"crossfeedMode":1,"trimDb":-3.5},"virtMode2":"AUTO","room":"HALL","target":"NEUTRAL","dynBass":60,"bass":70,"depth":60,"style":null,"base":"V"}
+=====
+reverb=ReverbParams(roomMb=-190, roomHfMb=-2100, decayMs=2434, decayHfRatio=830, reflectionsMb=0, reflectionsDelayMs=1, reverbMb=-3144, reverbDelayMs=23, diffusion=658, density=677, unsupported=[4, 5])
+virt=VirtParams(binaural=true, strength=578, auto=false, routeKey=Bluetooth)
+eq=12.301,12.194,12.025,11.550,10.877,9.932,8.672,7.251,5.641,3.550,1.579,0.096,-0.534,-0.530,-0.371,-0.276,-0.107,0.095,0.306,0.544,0.806,1.175,1.619,1.976,2.336,2.695,2.306,0.467,-2.333,-4.808
+post=0.409,0.413,0.418,0.424,0.427,0.422,0.412,0.424,0.504,0.682,0.898,0.997,0.874,0.629,0.411,0.259,0.160,0.100,0.062,0.037,0.021,0.007,-0.011,-0.043,-0.112,-0.256,-0.495,-0.748,-0.915,-0.988
+input=0.000,-1.938
+loud=550
+limiter=true LimiterCfg(attackMs=1.0, releaseMs=60.0, ratio=20.0, thresholdDb=-3.0, postGainDb=0.0)
+dp=true true true
+mbc=MbcPlan(on=true, bands=[MbcBandPlan(enabled=true, cutoffHz=140.0, attackMs=25.0, releaseMs=300.0, ratio=4.0, thresholdDb=-36.0, kneeDb=10.0, noiseGateDb=-75.0, expanderRatio=2.0, preGainDb=0.0, postGainDb=14.25), MbcBandPlan(enabled=true, cutoffHz=1000.0, attackMs=10.0, releaseMs=240.0, ratio=5.0, thresholdDb=-36.0, kneeDb=10.0, noiseGateDb=-75.0, expanderRatio=2.0, preGainDb=0.0, postGainDb=12.0), MbcBandPlan(enabled=true, cutoffHz=5000.0, attackMs=6.0, releaseMs=180.0, ratio=5.0, thresholdDb=-36.0, kneeDb=10.0, noiseGateDb=-75.0, expanderRatio=2.0, preGainDb=0.0, postGainDb=12.0), MbcBandPlan(enabled=true, cutoffHz=20000.0, attackMs=3.0, releaseMs=120.0, ratio=5.0, thresholdDb=-36.0, kneeDb=10.0, noiseGateDb=-75.0, expanderRatio=2.0, preGainDb=0.0, postGainDb=12.0)])
+capture eq=GraphicEQ: 20.0 12.71; 25.0 12.61; 31.5 12.44; 40.0 11.97; 50.0 11.30; 63.0 10.35; 80.0 9.08; 100.0 7.67; 125.0 6.15; 160.0 4.23; 200.0 2.48; 250.0 1.09; 315.0 0.34; 400.0 0.10; 500.0 0.04; 630.0 -0.02; 800.0 0.05; 1000.0 0.19; 1250.0 0.37; 1600.0 0.58; 2000.0 0.83; 2500.0 1.18; 3150.0 1.61; 4000.0 1.93; 5000.0 2.22; 6300.0 2.44; 8000.0 1.81; 10000.0 -0.28; 12500.0 -3.25; 16000.0 -5.80; 
+gain=-3.5 -5.4382 post=5.5 lim=-3.0 60.0 true
+xfeed=1 widen=60 ir=builtin:Church.flac
+session=reverb=ReverbParams(roomMb=-190, roomHfMb=-2100, decayMs=2434, decayHfRatio=830, reflectionsMb=0, reflectionsDelayMs=1, reverbMb=-3144, reverbDelayMs=23, diffusion=658, density=677, unsupported=[4, 5])
+virt=VirtParams(binaural=true, strength=578, auto=false, routeKey=Bluetooth)
+eq=0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000
+post=0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000
+input=0.000,0.000
+loud=null
+limiter=true LimiterCfg(attackMs=1.0, releaseMs=60.0, ratio=20.0, thresholdDb=-3.0, postGainDb=0.0)
+dp=true false false
+mbc=MbcPlan(on=true, bands=[MbcBandPlan(enabled=true, cutoffHz=140.0, attackMs=25.0, releaseMs=300.0, ratio=4.0, thresholdDb=-36.0, kneeDb=10.0, noiseGateDb=-75.0, expanderRatio=2.0, preGainDb=0.0, postGainDb=14.25), MbcBandPlan(enabled=true, cutoffHz=1000.0, attackMs=10.0, releaseMs=240.0, ratio=5.0, thresholdDb=-36.0, kneeDb=10.0, noiseGateDb=-75.0, expanderRatio=2.0, preGainDb=0.0, postGainDb=12.0), MbcBandPlan(enabled=true, cutoffHz=5000.0, attackMs=6.0, releaseMs=180.0, ratio=5.0, thresholdDb=-36.0, kneeDb=10.0, noiseGateDb=-75.0, expanderRatio=2.0, preGainDb=0.0, postGainDb=12.0), MbcBandPlan(enabled=true, cutoffHz=20000.0, attackMs=3.0, releaseMs=120.0, ratio=5.0, thresholdDb=-36.0, kneeDb=10.0, noiseGateDb=-75.0, expanderRatio=2.0, preGainDb=0.0, postGainDb=12.0)])
+#####
