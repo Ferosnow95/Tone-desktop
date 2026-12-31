@@ -408,6 +408,8 @@ public sealed partial class EffectsPage : Page, IEngineAware
         title.TextWrapping = TextWrapping.Wrap;
         AutomationProperties.SetName(_detailSwitch, effect.Title);
         _detailSwitch.Visibility = effect.Set == null ? Visibility.Collapsed : Visibility.Visible;
+        // the switch is reused: it has to leave the last build's row first
+        (_detailSwitch.Parent as Panel)?.Children.Remove(_detailSwitch);
         _details.Children.Add(Form.Split(title, _detailSwitch));
         if (effect.About != null)
         {
