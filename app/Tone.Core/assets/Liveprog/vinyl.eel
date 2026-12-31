@@ -1,0 +1,110 @@
+desc: Vinyl
+author: Ali
+// License: GPL-3.0
+
+crackle:35<0,100,1>Crackle
+wobble:25<0,100,1>Wobble
+wear:30<0,100,1>Wear
+@init
+crackle = 35;
+wobble = 25;
+wear = 30;
+// two pole state variable filter
+function svf_set(f q) instance(a1 a2 a3 k) local(g) (
+  g = tan($pi * min(f, srate * 0.45) / srate);
+  k = 1 / q;
+  a1 = 1 / (1 + g * (g + k));
+  a2 = g * a1;
+  a3 = g * a2;
+);
+function svf_run(x) instance(a1 a2 a3 s1 s2 bp lp) local(v3) (
+  v3 = x - s2;
+  bp = a1 * s1 + a2 * v3;
+  lp = s2 + a2 * s1 + a3 * v3;
+  s1 = 2 * bp - s1;
+  s2 = 2 * lp - s2;
+);
+function svf_lp(x) instance(lp) ( this.svf_run(x); lp; );
+function svf_hp(x) instance(lp bp k) ( this.svf_run(x); x - k * bp - lp; );
+function svf_bp(x) instance(bp k) ( this.svf_run(x); k * bp; );
+// rounds off what would otherwise pass full scale
+function softtop(x) local(a) (
+  a = abs(x);
+  a > 0.9 ? sign(x) * (0.9 + 0.099 * tanh((a - 0.9) / 0.099)) : x;
+);
+// reads a delay line 'd' samples behind the write position, with cubic interpolation
+function tap(base pos d) local(r i f y0 y1 y2 y3 c1 c2 c3) (
+  r = pos - d;
+  r < 0 ? r += 4096;
+  i = floor(r);
+  f = r - i;
+  y0 = base[(i + 4095) % 4096];
+  y1 = base[i % 4096];
+  y2 = base[(i + 1) % 4096];
+  y3 = base[(i + 2) % 4096];
+  c1 = 0.5 * (y2 - y0);
+  c2 = y0 - 2.5 * y1 + 2 * y2 - 0.5 * y3;
+  c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+  ((c3 * f + c2) * f + c1) * f + y1;
+);
+
+function onepole(f) ( 1 - exp(-2 * $pi * min(f, srate * 0.45) / srate); );
+// one turn of a 33 rpm record
+turn = floor(srate * 1.8);
+swing = 0.000009 * wobble * srate;
+base = 0.003 * srate;
+top = onepole(19000 - 120 * wear);
+narrow = onepole(180);
+// gives back the level that the narrower lows and the worn top take
+makeup = exp(0.1151292546 * (0.45 + 0.006 * wear));
+// crackle: short ticks at random moments, a handful each second
+chance = (2 + 0.14 * crackle) / srate;
+tickSize = 0.0005 * crackle;
+tickFall = exp(-1 / (0.0004 * srate));
+tickL.svf_set(3500, 0.7);
+tickR.svf_set(3500, 0.7);
+rumbleCoef = onepole(45);
+dcCoef = onepole(12);
+rumbleSize = 0.00009 * wear;
+lineL = 0;
+lineR = 4096;
+pos = 0;
+// a signal far below hearing, at a quarter of the sample rate, keeps silent filters out of denormal numbers
+tiny = 0.000000000001;
+odd = 0;
+
+@sample
+odd = 1 - odd;
+odd ? tiny = -tiny;
+lineL[pos] = spl0;
+lineR[pos] = spl1;
+angle += 1;
+angle >= turn ? angle = 0;
+d = base + swing * sin(2 * $pi * angle / turn);
+xl = tap(lineL, pos, d);
+xr = tap(lineR, pos, d);
+pos += 1;
+pos >= 4096 ? pos = 0;
+// narrower lows
+side = 0.5 * (xl - xr);
+mid = 0.5 * (xl + xr);
+lowSide += narrow * (side - lowSide) + tiny;
+side -= 0.8 * lowSide;
+// worn top end
+lossL += top * (mid + side - lossL) + tiny;
+lossR += top * (mid - side - lossR) + tiny;
+rand(1) < chance ? (
+  hit = (rand(2) - 1) * tickSize;
+  where = rand(1);
+  clickL += hit * (0.3 + 0.7 * where);
+  clickR += hit * (1 - 0.7 * where);
+);
+clickL = clickL * tickFall + tiny;
+clickR = clickR * tickFall + tiny;
+// rumble: low noise with the standing offset taken out
+r1 += rumbleCoef * (rand(2) - 1 - r1);
+r2 += rumbleCoef * (r1 - r2);
+r3 += dcCoef * (r2 - r3);
+rumble = rumbleSize * 8 * (r2 - r3);
+spl0 = softtop(lossL * makeup + (crackle > 0 ? tickL.svf_hp(clickL) : 0) + rumble);
+spl1 = softtop(lossR * makeup + (crackle > 0 ? tickR.svf_hp(clickR) : 0) + rumble);

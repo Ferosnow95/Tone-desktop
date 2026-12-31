@@ -1,0 +1,48 @@
+desc: Punch
+author: Ali
+// License: GPL-3.0
+
+attack:35<-100,100,1>Attack
+sustain:0<-100,100,1>Sustain
+@init
+attack = 35;
+sustain = 0;
+// rounds off what would otherwise pass full scale
+function softtop(x) local(a) (
+  a = abs(x);
+  a > 0.9 ? sign(x) * (0.9 + 0.099 * tanh((a - 0.9) / 0.099)) : x;
+);
+
+// The detector holds each peak for 20 ms, so a steady tone reads as steady and is left alone.
+holdTime = floor(0.020 * srate);
+fall = exp(-1 / (0.020 * srate));
+quick = exp(-1 / (0.0003 * srate));
+lag = exp(-1 / (0.030 * srate));
+tail = exp(-1 / (0.250 * srate));
+smooth = exp(-1 / (0.0005 * srate));
+gain = 1;
+hold = 0;
+
+@sample
+level = max(abs(spl0), abs(spl1));
+level >= peak ? (
+  peak = level;
+  hold = holdTime;
+) : hold > 0 ? (
+  hold -= 1;
+) : (
+  peak = max(level, peak * fall) + 0.000000000000000001;
+);
+// only ratios between these matter, so the effect is the same at any volume
+fast = peak > fast ? quick * fast + (1 - quick) * peak : peak;
+slow = peak > slow ? lag * slow + (1 - lag) * peak : peak;
+long = max(peak, long * tail) + 0.000000000000000001;
+onset = min(12, max(0, 8.6858896 * log((fast + 0.0000001) / (slow + 0.0000001)) - 1.5));
+decay = min(12, max(0, 8.6858896 * log((long + 0.0000001) / (peak + 0.0000001)) - 1.5));
+db = 0.0075 * (attack * onset + sustain * decay);
+want = exp(0.1151292546 * db);
+// never boost a peak past full scale
+want > 1 ? want = min(want, max(1, 0.98 / (level + 0.000000001)));
+gain = want < gain ? want : smooth * gain + (1 - smooth) * want;
+spl0 = softtop(spl0 * gain);
+spl1 = softtop(spl1 * gain);

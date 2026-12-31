@@ -1,0 +1,493 @@
+j|DDC/AKG 271S.vdc
+j|DDC/AKG EO-IG955.vdc
+j|DDC/AKG K240.vdc
+j|DDC/AKG K242HD.vdc
+j|DDC/AKG K267.vdc
+j|DDC/AKG K272HD.vdc
+j|DDC/AKG K3003.vdc
+j|DDC/AKG K309.vdc
+j|DDC/AKG K315.vdc
+j|DDC/AKG K319.vdc
+j|DDC/AKG K321.vdc
+j|DDC/AKG K328.vdc
+j|DDC/AKG K330.vdc
+j|DDC/AKG K331.vdc
+j|DDC/AKG K340.vdc
+j|DDC/AKG K370.vdc
+j|DDC/AKG K374.vdc
+j|DDC/AKG K375.vdc
+j|DDC/AKG K404.vdc
+j|DDC/AKG K420.vdc
+j|DDC/AKG K430.vdc
+j|DDC/AKG K450.vdc
+j|DDC/AKG K501.vdc
+j|DDC/AKG K518.vdc
+j|DDC/AKG K520.vdc
+j|DDC/AKG K530.vdc
+j|DDC/AKG K540.vdc
+j|DDC/AKG K545.vdc
+j|DDC/AKG K550.vdc
+j|DDC/AKG K551.vdc
+j|DDC/AKG K601.vdc
+j|DDC/AKG K612pro.vdc
+j|DDC/AKG K701.vdc
+j|DDC/AKG K702.vdc
+j|DDC/AKG Q350.vdc
+j|DDC/AKG Q460.vdc
+j|DDC/AKG Q701.vdc
+j|DDC/ARISE Army.vdc
+j|DDC/Apple EarPods (iP5).vdc
+j|DDC/Apple Earbud (iP4).vdc
+j|DDC/Apple New In-Ear.vdc
+j|DDC/Ark+ICE Deut2.4RC2.vdc
+j|DDC/Audio-Technica ATH-IM04.vdc
+j|DDC/Beats by Dr.Dre Heartbeats 2.0 by Lady Gaga.vdc
+j|DDC/Beats by Dr.Dre Mixr.vdc
+j|DDC/Beats by Dr.Dre Pro DETOX.vdc
+j|DDC/Beats by Dr.Dre Studio.vdc
+j|DDC/Beats by Dr.Dre Tour CT.vdc
+j|DDC/Beats by Dr.Dre Tour.vdc
+j|DDC/Beats by Dr.Dre diddybeats.vdc
+j|DDC/Beats by Dr.Dre urbeats.vdc
+j|DDC/Bose AE2.vdc
+j|DDC/Bose IE2.vdc
+j|DDC/Bose OE2.vdc
+j|DDC/Bose QC15.vdc
+j|DDC/Bose QC20i.vdc
+j|DDC/Bose TriPort IE.vdc
+j|DDC/Bose TriPort OE.vdc
+j|DDC/CRESYN C415E.vdc
+j|DDC/CRESYN C470E.vdc
+j|DDC/CRESYN C510E.vdc
+j|DDC/CRESYN C515H.vdc
+j|DDC/CRESYN C520E.vdc
+j|DDC/CRESYN C550H.vdc
+j|DDC/CRESYN C590H.vdc
+j|DDC/CRESYN C720H.vdc
+j|DDC/CRESYN C750E.vdc
+j|DDC/CRESYN C750H.vdc
+j|DDC/CRESYN CS-HP500.vdc
+j|DDC/CRESYN CS-HP600.vdc
+j|DDC/CRESYN Pastel C300H.vdc
+j|DDC/Creative AURVANA Live.vdc
+j|DDC/Creative AURVANA Live2.vdc
+j|DDC/Creative Aurvana Air.vdc
+j|DDC/Creative Aurvana In-Ear 3.vdc
+j|DDC/Creative Aurvana In-Ear2.vdc
+j|DDC/Creative Aurvana In-Ear3.vdc
+j|DDC/Creative EP-430.vdc
+j|DDC/Creative HQ-1450.vdc
+j|DDC/Creative HQ-1600.vdc
+j|DDC/Creative WP-350.vdc
+j|DDC/Creative WP-450.vdc
+j|DDC/Custom_jmxc23.vdc
+j|DDC/DAXfocused.vdc
+j|DDC/DAXopen.vdc
+j|DDC/DAXrich.vdc
+j|DDC/DENON AH-C250.vdc
+j|DDC/DENON AH-C300.vdc
+j|DDC/DENON AH-C400.vdc
+j|DDC/DENON AH-C560R.vdc
+j|DDC/DENON AH-D1100.vdc
+j|DDC/DENON AH-D510R.vdc
+j|DDC/DENON D1001.vdc
+j|DDC/DENON D2000.vdc
+j|DDC/DENON D5000.vdc
+j|DDC/DENON DENON AH-D400.vdc
+j|DDC/DENON DN- HP1000.vdc
+j|DDC/DENON DN-HP500S.vdc
+j|DDC/DENON DN-HP700.vdc
+j|DDC/ECCI PR100MKII.vdc
+j|DDC/EDIFIER H850.vdc
+j|DDC/Ephexxis_DTS_HiRes.vdc
+j|DDC/Equalizer.vdc
+j|DDC/GRADO ALESSANDRO MS1.vdc
+j|DDC/GRADO GR10.vdc
+j|DDC/GRADO HF2.vdc
+j|DDC/GRADO PS-500.vdc
+j|DDC/GRADO PS1000.vdc
+j|DDC/GRADO SR325i.vdc
+j|DDC/GRADO SR60i.vdc
+j|DDC/GRADO SR80.vdc
+j|DDC/HIFIMAN HE-500.vdc
+j|DDC/HIFIMAN RE-400.vdc
+j|DDC/HIFIMAN RE0.vdc
+j|DDC/Heroin.vdc
+j|DDC/ICEsound-test.vdc
+j|DDC/IdealEQ.vdc
+j|DDC/JAYS a-JAYS One.vdc
+j|DDC/JAYS a-JAYS Three.vdc
+j|DDC/JAYS c-JAYS.vdc
+j|DDC/JAYS q-JAYS.vdc
+j|DDC/JAYS t-JAYS Three.vdc
+j|DDC/JAYS v-JAYS.vdc
+j|DDC/JBL J22.vdc
+j|DDC/JBL J33.vdc
+j|DDC/JVC HA-FR65S.vdc
+j|DDC/JVC HA-FRD60.vdc
+j|DDC/JVC HA-FRD80.vdc
+j|DDC/JVC HA-FX101.vdc
+j|DDC/JVC HA-FX3X.vdc
+j|DDC/JVC HA-FXC51.vdc
+j|DDC/JVC HA-FXC80.vdc
+j|DDC/JVC HA-FXT90.vdc
+j|DDC/JVC HA-MX10-B.vdc
+j|DDC/JVC HA-S160-V.vdc
+j|DDC/JVC HA-S600.vdc
+j|DDC/JVC HA-SR75S.vdc
+j|DDC/Joe0Bloggs V15.vdc
+j|DDC/Joe0Bloggs small speakers bass boost 2.vdc
+j|DDC/KOSS KSC75.vdc
+j|DDC/KOSS MV1.vdc
+j|DDC/KOSS Porta Pro.vdc
+j|DDC/Klipsch Image One II.vdc
+j|DDC/Klipsch Image X10.vdc
+j|DDC/Klipsch Mode M40.vdc
+j|DDC/Klipsch Reference One.vdc
+j|DDC/Klipsch S4i.vdc
+j|DDC/LG GS100.vdc
+j|DDC/LG HBS-730.vdc
+j|DDC/LG HBS-800.vdc
+j|DDC/LG HSS-F700.vdc
+j|DDC/LG LBA-200.vdc
+j|DDC/LG QuadBeat.vdc
+j|DDC/LG QuadBeat2.vdc
+j|DDC/Logitech (Ultimate Ears) Super.fi 3.vdc
+j|DDC/Logitech (Ultimate Ears) Super.fi 4.vdc
+j|DDC/Logitech (Ultimate Ears) UE 100.vdc
+j|DDC/Logitech (Ultimate Ears) UE 200.vdc
+j|DDC/Logitech (Ultimate Ears) UE 600.vdc
+j|DDC/Logitech (Ultimate Ears) UE 700.vdc
+j|DDC/Logitech (Ultimate Ears) UE 900.vdc
+j|DDC/Logitech (Ultimate Ears) UE18Pro.vdc
+j|DDC/Logitech (Ultimate Ears) Ultimate Ears Super.fi 5 Pro.vdc
+j|DDC/Logitech (Ultimate Ears) Ultimate Ears Triple.fi 10 Pro.vdc
+j|DDC/M-Audio IE-40.vdc
+j|DDC/M-Audio Q40.vdc
+j|DDC/MONSTER DNA IE.vdc
+j|DDC/MONSTER DNA.vdc
+j|DDC/MONSTER Diamond Tears Edge.vdc
+j|DDC/MONSTER Diesel Vektr.vdc
+j|DDC/Marshall Major.vdc
+j|DDC/Morphine.vdc
+j|DDC/Ostry KC06.vdc
+j|DDC/Oxycontin.vdc
+j|DDC/PHIATON MS200.vdc
+j|DDC/PHIATON MS400.vdc
+j|DDC/PHIATON MS500.vdc
+j|DDC/PHIATON PS20.vdc
+j|DDC/PHIATON PS200.vdc
+j|DDC/PHIATON PS210.vdc
+j|DDC/PHIATON PS300 NC.vdc
+j|DDC/Panasonic RP-DJ120.vdc
+j|DDC/Panasonic RP-DJ600.vdc
+j|DDC/Panasonic RP-DJS400A.vdc
+j|DDC/Panasonic RP-HC288.vdc
+j|DDC/Panasonic RP-HJE120.vdc
+j|DDC/Panasonic RP-HJE240.vdc
+j|DDC/Panasonic RP-HJE290.vdc
+j|DDC/Panasonic RP-HJE300.vdc
+j|DDC/Panasonic RP-HJE355.vdc
+j|DDC/Panasonic RP-HJE900.vdc
+j|DDC/Panasonic RP-HT560.vdc
+j|DDC/Panasonic RP-HTX7.vdc
+j|DDC/Panasonic RP-HTX7A.vdc
+j|DDC/Panasonic RP-HXD3.vdc
+j|DDC/Percocet.vdc
+j|DDC/Philips Fidelio L1.vdc
+j|DDC/Philips Fidelio L2BO.vdc
+j|DDC/Philips Fidelio M1.vdc
+j|DDC/Philips Fidelio M1BT.vdc
+j|DDC/Philips Fidelio S1.vdc
+j|DDC/Philips Fidelio X1.vdc
+j|DDC/Philips SHE3580.vdc
+j|DDC/Philips SHE9000.vdc
+j|DDC/Philips SHE9005.vdc
+j|DDC/Philips SHE9750.vdc
+j|DDC/Philips SHE9900.vdc
+j|DDC/Philips SHL5001.vdc
+j|DDC/Philips SHP1900.vdc
+j|DDC/Philips SHP2000.vdc
+j|DDC/Philips TX1.vdc
+j|DDC/Philips UPTOWN SHL5905.vdc
+j|DDC/Pioneer SE-A1000-2.vdc
+j|DDC/Pioneer SE-A1000.vdc
+j|DDC/Pioneer SE-CL531.vdc
+j|DDC/Pioneer SE-CL721.vdc
+j|DDC/Pioneer SE-MJ511.vdc
+j|DDC/Pioneer SE-MJ591.vdc
+j|DDC/Purebass 15dB.vdc
+j|DDC/Purebass 23dB.vdc
+j|DDC/Purebass 3dB.vdc
+j|DDC/Purebass 4dB.vdc
+j|DDC/Purebass 5dB.vdc
+j|DDC/Purebass 8dB.vdc
+j|DDC/Rooth LS3.vdc
+j|DDC/Rooth LS8 Plus.vdc
+j|DDC/SAMSUNG EP-1.vdc
+j|DDC/SAMSUNG EP-390.vdc
+j|DDC/SAMSUNG S2 Bundle.vdc
+j|DDC/SAMSUNG S3 Bundle.vdc
+j|DDC/SHURE SCL4.vdc
+j|DDC/SHURE SE102.vdc
+j|DDC/SHURE SE115.vdc
+j|DDC/SHURE SE215.vdc
+j|DDC/SHURE SE315.vdc
+j|DDC/SHURE SE420.vdc
+j|DDC/SHURE SE425.vdc
+j|DDC/SHURE SE530.vdc
+j|DDC/SHURE SE535.vdc
+j|DDC/SHURE SE846.vdc
+j|DDC/SHURE SRH1440.vdc
+j|DDC/SHURE SRH1840.vdc
+j|DDC/SHURE SRH240.vdc
+j|DDC/SHURE SRH440.vdc
+j|DDC/SHURE SRH550DJ.vdc
+j|DDC/SHURE SRH840.vdc
+j|DDC/SHURE SRH940.vdc
+j|DDC/SONY DR-BT101.vdc
+j|DDC/SONY DR-BT150NC.vdc
+j|DDC/SONY Jienne MDR-EX40LP.vdc
+j|DDC/SONY MDR-10RBT.vdc
+j|DDC/SONY MDR-10RC.vdc
+j|DDC/SONY MDR-1R.vdc
+j|DDC/SONY MDR-1RBT MK2.vdc
+j|DDC/SONY MDR-1RMK2.vdc
+j|DDC/SONY MDR-1RNC MK2.vdc
+j|DDC/SONY MDR-1RNC.vdc
+j|DDC/SONY MDR-370LP.vdc
+j|DDC/SONY MDR-500SL.vdc
+j|DDC/SONY MDR-7506.vdc
+j|DDC/SONY MDR-7509HD.vdc
+j|DDC/SONY MDR-7510.vdc
+j|DDC/SONY MDR-CD900ST.vdc
+j|DDC/SONY MDR-E10LP.vdc
+j|DDC/SONY MDR-E888.vdc
+j|DDC/SONY MDR-E9LP.vdc
+j|DDC/SONY MDR-EX1000.vdc
+j|DDC/SONY MDR-EX220LP.vdc
+j|DDC/SONY MDR-EX300LP.vdc
+j|DDC/SONY MDR-EX310S.vdc
+j|DDC/SONY MDR-EX510SL.vdc
+j|DDC/SONY MDR-EX600.vdc
+j|DDC/SONY MDR-EX700.vdc
+j|DDC/SONY MDR-MA100.vdc
+j|DDC/SONY MDR-MA300.vdc
+j|DDC/SONY MDR-MA500.vdc
+j|DDC/SONY MDR-MA900.vdc
+j|DDC/SONY MDR-NC33.vdc
+j|DDC/SONY MDR-PQ2.vdc
+j|DDC/SONY MDR-PQ3.vdc
+j|DDC/SONY MDR-Q38LW.vdc
+j|DDC/SONY MDR-V55.vdc
+j|DDC/SONY MDR-XB300.vdc
+j|DDC/SONY MDR-XB30EX.vdc
+j|DDC/SONY MDR-XB400.vdc
+j|DDC/SONY MDR-XB40EX.vdc
+j|DDC/SONY MDR-XB500.vdc
+j|DDC/SONY MDR-XB60EX.vdc
+j|DDC/SONY MDR-XB700.vdc
+j|DDC/SONY MDR-XB900.vdc
+j|DDC/SONY MDR-XB90EX.vdc
+j|DDC/SONY MDR-XB920.vdc
+j|DDC/SONY MDR-Z1000.vdc
+j|DDC/SONY MDR-ZX100.vdc
+j|DDC/SONY MDR-ZX300.vdc
+j|DDC/SONY MDR-ZX700.vdc
+j|DDC/SONY XBA-1.vdc
+j|DDC/SONY XBA-10.vdc
+j|DDC/SONY XBA-2.vdc
+j|DDC/SONY XBA-3.vdc
+j|DDC/SONY XBA-4.vdc
+j|DDC/SONY XBA-C10.vdc
+j|DDC/SONY XBA-H1.vdc
+j|DDC/SONY XBA-H2.vdc
+j|DDC/SONY XBA-H3.vdc
+j|DDC/SONY XBA-S65.vdc
+j|DDC/Samsung S8 EO-IG955_240518144335.vdc
+j|DDC/Sennheiser Amperior.vdc
+j|DDC/Sennheiser CX215.vdc
+j|DDC/Sennheiser CX280.vdc
+j|DDC/Sennheiser CX300.vdc
+j|DDC/Sennheiser CX880.vdc
+j|DDC/Sennheiser CX985.vdc
+j|DDC/Sennheiser HD218.vdc
+j|DDC/Sennheiser HD219.vdc
+j|DDC/Sennheiser HD228.vdc
+j|DDC/Sennheiser HD229.vdc
+j|DDC/Sennheiser HD25-1.vdc
+j|DDC/Sennheiser HD380 Pro.vdc
+j|DDC/Sennheiser HD439.vdc
+j|DDC/Sennheiser HD448.vdc
+j|DDC/Sennheiser HD449.vdc
+j|DDC/Sennheiser HD518.vdc
+j|DDC/Sennheiser HD540 RG.vdc
+j|DDC/Sennheiser HD558.vdc
+j|DDC/Sennheiser HD580.vdc
+j|DDC/Sennheiser HD598.vdc
+j|DDC/Sennheiser HD600.vdc
+j|DDC/Sennheiser HD650.vdc
+j|DDC/Sennheiser HD700.vdc
+j|DDC/Sennheiser HD800.vdc
+j|DDC/Sennheiser IE60.vdc
+j|DDC/Sennheiser IE80.vdc
+j|DDC/Sennheiser IE800.vdc
+j|DDC/Sennheiser MM 30i.vdc
+j|DDC/Sennheiser MM 550-X.vdc
+j|DDC/Sennheiser MOMENTUM.vdc
+j|DDC/Sennheiser MX270.vdc
+j|DDC/Sennheiser MX271.vdc
+j|DDC/Sennheiser MX360.vdc
+j|DDC/Sennheiser MX365.vdc
+j|DDC/Sennheiser MX375.vdc
+j|DDC/Sennheiser MX400.vdc
+j|DDC/Sennheiser MX470.vdc
+j|DDC/Sennheiser MX471.vdc
+j|DDC/Sennheiser MX580.vdc
+j|DDC/Sennheiser MX880.vdc
+j|DDC/Sennheiser MX95.vdc
+j|DDC/Sennheiser MX980.vdc
+j|DDC/Sennheiser MX985.vdc
+j|DDC/Sennheiser OMX 680 SPORTS.vdc
+j|DDC/Sennheiser PX 88.vdc
+j|DDC/Sennheiser PX200-ll.vdc
+j|DDC/Sennheiser PX200.vdc
+j|DDC/Sennheiser PXC360.vdc
+j|DDC/Sherwood SE777.vdc
+j|DDC/Skullcandy 50-50.vdc
+j|DDC/Skullcandy Aviator.vdc
+j|DDC/Skullcandy HESH2.vdc
+j|DDC/Skullcandy Navigator.vdc
+j|DDC/Skullcandy UPROCK.vdc
+j|DDC/Sony MDR-1R MkII.vdc
+j|DDC/Sony MDR-EX10LP.vdc
+j|DDC/Soundmagic E10.vdc
+j|DDC/Superlux HD330.vdc
+j|DDC/Superlux HD660.vdc
+j|DDC/Superlux HD668B.vdc
+j|DDC/Superlux HD681.vdc
+j|DDC/TDK BA-200.vdc
+j|DDC/TDK BA-700.vdc
+j|DDC/TDK IE-800.vdc
+j|DDC/TDK ST-700.vdc
+j|DDC/Tennmak Pro_010918190140.vdc
+j|DDC/ULTRASONE DJ1.vdc
+j|DDC/ULTRASONE Edition 8.vdc
+j|DDC/ULTRASONE Edition8 Palladium.vdc
+j|DDC/ULTRASONE HFI-15G.vdc
+j|DDC/ULTRASONE HFI-2400.vdc
+j|DDC/ULTRASONE HFI-580.vdc
+j|DDC/ULTRASONE HFI-780.vdc
+j|DDC/ULTRASONE PRO2900.vdc
+j|DDC/ULTRASONE PRO550.vdc
+j|DDC/ULTRASONE PRO750.vdc
+j|DDC/ULTRASONE PRO900.vdc
+j|DDC/V4ARISE.vdc
+j|DDC/Vsonic VSD3.vdc
+j|DDC/Vsonic VSD3S.vdc
+j|DDC/Westone AC2.vdc
+j|DDC/Westone ADV Series Alpha.vdc
+j|DDC/Westone ES5.vdc
+j|DDC/Westone UM1 Team Edition.vdc
+j|DDC/Westone UM2.vdc
+j|DDC/Westone UMPRO30.vdc
+j|DDC/Westone W4R.vdc
+j|DDC/Westone Westone 1.vdc
+j|DDC/Westone Westone 2.vdc
+j|DDC/Westone Westone 3.vdc
+j|DDC/Westone Westone UM3X.vdc
+j|DDC/Westone3_Bandwitdth10.vdc
+j|DDC/Xiaomi Hybrids_201218075717.vdc
+j|DDC/Xiaomi Pistons 2.vdc
+j|DDC/YAMAHA EPH-100.vdc
+j|DDC/YAMAHA EPH-20.vdc
+j|DDC/YAMAHA HPH-200.vdc
+j|DDC/YAMAHA HPH-PRO500.vdc
+j|DDC/YUIN G1A.vdc
+j|DDC/YUIN G2.vdc
+j|DDC/ZUMREED Sfit.vdc
+j|DDC/ZUMREED ZHP-006.vdc
+j|DDC/ZUMREED ZHP-013.vdc
+j|DDC/ZUMREED ZHP-016.vdc
+j|DDC/audio-technica ATH-A2000X.vdc
+j|DDC/audio-technica ATH-A700X.vdc
+j|DDC/audio-technica ATH-A900X.vdc
+j|DDC/audio-technica ATH-A950LTD.vdc
+j|DDC/audio-technica ATH-AD700.vdc
+j|DDC/audio-technica ATH-AD900.vdc
+j|DDC/audio-technica ATH-CK100PRO.vdc
+j|DDC/audio-technica ATH-CK9.vdc
+j|DDC/audio-technica ATH-CKL202iS.vdc
+j|DDC/audio-technica ATH-CKM1000.vdc
+j|DDC/audio-technica ATH-CKM500.vdc
+j|DDC/audio-technica ATH-CKN50.vdc
+j|DDC/audio-technica ATH-CKN70.vdc
+j|DDC/audio-technica ATH-CKS1000.vdc
+j|DDC/audio-technica ATH-CKS90.vdc
+j|DDC/audio-technica ATH-CKX35.vdc
+j|DDC/audio-technica ATH-CM7.vdc
+j|DDC/audio-technica ATH-CM700.vdc
+j|DDC/audio-technica ATH-EC707.vdc
+j|DDC/audio-technica ATH-ES10.vdc
+j|DDC/audio-technica ATH-ES55.vdc
+j|DDC/audio-technica ATH-ES7.vdc
+j|DDC/audio-technica ATH-ES700.vdc
+j|DDC/audio-technica ATH-ES88.vdc
+j|DDC/audio-technica ATH-ESW10.vdc
+j|DDC/audio-technica ATH-ESW9.vdc
+j|DDC/audio-technica ATH-EW9.vdc
+j|DDC/audio-technica ATH-IM70.vdc
+j|DDC/audio-technica ATH-M50.vdc
+j|DDC/audio-technica ATH-PRO500 Mk2.vdc
+j|DDC/audio-technica ATH-PRO500.vdc
+j|DDC/audio-technica ATH-PRO700 MK2 ANV.vdc
+j|DDC/audio-technica ATH-PRO700 Mk2.vdc
+j|DDC/audio-technica ATH-PRO700.vdc
+j|DDC/audio-technica ATH-SJ11.vdc
+j|DDC/audio-technica ATH-SJ3.vdc
+j|DDC/audio-technica ATH-SJ33.vdc
+j|DDC/audio-technica ATH-SJ55.vdc
+j|DDC/audio-technica ATH-T200.vdc
+j|DDC/audio-technica ATH-TAD400.vdc
+j|DDC/audio-technica ATH-TAD500.vdc
+j|DDC/audio-technica ATH-WS55.vdc
+j|DDC/audio-technica EM9r.vdc
+j|DDC/audio-technica ONTO.vdc
+j|DDC/audio-technica W1000.vdc
+j|DDC/basshead_FEHLLD.vdc
+j|DDC/beyerdynamic DJX-1.vdc
+j|DDC/beyerdynamic DT1350.vdc
+j|DDC/beyerdynamic DT231 PRO.vdc
+j|DDC/beyerdynamic DT235.vdc
+j|DDC/beyerdynamic DT250.vdc
+j|DDC/beyerdynamic DT440.vdc
+j|DDC/beyerdynamic DT770 PRO.vdc
+j|DDC/beyerdynamic DT770.vdc
+j|DDC/beyerdynamic DT860.vdc
+j|DDC/beyerdynamic DT880 (250 Ohm).vdc
+j|DDC/beyerdynamic DT880 (32 Ohm).vdc
+j|DDC/beyerdynamic DT880 (600 Ohm).vdc
+j|DDC/beyerdynamic DT990 PRO.vdc
+j|DDC/beyerdynamic DT990.vdc
+j|DDC/beyerdynamic DTX100.vdc
+j|DDC/beyerdynamic DTX11iE.vdc
+j|DDC/beyerdynamic DTX300p.vdc
+j|DDC/beyerdynamic DTX41iE.vdc
+j|DDC/beyerdynamic DTX501p.vdc
+j|DDC/beyerdynamic T1.vdc
+j|DDC/beyerdynamic T50p.vdc
+j|DDC/beyerdynamic T51P.vdc
+j|DDC/beyerdynamic T5P.vdc
+j|DDC/beyerdynamic T70p.vdc
+j|DDC/beyerdynamic T90.vdc
+j|DDC/daPR100MKII.vdc
+j|DDC/iriver AE1.vdc
+j|DDC/iriver AE7.vdc
+j|DDC/iriver BB-10.vdc
+j|DDC/iriver Blank BBC-100E.vdc
+j|DDC/iriver Blank BBC-100M.vdc
+j|DDC/iriver ICP-900.vdc
+j|DDC/iriver IDP-1000.vdc
+j|DDC/ljnc2.vdc
+j|DDC/shalom.vdc
+j|DDC/syE10.vdc

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <CoreTfm Condition="'$(CoreTfm)' == ''">net11.0</CoreTfm>
+    <TargetFramework>$(CoreTfm)</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Tone.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- bundled scripts, responses and lists, found next to the app under assets/ -->
+    <Content Include="assets\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
