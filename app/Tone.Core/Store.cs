@@ -16,7 +16,19 @@ public static class Store
             f.Write(Encoding.UTF8.GetBytes(text));
             f.Flush(true);
         }
-        File.Move(temp, path, true);
+        // Windows refuses to replace a file while anything else has it open, a virus scanner for one
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, path, true);
+                return;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < 40)
+            {
+                Thread.Sleep(25);
+            }
+        }
     }
 
     /// <summary>The text of a JSON object file; null when it is missing. A broken one is renamed to .bad and reads as missing.</summary>

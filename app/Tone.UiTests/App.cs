@@ -174,6 +174,7 @@ internal sealed class App : IDisposable
     {
         try
         {
+            if (File.Exists(LogFile)) File.WriteAllText(Path.Combine(folder, name + ".log"), ReadShared(LogFile));
             Capture.Screen().ToFile(Path.Combine(folder, name + ".png"));
             var tree = new StringBuilder();
             void Walk(AutomationElement e, int depth)
