@@ -175,9 +175,22 @@ internal static class Tests
             App.Until(() => a.Profile.Tone.Shape == shape, shape + " was not stored");
             Thread.Sleep(400);
         }
-        var depth = a.Named("Depth", ControlType.Slider);
-        a.Changes("Depth", () => depth.Patterns.RangeValue.Pattern.SetValue(35));
+        // Custom came after Flat, so there is nothing drawn to scale
+        AutomationElement Depth() => a.Named("Depth", ControlType.Slider);
+        Check(!Depth().IsEnabled, "Depth can be moved on a flat custom curve");
+        a.Segment("Curve", EqShape.V.Label());
+        App.Until(() => a.Profile.Tone.Shape == EqShape.V && Depth().IsEnabled, "V-shape did not enable Depth");
+        Thread.Sleep(400);
+        a.Changes("Depth", () => Depth().Patterns.RangeValue.Pattern.SetValue(35));
         Check(a.Profile.Tone.Depth == 35, "depth is " + a.Profile.Tone.Depth);
+        // on a drawn curve Depth scales what was drawn, and Custom stays chosen
+        a.Segment("Curve", EqShape.Custom.Label());
+        App.Until(() => a.Profile.Tone.Shape == EqShape.Custom, "Custom was not stored");
+        Thread.Sleep(600);
+        var drawn = a.Profile.Tone.Gains[0];
+        a.Changes("Depth on Custom", () => Depth().Patterns.RangeValue.Pattern.SetValue(50));
+        Check(a.Profile.Tone.Shape == EqShape.Custom, "Depth left Custom");
+        Check(Math.Abs(a.Profile.Tone.Gains[0] - drawn / 2) < .06f, $"half of {drawn} is not {a.Profile.Tone.Gains[0]}");
     }
 
     private static readonly Regex Point = new(@"^[\d.]+ k?Hz, ");

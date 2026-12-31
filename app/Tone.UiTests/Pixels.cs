@@ -9,7 +9,20 @@ internal static partial class Pixels
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr window);
     [DllImport("user32.dll", SetLastError = true)] private static extern bool SystemParametersInfo(uint action, int param, IntPtr value, uint flags);
 
-    private const uint SetLogicalDpiOverride = 0x009F;
+    [DllImport("user32.dll")] private static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
+
+    private const uint SetLogicalDpiOverride = 0x009F, MouseMove = 0x0001;
+
+    /// <summary>Puts the pointer somewhere. Real moves follow, without which WinUI sees no hover.</summary>
+    private static void PointAt(int x, int y)
+    {
+        Mouse.Position = new Point(x, y);
+        foreach (var by in new[] { 2, -2, 1, -1 })
+        {
+            Thread.Sleep(50);
+            mouse_event(MouseMove, by, 0, 0, UIntPtr.Zero);
+        }
+    }
 
     /// <summary>Changes the scale of the runner's display, in steps of 25 % from its recommended one.</summary>
     public static void DisplayScale(int steps)
@@ -76,7 +89,7 @@ internal static partial class Pixels
         if (dpi != 96 * percent / 100) throw new Exception($"Tone runs at {scale * 100:0} %, not {percent} %");
         a.Window.SetForeground();
         var problems = new List<string>();
-        void Away() => Mouse.Position = new Point(a.Window.BoundingRectangle.Left + 200, a.Window.BoundingRectangle.Top + 12);
+        void Away() => PointAt(a.Window.BoundingRectangle.Left + 200, a.Window.BoundingRectangle.Top + 12);
         void Even(string what, int one, int other)
         {
             if (Math.Abs(one - other) > 1) problems.Add($"{what}: {one} and {other}");
@@ -88,6 +101,8 @@ internal static partial class Pixels
             Even(what, above, below);
         }
 
+        // in a folded window the notice of the output switch lies over the group tabs while it shows
+        App.Until(() => a.TryId("UndoButton") == null, "the notice stayed", 25);
         Away();
         Thread.Sleep(500);
         foreach (var id in new[] { "original", "preset" })
@@ -125,7 +140,7 @@ internal static partial class Pixels
         Thread.Sleep(500);
         var card = a.Id("card:vbass").BoundingRectangle;
         using var rest = Shot(card);
-        Mouse.Position = new Point(card.Left + card.Width / 3, card.Top + card.Height / 2);
+        PointAt(card.Left + card.Width / 3, card.Top + card.Height / 2);
         Thread.Sleep(800);
         using var hover = Shot(card);
         foreach (var (where, x, y) in new[] { ("left", 1, card.Height / 2), ("right", card.Width - 2, card.Height / 2), ("top", card.Width / 2, 1), ("bottom", card.Width / 2, card.Height - 2) })
