@@ -1,6 +1,7 @@
 // Null test for DfxDsp: how far is its output from its input? With power on and everything neutral it is only
-// reported. Bypassed (power off), which is how the engine runs it, the output must equal the input bit for bit
-// whatever its settings are, or the test fails. Console program, no audio device.
+// reported. As the engine runs it (power off and equalizer off) the output must equal the input bit for bit
+// whatever the other settings are, or the test fails. With the equalizer on, DfxDsp's gain and balance still act
+// while it is bypassed; that is only reported. Console program, no audio device.
 #include "DfxDsp.h"
 
 #include <windows.h>
@@ -58,6 +59,7 @@ bool Run(int rate, bool power, bool eq, bool pink)
     dsp.powerOn(power);
     for (int e = 0; e < DfxDsp::NumEffects; e++) dsp.setEffectValue(static_cast<DfxDsp::Effect>(e), power ? 0.0f : 0.8f);
     dsp.eqOn(eq);
+    if (!power) dsp.setNumBands(31);
     for (int b = 0; b < dsp.getNumEqBands(); b++) dsp.setEqBandBoostCut(b, power ? 0.0f : 6.0f);
     dsp.setMasterGain(power ? 0.0f : -6.0f);
     dsp.setBalance(power ? 0.0f : 3.0f);
@@ -95,7 +97,7 @@ bool Run(int rate, bool power, bool eq, bool pink)
     std::printf("power=%d eq=%d %-5s %6d Hz: max diff %8.2f dBFS, best lag %4d: residual %8.2f dB rel, peak %8.2f dBFS\n",
                 power, eq, pink ? "pink" : "sine", rate, Db(max_diff), best_lag, Db(std::sqrt(best / ref)), Db(worst_at_lag));
     std::fflush(stdout);
-    return power || std::memcmp(out.data(), in.data(), in.size() * sizeof(float)) == 0;
+    return power || eq || std::memcmp(out.data(), in.data(), in.size() * sizeof(float)) == 0;
 }
 
 }  // namespace
@@ -109,6 +111,6 @@ int main()
         for (int eq = 1; eq >= 0; eq--)
             for (int rate : {44100, 48000, 96000})
                 for (int pink = 1; pink >= 0; pink--) exact = Run(rate, power != 0, eq != 0, pink != 0) && exact;
-    std::printf("%s: bypassed DfxDsp is %sbit exact\n", exact ? "PASS" : "FAIL", exact ? "" : "NOT ");
+    std::printf("%s: bypassed DfxDsp with its equalizer off is %sbit exact\n", exact ? "PASS" : "FAIL", exact ? "" : "NOT ");
     return exact ? 0 : 1;
 }

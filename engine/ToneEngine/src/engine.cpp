@@ -144,11 +144,12 @@ int32_t RunWorker(std::promise<int32_t>& started, bool& signalled)
     tone::CreateChain();
     DfxDsp::setPostProcess(tone::PostProcessFn(), nullptr);
 
-    // DfxDsp only carries the audio: bypassed it passes the samples through unchanged, and all processing is in
+    // DfxDsp only carries the audio: bypassed and with its equalizer off (which also drops its gain and balance)
+    // it passes the samples through unchanged, and all processing is in
     // the chain behind it (see engine/tests/null_test.cpp). Power is therefore the engine's own flag, which
     // makes the worker pump processTimer (starting the processing thread and making the FxSound device the
     // Windows default).
-    if (!Seh([&] { dsp->powerOn(false); }, &code)) {
+    if (!Seh([&] { dsp->powerOn(false); dsp->eqOn(false); }, &code)) {
         return fail("DfxDsp bypass");
     }
     g_engine.power = true;
