@@ -2,7 +2,7 @@ name: Windows build
 
 on:
   push:
-    branches: [tone, parity, parity-work, parity-ui, parity-rel, parity-check]
+    branches: [tone, parity]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -229,9 +229,9 @@ jobs:
           if-no-files-found: error
 
   # The sound chain in real time for half an hour, with and without the multiband compander. Asked for by hand, or
-  # by a commit on parity-check that says "run the soak".
+  # by a commit on parity that says "run the soak".
   soak:
-    if: inputs.soak || (github.ref_name == 'parity-check' && contains(github.event.head_commit.message, 'run the soak'))
+    if: inputs.soak || (github.ref_name == 'parity' && contains(github.event.head_commit.message, 'run the soak'))
     runs-on: windows-latest
     timeout-minutes: 75
     strategy:
