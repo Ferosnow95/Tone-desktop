@@ -94,7 +94,7 @@
   <!-- The session effects, engine/androidfx: the files of its sources.txt. Their include folders are theirs alone:
        BIQUAD.h there and chain/biquad.h differ in case only. -->
   <PropertyGroup>
-    <AfxIncludes>$(ProjectDir)..\androidfx\compat;$(ProjectDir)..\androidfx\src;$(ProjectDir)..\androidfx\third_party\lvm\Bass\src;$(ProjectDir)..\androidfx\third_party\lvm\Bundle\src;$(ProjectDir)..\androidfx\third_party\lvm\Common\src;$(ProjectDir)..\androidfx\third_party\lvm\Eq\src;$(ProjectDir)..\androidfx\third_party\lvm\Reverb\src;$(ProjectDir)..\androidfx\third_party\lvm\SpectrumAnalyzer\src;$(ProjectDir)..\androidfx\third_party\lvm\StereoWidening\src</AfxIncludes>
+    <AfxIncludes>$(ProjectDir)..\androidfx\compat;$(ProjectDir)..\androidfx\src;$(ProjectDir)..\androidfx\third_party\lvm\Bass\lib;$(ProjectDir)..\androidfx\third_party\lvm\Bass\src;$(ProjectDir)..\androidfx\third_party\lvm\Bundle\lib;$(ProjectDir)..\androidfx\third_party\lvm\Bundle\src;$(ProjectDir)..\androidfx\third_party\lvm\Common\lib;$(ProjectDir)..\androidfx\third_party\lvm\Common\src;$(ProjectDir)..\androidfx\third_party\lvm\Eq\lib;$(ProjectDir)..\androidfx\third_party\lvm\Eq\src;$(ProjectDir)..\androidfx\third_party\lvm\Reverb\lib;$(ProjectDir)..\androidfx\third_party\lvm\Reverb\src;$(ProjectDir)..\androidfx\third_party\lvm\SpectrumAnalyzer\lib;$(ProjectDir)..\androidfx\third_party\lvm\SpectrumAnalyzer\src;$(ProjectDir)..\androidfx\third_party\lvm\StereoWidening\lib;$(ProjectDir)..\androidfx\third_party\lvm\StereoWidening\src</AfxIncludes>
   </PropertyGroup>
   <ItemGroup>
     <ClCompile Include="..\androidfx\src\dynamics.cpp">
