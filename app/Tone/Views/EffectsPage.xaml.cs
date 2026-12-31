@@ -38,6 +38,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
     private readonly StackPanel _details = new() { Spacing = 14, Padding = new Thickness(6, 12, 8, 16) };
     private readonly ScrollViewer _detailScroll;
     private readonly ToneToggle _detailSwitch = new();
+    private Grid? _detailRow;
     private readonly TextBlock _trouble = Ui.Label("");
     private readonly TextBlock _channels = Ui.Label("");
     private CaptureFx? _before;
@@ -408,9 +409,9 @@ public sealed partial class EffectsPage : Page, IEngineAware
         title.TextWrapping = TextWrapping.Wrap;
         AutomationProperties.SetName(_detailSwitch, effect.Title);
         _detailSwitch.Visibility = effect.Set == null ? Visibility.Collapsed : Visibility.Visible;
-        // the switch is reused: it has to leave the last build's row first
-        (_detailSwitch.Parent as Panel)?.Children.Remove(_detailSwitch);
-        _details.Children.Add(Form.Split(title, _detailSwitch));
+        // the switch is reused: it has to leave the last build's row first (Parent is null once that row is out of the tree)
+        _detailRow?.Children.Clear();
+        _details.Children.Add(_detailRow = Form.Split(title, _detailSwitch));
         if (effect.About != null)
         {
             var about = Ui.Text(effect.About);
