@@ -69,6 +69,8 @@ internal static class Tests
                     if (!a.Profile.Fx.Parametric.Bands.Any()) a.Changes("Add band", () => a.Press("Add", a.Details));
                 }
                 if (id == "scripts") Check(a.Profile.Fx.LiveProg.Stack.Count > 0, "no scripts in the demo profile");
+                if (id == "ddc") ImportDdc(a);
+                if (id == "convolver") ImportImpulse(a);
                 var sliders = Sliders(a, id);
                 var switches = Switches(a).Length;
                 if (a.TryId("on:" + id) != null)
@@ -88,12 +90,49 @@ internal static class Tests
             }
             catch (Exception e)
             {
+                a.Report(App.Pictures, "card-" + id);
+                File.WriteAllText(Path.Combine(App.Pictures, "card-" + id + ".json"), a.Raw(a.GlobalFile));
                 problems.Add($"{title}: {e.Message}");
                 if (a.Alive && a.DialogOpen) a.CloseDialog();
             }
             a.Healthy();
         }
         Check(problems.Count == 0, string.Join("; ", problems));
+    }
+
+    private static string Asset(params string[] parts) =>
+        Path.Combine([Path.GetDirectoryName(App.Exe)!, "Assets", "Sound", .. parts]);
+
+    /// <summary>DDC import: a copy of a bundled file under the user's own name.</summary>
+    private static void ImportDdc(App a)
+    {
+        var mine = Path.Combine(a.Folder, "Mine.vdc");
+        File.Copy(Directory.GetFiles(Asset("DDC"), "*.vdc")[0], mine);
+        a.Press("Import file", a.Details);
+        a.PickFile(mine);
+        App.Until(() => a.TryNamed("Mine", ControlType.Text, a.Details) != null, "the imported DDC file is not shown");
+    }
+
+    /// <summary>An own impulse response, then deleted again, then a bundled one for the switches.</summary>
+    private static void ImportImpulse(App a)
+    {
+        var mine = Path.Combine(a.Folder, "My room.wav");
+        File.Copy(Directory.GetFiles(Asset("Convolver"), "*.wav")[0], mine);
+        a.Changes("Import an impulse response", () =>
+        {
+            a.Press("Import file", a.Details);
+            a.PickFile(mine);
+        });
+        Check(a.Profile.Capture.ConvolverFile.StartsWith("user:"), "the own response is not in use: " + a.Profile.Capture.ConvolverFile);
+        a.Changes("Delete the own response", () => a.Press("Delete file", a.Details));
+        a.Changes("Choose a bundled response", () =>
+        {
+            App.Toggle(a.Id("detail-on"));
+            App.Until(() => a.DialogOpen, "no picker");
+            App.Invoke(App.Wait(() => a.All(ControlType.Button).FirstOrDefault(b => b.Properties.Name.ValueOrDefault?.StartsWith("Use ") == true), "no bundled response"));
+        });
+        App.Until(() => !a.DialogOpen, "the picker stayed open");
+        Thread.Sleep(500);
     }
 
     private static AutomationElement[] Switches(App a) =>
@@ -296,7 +335,7 @@ internal static class Tests
         // with no audio device the runner cannot play the tone; either way the dialog has to say what happens
         var state = App.Wait(() => a.TryNamed("I hear it", ControlType.Button) != null ? "running"
             : a.TryNamed("The test tone could not be played.") != null ? "no tone, and it says so" : null, "Start did nothing");
-        Console.WriteLine("      " + state);
+        Console.WriteLine("      hearing test: " + state);
         a.CloseDialog();
         Check(a.Alive, "Tone closed");
         Check(!a.Profile.Fx.Hearing.On, "a cancelled test switched the effect on");
@@ -384,7 +423,7 @@ internal static class Tests
     {
         var mini = a.Other("Tone mini");
         var switches = App.Wait(() => mini.FindAllDescendants(c => c.ByClassName("ToneToggle")) is { Length: > 0 } s ? s : null, "no switches");
-        var names = switches.Select(s => s.Name).Where(n => n is "Tone and Dynamics" or "Space" or "Dynamics" or "Tone").ToList();
+        var names = switches.Select(s => s.Properties.Name.ValueOrDefault ?? "").Where(n => n is "Tone and Dynamics" or "Space" or "Dynamics" or "Tone").ToList();
         Check(names.SequenceEqual(["Tone and Dynamics", "Space"]), "masters: " + string.Join(", ", names));
         foreach (var name in names)
         {

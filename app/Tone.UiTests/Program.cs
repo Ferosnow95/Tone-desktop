@@ -1,7 +1,7 @@
 using System.Diagnostics;
 
 App.Exe = Path.GetFullPath(args[0]);
-var pictures = Directory.CreateDirectory(args[1]).FullName;
+var pictures = App.Pictures = Directory.CreateDirectory(args[1]).FullName;
 var only = args.Skip(2).ToArray();
 var failed = new List<string>();
 foreach (var (name, page, size, test) in Tests.All)

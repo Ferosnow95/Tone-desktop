@@ -152,7 +152,7 @@ jobs:
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           Remove-Item (Join-Path $env:LOCALAPPDATA 'Tone') -Recurse -Force -ErrorAction SilentlyContinue
-          dotnet run --project app/Tone.UiTests -c Release -- publish/Tone/Tone.exe ui-results
+          dotnet run --project app/Tone.UiTests -c Release -- publish/Tone/Tone.exe ui-results cards mini
           exit $LASTEXITCODE
 
       - uses: actions/upload-artifact@v7

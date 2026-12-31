@@ -7,6 +7,7 @@ using FlaUI.UIA3;
 internal sealed class App : IDisposable
 {
     public static string Exe = "";
+    public static string Pictures = "";
     private readonly Process _process;
     private readonly UIA3Automation _automation = new();
     private readonly FlaUI.Core.Application _app;
@@ -164,7 +165,7 @@ internal sealed class App : IDisposable
         file ??= GlobalFile;
         var before = Raw(file);
         act();
-        Until(() => Raw(file) != before, what + " did not change what is stored", 5);
+        Until(() => Raw(file) is { Length: > 0 } now && now != before, what + " did not change what is stored", 5);
         // one save may follow another, and the page is rebuilt after it
         Thread.Sleep(450);
     }
