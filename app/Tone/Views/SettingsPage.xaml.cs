@@ -228,8 +228,10 @@ public sealed partial class SettingsPage : Page, IEngineAware
     {
         var list = new StackPanel { Spacing = 4 };
         var roots = new[] { Path.Combine(AppContext.BaseDirectory, "Licenses"), Path.Combine(AppContext.BaseDirectory, "Assets", "Sound") };
+        var notices = Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.md");
         foreach (var file in roots.Where(Directory.Exists).SelectMany(r => Directory.EnumerateFiles(r, "*", SearchOption.AllDirectories))
-                     .Where(f => new[] { "LICENSE", "LICENCE", "COPYING", "NOTICE" }.Any(n => f.Contains(n, StringComparison.OrdinalIgnoreCase))))
+                     .Where(f => new[] { "LICENSE", "LICENCE", "COPYING", "NOTICE" }.Any(n => Path.GetFileName(f).Contains(n, StringComparison.OrdinalIgnoreCase)))
+                     .Concat(new[] { notices }.Where(File.Exists)))
         {
             var text = new TextBlock { Style = ToneStyles.Get("ToneLabelText"), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
             var section = new Expander { Header = Path.GetRelativePath(AppContext.BaseDirectory, file), Content = text, HorizontalAlignment = HorizontalAlignment.Stretch };
