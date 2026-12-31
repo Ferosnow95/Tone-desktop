@@ -1,0 +1,3 @@
+# the sound assets and reference data are compared byte for byte with Android's
+app/Tone/Assets/Sound/** -text
+app/Tone.Core.Tests/Reference/** -text
