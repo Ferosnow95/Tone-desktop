@@ -28,6 +28,9 @@
     <Content Include="$(MSBuildThisFileDirectory)..\..\build\engine\$(Platform)\$(Configuration)\ToneEngine.dll"
              Condition="Exists('$(MSBuildThisFileDirectory)..\..\build\engine\$(Platform)\$(Configuration)\ToneEngine.dll')"
              Link="ToneEngine.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(MSBuildThisFileDirectory)..\..\build\jamesdsp\jamesdsp.dll"
+             Condition="Exists('$(MSBuildThisFileDirectory)..\..\build\jamesdsp\jamesdsp.dll')"
+             Link="jamesdsp.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

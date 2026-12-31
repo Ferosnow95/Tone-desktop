@@ -33,7 +33,7 @@ public sealed class OutputProfile
 
     public static float[][] PostDefaults() =>
     [
-        [0.25f, 0.5f, 0.5f],
+        [6f, 0.5f, 0.5f],
         [0.5f],
         [0.5f],
         [-18f, 3f, 10f, 150f, 3f],

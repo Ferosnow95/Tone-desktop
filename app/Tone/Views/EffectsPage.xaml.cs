@@ -44,18 +44,23 @@ public sealed partial class EffectsPage : Page, IEngineAware
     private bool _updating;
     private float[] _freqs = [];
 
-    // Tone's own effects after the FxSound chain.
-    private static readonly string[] PostNames = ["Reverb", "Crossfeed", "Spatial", "Compressor", "Limiter"];
+    // Tone's own effects after the FxSound chain. The compressor is kept in the settings but not offered.
+    private static readonly string[] PostNames = ["Reverb", "Crossfeed", "Stereo widening", "Compressor", "Limiter"];
+    private static readonly int[] PostShown = [0, 1, 2, 4];
+    // The sound engine's reverb presets, in the order the engine wrapper expects (post.cpp).
+    private static readonly string[] Rooms =
+        ["Modern room", "Modern hall", "Default", "Small hall 1", "Small hall 2", "Medium hall", "Large hall", "Small room 1", "Small room 2", "Medium room", "Large room"];
     private static readonly (string Name, float Min, float Max, float Step, string Unit)[][] PostParamInfo =
     [
-        [("Mix", 0, 1, 0.01f, "%"), ("Size", 0, 1, 0.01f, "%"), ("Damping", 0, 1, 0.01f, "%")],
+        [("Room", 0, 10, 1, "room")],
         [("Amount", 0, 1, 0.01f, "%")],
         [("Width", 0, 1, 0.01f, "%")],
         [("Threshold", -40, 0, 0.5f, "dB"), ("Ratio", 1, 10, 0.1f, ":1"), ("Attack", 1, 100, 1, "ms"), ("Release", 20, 1000, 10, "ms"), ("Makeup", 0, 12, 0.5f, "dB")],
         [("Release", 10, 500, 5, "ms")],
     ];
     private readonly (ToneToggle Toggle, ToneSlider Slider, TextBlock Value)[] _post = new (ToneToggle, ToneSlider, TextBlock)[5];
-    private readonly ComboBox _postPick = Ui.Select(PostNames, 0, 268);
+    private readonly ComboBox _postPick = Ui.Select([.. PostShown.Select(i => PostNames[i])], 0, 268);
+    private int PickedPost => PostShown[Math.Max(0, _postPick.SelectedIndex)];
     private readonly StackPanel _postParams = new() { Spacing = 8 };
 
     public EffectsPage()
@@ -173,7 +178,10 @@ public sealed partial class EffectsPage : Page, IEngineAware
         for (int i = 0; i < PostNames.Length; i++)
         {
             int index = i;
-            postGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            if (PostShown.Contains(i))
+            {
+                postGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            }
             var toggle = new ToneToggle();
             var info = PostParamInfo[i][0];
             var slider = new ToneSlider { Minimum = index == 4 ? -6 : info.Min, Maximum = index == 4 ? 0 : info.Max, StepFrequency = index == 4 ? 0.1 : info.Step };
@@ -187,9 +195,12 @@ public sealed partial class EffectsPage : Page, IEngineAware
             Grid.SetColumn(toggle, 1);
             top.Children.Add(toggle);
             var card = Ui.Card(new StackPanel { Spacing = 12, Children = { top, slider, value } }, 14);
-            card.Tapped += (_, _) => _postPick.SelectedIndex = index;
-            Grid.SetColumn(card, i);
-            postGrid.Children.Add(card);
+            card.Tapped += (_, _) => _postPick.SelectedIndex = Array.IndexOf(PostShown, index);
+            if (PostShown.Contains(index))
+            {
+                Grid.SetColumn(card, postGrid.Children.Count);
+                postGrid.Children.Add(card);
+            }
             _post[i] = (toggle, slider, value);
             toggle.Toggled += (_, _) =>
             {
@@ -418,13 +429,17 @@ public sealed partial class EffectsPage : Page, IEngineAware
             return $"{v:0.0} dB";
         }
         var info = PostParamInfo[effect][param];
+        if (info.Unit == "room")
+        {
+            return Rooms[Math.Clamp((int)MathF.Round(v), 0, Rooms.Length - 1)];
+        }
         return info.Unit == "%" ? $"{v * 100:0}%" : info.Unit == ":1" ? $"{v:0.0}:1" : $"{v:0.#} {info.Unit}";
     }
 
     private void BuildPostParams()
     {
         _postParams.Children.Clear();
-        int fx = Math.Max(0, _postPick.SelectedIndex);
+        int fx = PickedPost;
         var p = Editing;
         if (fx == 4)
         {
