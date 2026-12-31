@@ -26,7 +26,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
     private readonly Button _copy = Ui.Secondary("Copy to…");
     private readonly CurveGraph _graph = new() { Height = 250 };
     private readonly SegmentedControl _shape = new() { Segments = string.Join(",", Enum.GetValues<EqShape>().Select(s => s.Label())) };
-    private readonly ToneSlider _depth = new() { Minimum = 0, Maximum = 100, StepFrequency = 1, Width = 100 };
+    private readonly ToneSlider _depth = new() { Minimum = 0, Maximum = 100, StepFrequency = 1, MaxWidth = 120 };
     private readonly TextBlock _depthValue = Ui.Value("");
     private readonly Button _original = Ui.Secondary("Hold for original");
     private readonly SegmentedControl _tabs = new() { Segments = string.Join(",", Effects.Groups) };
@@ -42,6 +42,7 @@ public sealed partial class EffectsPage : Page, IEngineAware
     private readonly TextBlock _channels = Ui.Label("");
     private CaptureFx? _before;
     private long _loweredAt;
+    private bool _narrowGroup;
     private int _columns = 3;
 
     private sealed record CardView(Effect Effect, Border Border, TextBlock Value, TextBlock Trouble, ToneToggle? Toggle);
@@ -115,23 +116,30 @@ public sealed partial class EffectsPage : Page, IEngineAware
         AutomationProperties.SetName(look, "Graph and spectrum");
         ToolTipService.SetToolTip(look, "Graph and spectrum");
 
-        var depthRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        // the slider takes what is left between the shapes and the buttons, so it gives way before they do
+        var depthRow = new Grid { ColumnSpacing = 8 };
+        foreach (var w in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
+        {
+            depthRow.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+        }
         var depthLabel = Ui.Label("Depth");
-        depthLabel.VerticalAlignment = _depthValue.VerticalAlignment = _depth.VerticalAlignment = VerticalAlignment.Center;
         _depthValue.Width = 36;
-        depthRow.Children.Add(depthLabel);
-        depthRow.Children.Add(_depth);
-        depthRow.Children.Add(_depthValue);
+        _depth.Width = double.NaN;
+        Place(depthRow, depthLabel, 0);
+        Place(depthRow, _depth, 1);
+        Place(depthRow, _depthValue, 2);
 
-        var toolbar = new Grid { ColumnSpacing = 12 };
-        foreach (var w in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto })
+        var toolbar = new Grid { ColumnSpacing = 12, RowSpacing = 8 };
+        foreach (var w in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto })
         {
             toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
         }
+        toolbar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        toolbar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Place(toolbar, _shape, 0);
         Place(toolbar, depthRow, 1);
-        Place(toolbar, _original, 3);
-        Place(toolbar, look, 4);
+        Place(toolbar, _original, 2);
+        Place(toolbar, look, 3);
 
         var plot = new Grid { ColumnSpacing = 10 };
         plot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -156,6 +164,9 @@ public sealed partial class EffectsPage : Page, IEngineAware
         {
             groupRow.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
         }
+        groupRow.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        groupRow.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        groupRow.RowSpacing = 8;
         var all = Ui.Label("All");
         AutomationProperties.SetLiveSetting(_over, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         Place(groupRow, _tabs, 0);
@@ -174,18 +185,29 @@ public sealed partial class EffectsPage : Page, IEngineAware
                 Arrange();
             }
         };
-        // a narrow window has no room for the depth slider beside the shapes: it moves to a second line
-        toolbar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        toolbar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        toolbar.RowSpacing = 8;
-        toolbar.SizeChanged += (_, e) =>
+        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = main };
+        // laid out from the room there is, not from what the rows would like to have
+        scroll.SizeChanged += (_, e) =>
         {
-            var narrow = e.NewSize.Width < 650;
-            Grid.SetRow(depthRow, narrow ? 1 : 0);
-            Grid.SetColumn(depthRow, narrow ? 0 : 1);
-            Grid.SetColumnSpan(depthRow, narrow ? 3 : 1);
+            var width = e.NewSize.Width - main.Padding.Right;
+            var tools = width - 30;
+            var second = tools < 480;
+            Grid.SetRow(_original, second ? 1 : 0);
+            Grid.SetRow(look, second ? 1 : 0);
+            Grid.SetColumnSpan(depthRow, second ? 3 : 1);
+            // shapes, gaps and buttons take about 470; the label and value need another 90 beside a usable slider
+            var beside = second ? tools - 260 : tools - 470;
+            depthLabel.Visibility = _depthValue.Visibility = beside >= 180 ? Visibility.Visible : Visibility.Collapsed;
+            depthRow.Visibility = beside >= 60 ? Visibility.Visible : Visibility.Collapsed;
+
+            // the button and the group switch stay whole: the text goes first, then the button moves down
+            var wrap = width < 440;
+            _narrowGroup = width < 560;
+            Grid.SetRow(_preamp, wrap ? 1 : 0);
+            Grid.SetColumn(_preamp, wrap ? 0 : 2);
+            UpdatePreamp();
         };
-        Shell.MainContent = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = main };
+        Shell.MainContent = scroll;
         Shell.DetailsContent = _detailScroll;
 
         _trouble.TextWrapping = _channels.TextWrapping = TextWrapping.Wrap;
@@ -472,8 +494,12 @@ public sealed partial class EffectsPage : Page, IEngineAware
             var selected = v.Effect.Id == current.Id;
             v.Border.Background = ToneBrushes.Get(selected ? "ToneSelectedBrush" : "ToneCardBrush");
             v.Border.BorderBrush = ToneBrushes.Get(selected ? "ToneSelectedBorderBrush" : "ToneCardBorderBrush");
-            // switched off by the group switch: still editable, shown dimmed
-            v.Border.Opacity = _master.IsOn ? 1 : 0.55;
+            // switched off by the group switch: still editable and readable, the switches fade
+            if (v.Toggle != null)
+            {
+                v.Toggle.Opacity = _master.IsOn ? 1 : 0.5;
+            }
+            ((TextBlock)((StackPanel)v.Value.Parent).Children[0]).Foreground = ToneBrushes.Get(_master.IsOn ? "ToneTextBrush" : "ToneLabelBrush");
         }
         _detailSwitch.IsOn = current.IsOn?.Invoke() ?? true;
         var why = (current.IsOn?.Invoke() ?? true) ? current.Trouble?.Invoke() : null;
@@ -496,7 +522,8 @@ public sealed partial class EffectsPage : Page, IEngineAware
         var over = excess > 0;
         _over.Text = over ? $"{excess:0.0} dB over" : _before != null ? $"Preamp lowered to {Fmt.Db1(Live.Profile.Capture.Trim)}" : "";
         _preamp.Content = over ? "Lower preamp" : "Undo";
-        _over.Visibility = _preamp.Visibility = over || _before != null ? Visibility.Visible : Visibility.Collapsed;
+        _preamp.Visibility = over || _before != null ? Visibility.Visible : Visibility.Collapsed;
+        _over.Visibility = _preamp.Visibility == Visibility.Visible && !_narrowGroup ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void LowerOrUndo()

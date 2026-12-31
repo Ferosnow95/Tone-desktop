@@ -200,6 +200,40 @@ internal static class Pickers
         }
     }
 
+    public static async void Impulses()
+    {
+        var list = new StackPanel { Spacing = 2 };
+        var import = false;
+        ContentDialog dialog = null!;
+        foreach (var id in Live.Impulses.List())
+        {
+            var used = id == Live.Profile.Capture.ConvolverFile;
+            var use = Ui.Secondary(used ? "In use" : "Use", (_, _) =>
+            {
+                Live.Edit(p => p with { Capture = p.Capture with { ConvolverFile = id }, Switches = p.Switches with { Convolver = true } });
+                dialog.Hide();
+            });
+            AutomationProperties.SetName(use, "Use " + Convolvers.Label(id));
+            list.Children.Add(Form.Split(Form.Lines(Convolvers.Label(id), Convolvers.Blurb(id)), use));
+            list.Children.Add(Ui.Divider());
+        }
+        var file = Ui.Secondary("Import file", (_, _) =>
+        {
+            import = true;
+            dialog.Hide();
+        });
+        var content = new StackPanel
+        {
+            Width = 420,
+            Spacing = 10,
+            Children = { new ScrollViewer { MaxHeight = 360, Content = list }, file },
+        };
+        dialog = Dialog("Impulse response", content);
+        await Show(dialog);
+        // only one dialog at a time: the file picker opens after this one has closed
+        if (import) ImportImpulse();
+    }
+
     public static async void ImportImpulse()
     {
         if (await OpenFile(".wav", ".flac", ".irs") is not { } path)

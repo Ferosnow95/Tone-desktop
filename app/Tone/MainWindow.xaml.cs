@@ -51,6 +51,16 @@ public sealed partial class MainWindow : Window
         EngineBar.IsOpen = true;
         PowerItem.IsEnabled = false;
 
+        // a narrow window folds the outputs to icons; the button still opens them
+        Root.SizeChanged += (_, e) =>
+        {
+            bool narrow = e.NewSize.Width < NarrowWidth;
+            if (narrow != _narrow)
+            {
+                _narrow = narrow;
+                ShowSources(!narrow);
+            }
+        };
         Activated += (_, e) => IsActive = e.WindowActivationState != WindowActivationState.Deactivated;
         OutputState.DevicesChanged += ShowSwitch;
         _switchTimer = DispatcherQueue.CreateTimer();
@@ -516,12 +526,19 @@ public sealed partial class MainWindow : Window
         DragHint.Visibility = Visibility.Visible;
     }
 
-    private void OnToggleSources(object sender, RoutedEventArgs e)
+    private const double NarrowWidth = 1250;
+    private bool _narrow;
+
+    private void OnToggleSources(object sender, RoutedEventArgs e) => ShowSources(SourcesPane.Visibility != Visibility.Visible);
+
+    private void ShowSources(bool show)
     {
-        bool collapse = SourcesPane.Visibility == Visibility.Visible;
-        SourcesPane.Visibility = collapse ? Visibility.Collapsed : Visibility.Visible;
-        SourcesStrip.Visibility = collapse ? Visibility.Visible : Visibility.Collapsed;
-        RenderStrip();
+        SourcesPane.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        SourcesStrip.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+        if (!show)
+        {
+            RenderStrip();
+        }
     }
 
     private void RenderStrip()

@@ -36,7 +36,22 @@ internal static class Effects
     private static void Flip(Toggle t, bool on) => Live.Edit(p => p.With(t, on));
 
     private static Effect Toggled(string id, string title, string? about, Toggle t, Func<string?> value, Action<Form> details, Func<string?>? trouble = null) =>
-        new(id, title, about, details, () => P.IsOn(t), on => Flip(t, on), value, trouble);
+        new(id, title, about, details,
+            CardState.Cards.Contains(id) ? CardOn(id) : () => P.IsOn(t),
+            CardState.Cards.Contains(id) ? CardSet(id) : on => Flip(t, on), value, trouble);
+
+    private static Func<bool> CardOn(string id) => () => CardState.IsOn(id, P, Live.AutoEq != null, Live.Ddc != null);
+
+    /// <summary>Switching a card on gives it something to do: a moderate amount, or the picker for what it lacks.</summary>
+    private static Action<bool> CardSet(string id) => on =>
+    {
+        var pick = on && CardState.NeedsPick(id, P, Live.AutoEq != null, Live.Ddc != null);
+        Live.Edit(p => CardState.Set(id, p, on));
+        if (!pick) return;
+        if (id == "ddc") Pickers.Ddc();
+        else if (id == "convolver") Pickers.Impulses();
+        else if (id == "autoeq" && Headphones) Pickers.AutoEq();
+    };
 
     public static IReadOnlyList<Effect> Of(int group) => group switch { 0 => ToneGroup, 1 => SpaceGroup, _ => DynamicsGroup };
 
@@ -58,7 +73,7 @@ internal static class Effects
                     v => SetFx(x => x with { VirtualBass = x.VirtualBass with { CutoffHz = (int)v } }));
                 if (Sw.DynBassOn && T.DynBass > 0) f.Note("Dynamic bass is also on; the two add up.", "ToneTextSecondaryBrush");
             },
-            () => Fx.VirtualBass.On, on => SetFx(x => x with { VirtualBass = x.VirtualBass with { On = on } }, true),
+            CardOn("vbass"), CardSet("vbass"),
             () => $"{Fx.VirtualBass.Strength}%", () => Live.Trouble(FxId.VirtualBass)),
         Toggled("loudness", "Loudness", null, Toggle.Loudness, () => Fmt.Db1(EqMath.LoudnessDb(T.Loudness)), f =>
             f.Slider("Boost", 0, 10, 0.1, T.Loudness / 10.0, v => Fmt.Db1((float)v), v => Tone(t => t with { Loudness = J.Round((float)v * 10) }))),
@@ -130,7 +145,7 @@ internal static class Effects
                 f.Slider("Width", 0, 100, 1, Cap.Widen, v => $"{v:0}%", v => SetCapture(c => c with { Widen = (int)v })),
             () => Sw.Widen, on => Switch(s => s with { Widen = on }), () => $"{Cap.Widen}%"),
         new("convolver", "Convolver", "Runs the sound through a recorded space.", Convolver,
-            () => Sw.Convolver, on => Switch(s => s with { Convolver = on }),
+            CardOn("convolver"), CardSet("convolver"),
             () => Cap.ConvolverFile.Length == 0 ? "No response chosen" : Convolvers.Label(Cap.ConvolverFile),
             () => Live.SelectedPlays && Live.State?.ConvolverError is { } e ? "Failed: " + e : Live.Trouble(FxId.Convolver)),
     ];
@@ -430,8 +445,23 @@ internal static class Effects
         void Change(Func<LiveProgConfig, LiveProgConfig> g) => SetFx(x => x with { LiveProg = g(x.LiveProg) }, true);
         if (l.Stack.All(x => x.Id != s_open)) s_open = l.Stack.FirstOrDefault()?.Id ?? "";
 
+        // the chosen script looks like a chosen card, without the list's own marks
+        var cards = new Dictionary<string, Border>();
+        void Mark()
+        {
+            foreach (var (id, card) in cards)
+            {
+                card.Background = ToneBrushes.Get(id == s_open ? "ToneSelectedBrush" : "ToneCardBrush");
+                card.BorderBrush = ToneBrushes.Get(id == s_open ? "ToneSelectedBorderBrush" : "ToneCardBorderBrush");
+            }
+        }
         var list = new ListView { CanReorderItems = true, CanDragItems = true, AllowDrop = true, SelectionMode = ListViewSelectionMode.Single };
         AutomationProperties.SetName(list, "Scripts, in the order they run. Alt and the arrow keys move one.");
+        foreach (var state in new[] { "BackgroundPointerOver", "BackgroundPressed", "BackgroundSelected", "BackgroundSelectedPointerOver", "BackgroundSelectedPressed",
+                     "SelectionIndicatorBrush", "SelectionIndicatorPointerOverBrush", "SelectionIndicatorPressedBrush" })
+        {
+            list.Resources["ListViewItem" + state] = ToneBrushes.Get("ToneTransparentBrush");
+        }
         foreach (var r in l.Stack)
         {
             var on = new ToneToggle { IsOn = r.On };
@@ -441,12 +471,20 @@ internal static class Effects
             AutomationProperties.SetName(remove, "Remove " + Name(r.Id));
             ToolTipService.SetToolTip(remove, "Remove");
             remove.Click += (_, _) => Change(c => c.Remove(r.Id));
+            cards[r.Id] = new Border
+            {
+                Child = Form.Split(Form.Lines(Name(r.Id), Live.ScriptTrouble(r.Id)), on, remove),
+                CornerRadius = new CornerRadius(8),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(10, 6, 4, 6),
+            };
             list.Items.Add(new ListViewItem
             {
-                Content = Form.Split(Form.Lines(Name(r.Id), Live.ScriptTrouble(r.Id)), on, remove),
+                Content = cards[r.Id],
                 Tag = r.Id,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Padding = new Thickness(8, 4, 4, 4),
+                Padding = new Thickness(0, 0, 0, 6),
+                MinHeight = 0,
             });
         }
         list.SelectedIndex = l.Stack.Select(x => x.Id).ToList().IndexOf(s_open);
@@ -455,6 +493,7 @@ internal static class Effects
             if (list.SelectedItem is ListViewItem { Tag: string id } && id != s_open)
             {
                 s_open = id;
+                Mark();
                 Live.Edit(p => p);
             }
         };
@@ -474,6 +513,7 @@ internal static class Effects
                 Change(c => c.Move(s_open, by));
             }
         };
+        Mark();
         if (l.Stack.Count > 0) f.Add(list);
         var add = Ui.Secondary("Add script", (_, _) => Pickers.Scripts(id => s_open = id));
         add.IsEnabled = !l.Full;

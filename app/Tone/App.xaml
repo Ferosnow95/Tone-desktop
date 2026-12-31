@@ -9,6 +9,14 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <ResourceDictionary Source="Themes/Tokens.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <!-- The controls' accent (focus lines, selection) is Tone's blue, not the one set in Windows. -->
+            <Color x:Key="SystemAccentColor">#5B8DEF</Color>
+            <Color x:Key="SystemAccentColorLight1">#5B8DEF</Color>
+            <Color x:Key="SystemAccentColorLight2">#5B8DEF</Color>
+            <Color x:Key="SystemAccentColorLight3">#9DB8E8</Color>
+            <Color x:Key="SystemAccentColorDark1">#5B8DEF</Color>
+            <Color x:Key="SystemAccentColorDark2">#4A77D1</Color>
+            <Color x:Key="SystemAccentColorDark3">#3C62AE</Color>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

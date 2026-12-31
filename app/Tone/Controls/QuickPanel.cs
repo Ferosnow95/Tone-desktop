@@ -68,7 +68,7 @@ public sealed partial class QuickPanel : UserControl
                     return;
                 }
                 bool on = _fx[index].IsOn;
-                Live.Edit(p => p.With(Presets.Quick[index].Toggle, on));
+                Live.Edit(p => Presets.QuickSet(p, index, on));
             };
             var label = Ui.Label(Presets.Quick[i].Name);
             label.HorizontalAlignment = HorizontalAlignment.Center;
@@ -138,7 +138,7 @@ public sealed partial class QuickPanel : UserControl
             _preset.SelectedItem = Presets.InUse(Live.Route.Key);
             for (int i = 0; i < 5; i++)
             {
-                _fx[i].IsOn = Live.Profile.IsOn(Presets.Quick[i].Toggle);
+                _fx[i].IsOn = Presets.QuickOn(Live.Profile, i);
             }
             _outputs.Children.Clear();
             foreach (var d in OutputState.Outputs.Where(o => !o.IsExcluded))

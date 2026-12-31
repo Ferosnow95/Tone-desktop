@@ -54,7 +54,7 @@ public static class Demo
         var scripts = Live.Repo.Scripts().Where(s => !s.Hidden && s.Id != LiveProgConfig.DepthId).Take(2).ToList();
         Live.Edit(p =>
         {
-            p = p.With(Toggle.Autoeq, true).With(Toggle.Bass, true).With(Toggle.Reverb, true).With(Toggle.Comp, true);
+            p = CardState.Set("comp", p.With(Toggle.Autoeq, true).With(Toggle.Bass, true).With(Toggle.Reverb, true), true);
             var live = p.Fx.LiveProg;
             foreach (var s in scripts) live = live.Add(s.Id);
             return p with { Tone = p.Tone with { Shape = EqShape.Custom }, Fx = p.Fx with { LiveProg = live } };
@@ -100,6 +100,7 @@ public static class Demo
                 case "autoeq": Pickers.AutoEq(); break;
                 case "editor": Pickers.EditAutoEq(); break;
                 case "ddc": Pickers.Ddc(); break;
+                case "ir": Pickers.Impulses(); break;
                 case "scripts": Pickers.Scripts(_ => { }); break;
                 case "hearing": HearingTest.Show(); break;
                 case "licences": SettingsPage.Licences(); break;

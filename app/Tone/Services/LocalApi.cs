@@ -128,7 +128,7 @@ public static class LocalApi
             volume = active != null ? CoreAudio.GetVolume(active.Id) ?? 0 : 0,
             muted = active != null && CoreAudio.GetMute(active.Id),
             outputs = OutputState.Outputs.Where(o => !o.IsExcluded).Select(o => new { id = o.Id, name = OutputState.ShortName(o), active = o.IsOutput }),
-            effects = Presets.Quick.Select(q => new { name = q.Name, on = p.IsOn(q.Toggle) }),
+            effects = Presets.Quick.Select((q, i) => new { name = q.Name, on = Presets.QuickOn(p, i) }),
         };
         return JsonSerializer.Serialize(state);
     }
@@ -155,7 +155,7 @@ public static class LocalApi
                 break;
             case "/effect" when int.TryParse(q["index"], out int i) && i >= 0 && i < Presets.Quick.Length:
                 bool on = q["on"] == "1";
-                Live.Edit(p => p.With(Presets.Quick[i].Toggle, on));
+                Live.Edit(p => Presets.QuickSet(p, i, on));
                 break;
             default:
                 return null;

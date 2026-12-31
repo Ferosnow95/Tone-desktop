@@ -120,4 +120,10 @@ public static class Presets
     /// <summary>The five quick switches of the tray panel and the Game Bar widget.</summary>
     public static readonly (string Name, Toggle Toggle)[] Quick =
         [("Bass", Toggle.Bass), ("Loudness", Toggle.Loudness), ("Virtual", Toggle.Virtualizer), ("Reverb", Toggle.Reverb), ("Comp", Toggle.Comp)];
+
+    private static string? Card(Toggle t) => t switch { Toggle.Bass => "bass", Toggle.Loudness => "loudness", Toggle.Comp => "comp", _ => null };
+
+    public static bool QuickOn(Profile p, int i) => Card(Quick[i].Toggle) is { } card ? CardState.IsOn(card, p) : p.IsOn(Quick[i].Toggle);
+
+    public static Profile QuickSet(Profile p, int i, bool on) => Card(Quick[i].Toggle) is { } card ? CardState.Set(card, p, on) : p.With(Quick[i].Toggle, on);
 }

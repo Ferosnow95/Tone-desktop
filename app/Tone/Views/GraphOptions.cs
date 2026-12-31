@@ -21,7 +21,7 @@ internal static class GraphOptions
 
     public static void Visualizer(Form f)
     {
-        f.Segment("Shape", HeroShapes.Names, Live.Ui.Hero, i => Live.SetUi(u => u with { Hero = i }));
+        f.Combo("Shape", HeroShapes.Names, Live.Ui.Hero, i => Live.SetUi(u => u with { Hero = i }));
         f.Segment("Motion", ["Subtle", "Normal", "Lively"], Live.Ui.Motion, i => Live.SetUi(u => u with { Motion = i }));
         f.Slider("Speed", 0.5, 1.5, 0.05, Live.Ui.Speed, v => $"{v * 100:0}%", v => Live.SetUi(u => u with { Speed = (float)v }));
         f.Slider("Size", 0.6, 1, 0.05, Live.Ui.Size, v => $"{v * 100:0}%", v => Live.SetUi(u => u with { Size = (float)v }));
