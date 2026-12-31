@@ -144,16 +144,15 @@ int32_t RunWorker(std::promise<int32_t>& started, bool& signalled)
     tone::CreateChain();
     DfxDsp::setPostProcess(tone::PostProcessFn(), nullptr);
 
-    // DfxDsp starts with power on, but the worker only pumps processTimer
-    // (which starts the processing thread and makes the FxSound device the
-    // Windows default) while g_engine.power is set. Keep the two in step.
-    {
-        bool dsp_on = false;
-        Seh([&] { dsp_on = dsp->isPowerOn(); }, &code);
-        g_engine.power = dsp_on;
-        tone::SetPostPower(dsp_on);
-        NativeLog("initial power %s", dsp_on ? "on" : "off");
+    // DfxDsp only carries the audio: bypassed it passes the samples through unchanged, and all processing is in
+    // the chain behind it (see engine/tests/null_test.cpp). Power is therefore the engine's own flag, which
+    // makes the worker pump processTimer (starting the processing thread and making the FxSound device the
+    // Windows default).
+    if (!Seh([&] { dsp->powerOn(false); }, &code)) {
+        return fail("DfxDsp bypass");
     }
+    g_engine.power = true;
+    tone::SetPostPower(true);
 
     std::unique_lock<std::mutex> lock(g_engine.mutex);
     g_engine.dsp = dsp;
@@ -297,8 +296,7 @@ void tone_shutdown(void)
 
 int32_t tone_set_power(int32_t on)
 {
-    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
-        dsp.powerOn(on != 0);
+    return tone::WithDsp([&](DfxDsp&) -> int32_t {
         g_engine.power = (on != 0);
         tone::SetPostPower(on != 0);
         if (on == 0) {
@@ -314,8 +312,8 @@ int32_t tone_get_power(int32_t* on)
     if (on == nullptr) {
         return TONE_ERR_INVALID_ARG;
     }
-    return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
-        *on = dsp.isPowerOn() ? 1 : 0;
+    return tone::WithDsp([&](DfxDsp&) -> int32_t {
+        *on = g_engine.power ? 1 : 0;
         return TONE_OK;
     });
 }

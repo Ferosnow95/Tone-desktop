@@ -1,5 +1,6 @@
-// Null test for DfxDsp with everything neutral: how far is its output from its input?
-// Console program, no audio device.
+// Null test for DfxDsp: how far is its output from its input? With power on and everything neutral it is only
+// reported. Bypassed (power off), which is how the engine runs it, the output must equal the input bit for bit
+// whatever its settings are, or the test fails. Console program, no audio device.
 #include "DfxDsp.h"
 
 #include <windows.h>
@@ -8,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -50,15 +52,15 @@ std::vector<float> Sine(int frames, int rate)
     return out;
 }
 
-void Run(int rate, bool power, bool eq, bool pink)
+bool Run(int rate, bool power, bool eq, bool pink)
 {
     DfxDsp dsp;
     dsp.powerOn(power);
-    for (int e = 0; e < DfxDsp::NumEffects; e++) dsp.setEffectValue(static_cast<DfxDsp::Effect>(e), 0.0f);
+    for (int e = 0; e < DfxDsp::NumEffects; e++) dsp.setEffectValue(static_cast<DfxDsp::Effect>(e), power ? 0.0f : 0.8f);
     dsp.eqOn(eq);
-    for (int b = 0; b < dsp.getNumEqBands(); b++) dsp.setEqBandBoostCut(b, 0.0f);
-    dsp.setMasterGain(0.0f);
-    dsp.setBalance(0.0f);
+    for (int b = 0; b < dsp.getNumEqBands(); b++) dsp.setEqBandBoostCut(b, power ? 0.0f : 6.0f);
+    dsp.setMasterGain(power ? 0.0f : -6.0f);
+    dsp.setBalance(power ? 0.0f : 3.0f);
     dsp.setSignalFormat(32, 2, rate, 32);
 
     const int frames = rate * 3 / kBlock * kBlock;
@@ -93,6 +95,7 @@ void Run(int rate, bool power, bool eq, bool pink)
     std::printf("power=%d eq=%d %-5s %6d Hz: max diff %8.2f dBFS, best lag %4d: residual %8.2f dB rel, peak %8.2f dBFS\n",
                 power, eq, pink ? "pink" : "sine", rate, Db(max_diff), best_lag, Db(std::sqrt(best / ref)), Db(worst_at_lag));
     std::fflush(stdout);
+    return power || std::memcmp(out.data(), in.data(), in.size() * sizeof(float)) == 0;
 }
 
 }  // namespace
@@ -101,9 +104,11 @@ int main()
 {
     // A failure inside DfxDsp can open a message box, which nobody can close on a build machine.
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    bool exact = true;
     for (int power = 1; power >= 0; power--)
         for (int eq = 1; eq >= 0; eq--)
             for (int rate : {44100, 48000, 96000})
-                for (int pink = 1; pink >= 0; pink--) Run(rate, power != 0, eq != 0, pink != 0);
-    return 0;
+                for (int pink = 1; pink >= 0; pink--) exact = Run(rate, power != 0, eq != 0, pink != 0) && exact;
+    std::printf("%s: bypassed DfxDsp is %sbit exact\n", exact ? "PASS" : "FAIL", exact ? "" : "NOT ");
+    return exact ? 0 : 1;
 }

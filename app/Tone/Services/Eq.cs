@@ -74,13 +74,12 @@ public static class Eq
     public static float SuggestedPreamp(float[] c) => -Math.Max(0f, NormalizedCorrection(c).Max());
 
     /// <summary>
-    /// Approximate combined response of the chain at the ISO bands: the EQ curve, the AutoEQ correction
-    /// and the Bass effect's shelf. Good enough for the live preview; it is not a measurement.
+    /// Approximate combined response of the chain at the ISO bands: the EQ curve and the AutoEQ correction.
+    /// Good enough for the live preview; it is not a measurement.
     /// </summary>
     public static float[] ChainResponse(OutputProfile p, IReadOnlyList<float> bandFreqs)
     {
         var r = new float[IsoBands31.Length];
-        float bass = p.EffectOn[4] ? p.Effects[4] * 0.8f : 0f;
         for (int i = 0; i < r.Length; i++)
         {
             float f = IsoBands31[i];
@@ -89,7 +88,6 @@ public static class Eq
             {
                 v += NormalizedCorrection(c)[i] + p.AutoEqPreamp;
             }
-            v += bass / (1 + MathF.Pow(f / 90f, 2));
             r[i] = v;
         }
         return r;

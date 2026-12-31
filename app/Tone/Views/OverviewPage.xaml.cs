@@ -201,7 +201,6 @@ public sealed partial class OverviewPage : Page, IEngineAware
         _chain.Children.Clear();
         var p = OutputState.EffectiveProfile(OutputState.SelectedId);
         var stored = OutputState.StoredProfile(OutputState.SelectedId);
-        string[] names = ["Fidelity", "Ambience", "Surround", "Dynamic Boost", "Bass"];
         var rows = new List<(string, string)> { ("Effects", stored.LinkGlobal ? "Global" : "Custom") };
         if (p.Preset != null)
         {
@@ -212,13 +211,6 @@ public sealed partial class OverviewPage : Page, IEngineAware
             rows.Add(("AutoEQ", p.AutoEqName));
         }
         rows.Add(("Equalizer", $"{p.Curve} · {p.BandCount} bands"));
-        for (int i = 0; i < names.Length; i++)
-        {
-            if (p.EffectOn[i])
-            {
-                rows.Add((names[i], p.Effects[i].ToString("0.0")));
-            }
-        }
         rows.Add(("Output", OutputState.Selected is { } d ? OutputState.ShortName(d) : "None"));
         foreach (var (n, v) in rows)
         {

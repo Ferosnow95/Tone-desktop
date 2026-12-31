@@ -14,6 +14,7 @@
 #include <cstring>
 #include <iterator>
 #include <mutex>
+#include <string>
 
 namespace {
 
@@ -22,10 +23,13 @@ constexpr float kPi = 3.14159265358979f;
 // What the current app asks of tone_set_post_effect, kept so that a new engine gets it too.
 struct Post {
     bool enabled[TONE_POST_COUNT] = {};
+    bool limiter_set = false;  // the app has said whether it wants the limiter
     float p[TONE_POST_COUNT][TONE_POST_MAX_PARAMS] = {};
 };
 std::mutex g_post_mutex;
 Post g_post;
+std::string g_eq;  // graphic EQ text, empty for flat
+float g_gain_l = 0, g_gain_r = 0;
 std::atomic<tone::Chain*> g_chain{nullptr};
 std::atomic<bool> g_power{true};
 
@@ -208,6 +212,7 @@ void ApplyAll(const tone::JdspApi& api, ToneJdsp* engine, void*)
     for (int effect = 0; effect < TONE_POST_COUNT; effect++) {
         if (g_post.enabled[effect]) Apply(api, engine, effect);
     }
+    if (!g_eq.empty()) api.set_graphic_eq(engine, 1, g_eq.c_str());
 }
 
 }  // namespace
@@ -221,10 +226,48 @@ void CreateChain()
     if (g_chain.load() != nullptr) return;
     Chain* chain = new Chain(LoadJdsp(), &ApplyAll);
     chain->SetPower(g_power.load());
+    bool limiter_set = false, limiter_on = false;
+    float left = 0, right = 0;
+    {
+        // not held while calling the chain, which takes its own lock first
+        std::lock_guard<std::mutex> guard(g_post_mutex);
+        limiter_set = g_post.limiter_set;
+        limiter_on = g_post.enabled[TONE_POST_LIMITER];
+        left = g_gain_l;
+        right = g_gain_r;
+    }
+    chain->SetGain(left, right);
+    if (limiter_set) chain->SetTruePeak(limiter_on);
     g_chain.store(chain, std::memory_order_release);
 }
 
 Chain* EngineChain() { return g_chain.load(std::memory_order_acquire); }
+
+void SetEngineEq(const std::string& graphic_eq)
+{
+    {
+        std::lock_guard<std::mutex> guard(g_post_mutex);
+        if (g_eq == graphic_eq) return;
+        g_eq = graphic_eq;
+    }
+    if (Chain* chain = EngineChain()) {
+        chain->WithEngine(0, [&](const JdspApi& api, ToneJdsp* engine) {
+            std::lock_guard<std::mutex> guard(g_post_mutex);
+            api.set_graphic_eq(engine, !g_eq.empty(), g_eq.c_str());
+            return 0;
+        });
+    }
+}
+
+void SetEngineGain(float left_db, float right_db)
+{
+    {
+        std::lock_guard<std::mutex> guard(g_post_mutex);
+        g_gain_l = left_db;
+        g_gain_r = right_db;
+    }
+    if (Chain* chain = EngineChain()) chain->SetGain(left_db, right_db);
+}
 
 void SetPostPower(bool on)
 {
@@ -252,6 +295,7 @@ int32_t tone_set_post_effect(int32_t effect, int32_t enabled, const float* param
         const bool on = enabled != 0;
         changed = g_post.enabled[effect] != on || !std::equal(params, params + count, g_post.p[effect]);
         g_post.enabled[effect] = on;
+        if (effect == TONE_POST_LIMITER) g_post.limiter_set = true;
         std::copy(params, params + count, g_post.p[effect]);
     }
     tone::Chain* chain = tone::EngineChain();

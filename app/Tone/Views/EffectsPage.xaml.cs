@@ -121,7 +121,8 @@ public sealed partial class EffectsPage : Page, IEngineAware
         Shell.HeaderControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _scope, _copy } };
 
         // Effects grid.
-        var grid = new Grid { ColumnSpacing = 12 };
+        // The engine does not process these, so the cards stay hidden.
+        var grid = new Grid { ColumnSpacing = 12, Visibility = Visibility.Collapsed };
         for (int i = 0; i < EffectNames.Length; i++)
         {
             int index = i;

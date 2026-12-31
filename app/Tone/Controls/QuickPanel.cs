@@ -83,7 +83,6 @@ public sealed partial class QuickPanel : UserControl
         {
             stack.Children.Add(Ui.Section("Mode", _mode));
         }
-        stack.Children.Add(Ui.Section("Effects", fxGrid));
         var buttons = new Grid { ColumnSpacing = 8 };
         buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var open = Ui.Primary("Open Tone", (_, _) => OpenRequested?.Invoke());

@@ -44,7 +44,12 @@ int32_t tone_load_preset(const wchar_t* path)
         return TONE_ERR_IO;
     }
     return tone::WithDsp([&](DfxDsp& dsp) -> int32_t {
-        return dsp.loadPreset(path) == 0 ? TONE_OK : TONE_ERR_DSP;
+        if (dsp.loadPreset(path) != 0) {
+            return TONE_ERR_DSP;
+        }
+        dsp.powerOn(false);  // DfxDsp stays a pass-through, see engine.cpp
+        tone::SyncEq(dsp);
+        return TONE_OK;
     });
 }
 

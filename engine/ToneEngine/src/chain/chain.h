@@ -54,18 +54,22 @@ public:
     void Process(float* samples, int frames, int channels, int rate) noexcept;
 
     void SetPower(bool on) { power_.store(on); }
+    bool Powered() const { return power_.load(); }
     void SetGain(float left_db, float right_db);
     bool SetFilters(const double* left, int left_count, const double* right, int right_count);
     // Fades to the signal without the engine so that a slow change can be made. Returns whether the audio
     // thread has let go of the engine (true as well when no audio is running).
     bool Gate(bool on, int timeout_ms);
     void Compare(bool on) { compare_.store(on); }
-    // The limiter's true-peak mode, which decides whether the engine delays the signal (3 ms look-ahead).
+    // The limiter's true-peak mode, which decides whether the engine delays the signal (3 ms look-ahead). Kept
+    // for later engines too.
     bool SetTruePeak(bool on);
     // Linear peaks since the last call: input L R, before the limiter L R, output L R.
     void TakePeaks(float* out6);
     float LimiterReductionDb() const { return reduction_db_.load(); }
     ChainStatus Status() const;
+    // Whether audio went through in the last 200 ms.
+    bool Active() const;
     // Copies the last frames of output (interleaved stereo) and returns how many.
     int ReadTap(float* out, int frames) const;
 
@@ -106,7 +110,7 @@ private:
     std::atomic<float> gain_l_{1}, gain_r_{1}, reduction_db_{0}, load_{0};
     std::atomic<float> peaks_[6] = {};
     std::atomic<int> wanted_rate_{48000}, rate_{48000}, channels_{2}, engine_error_{0};
-    std::atomic<bool> true_peak_{true};
+    std::atomic<bool> true_peak_{true};  // the choice, applied to every engine
     std::atomic<int> delay_{0};
     std::atomic<uint32_t> generation_{0}, missed_{0}, wake_{0};
     std::atomic<int64_t> last_block_ms_{-1000000};

@@ -86,13 +86,12 @@ void Chain::Build(int rate)
     const int with_true_peak = MeasureDelay(handle);
     api_.set_limiter_true_peak(handle, 0);
     const int without = MeasureDelay(handle);
-    api_.set_limiter_true_peak(handle, 1);
 
     Engine* fresh = new Engine{handle, rate, with_true_peak, without};
     Engine* old = nullptr;
     {
         std::lock_guard<std::mutex> guard(control_);
-        true_peak_ = true;
+        api_.set_limiter_true_peak(handle, true_peak_);
         if (hook_) hook_(api_, handle, hook_user_);
         old = current_.exchange(fresh);
         delay_ = true_peak_ ? with_true_peak : without;
@@ -128,9 +127,9 @@ int Chain::MeasureDelay(ToneJdsp* handle)
 bool Chain::SetTruePeak(bool on)
 {
     std::lock_guard<std::mutex> guard(control_);
+    true_peak_ = on;
     Engine* engine = current_.load();
     if (!engine || !api_.set_limiter_true_peak(engine->handle, on)) return false;
-    true_peak_ = on;
     delay_ = on ? engine->delay_true_peak : engine->delay_plain;
     return true;
 }
@@ -195,6 +194,8 @@ ChainStatus Chain::Status() const
     return {generation_.load(), wanted_rate_.load(), channels_.load(), e && e->rate == wanted_rate_.load(),
             ChainEngineError(engine_error_.load()), invalid_.load(), missed_.load(), load_.load(), kChainBlock + delay_.load()};
 }
+
+bool Chain::Active() const { return NowMs() - last_block_ms_.load() <= 200; }
 
 int Chain::ReadTap(float* out, int frames) const
 {

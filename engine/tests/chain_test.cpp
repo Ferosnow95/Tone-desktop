@@ -1,6 +1,8 @@
 // Checks of the audio chain (engine/ToneEngine/src/chain) with the real jamesdsp library.
 // Linux: chain_test <libjamesdsp.so> <assets folder>. Windows: jamesdsp.dll beside the program.
 #include "chain.h"
+#include "graphic_eq.h"
+#include "spectrum.h"
 
 #include <algorithm>
 #include <atomic>
@@ -443,6 +445,62 @@ static void Heavy(const JdspApi* api)
     }
 }
 
+// The Effects page's equalizer through the graphic EQ, and the spectrum read from the output tap.
+static void EqAndSpectrum(const JdspApi* api)
+{
+    std::printf("equalizer and spectrum\n");
+    const float hz[10] = {31.25f, 62.5f, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
+    float db[10] = {};
+    Check(tone::GraphicEqText(hz, db, 10).empty(), "a flat equalizer needs no graphic EQ");
+    db[5] = 6;
+    const std::string boost = tone::GraphicEqText(hz, db, 10);
+
+    Chain chain(api);
+    const std::vector<float> in = Signal(48000, 2, 0.1f, 1000, 48000);  // channel 2 is at 2 kHz
+    Feed(chain, in, 2, 48000, 480);
+    WaitReady(chain, 48000);
+    Engine(chain, [&](const JdspApi& a, ToneJdsp* e) { a.set_graphic_eq(e, 1, boost.c_str()); return 0; });
+    const std::vector<float> out = Feed(chain, in, 2, 48000, 480);
+    double left = 0, right = 0;
+    for (size_t i = 24000; i < 48000; i++) {
+        left = std::max(left, std::fabs(double(out[2 * i])));
+        right = std::max(right, std::fabs(double(out[2 * i + 1])));
+    }
+    const double at1k = 20 * std::log10(left / 0.1), at2k = 20 * std::log10(right / 0.1);
+    Check(std::fabs(at1k - 6) < 1 && std::fabs(at2k) < 1, "+6 dB on the 1 kHz band", F("(1 kHz %+.2f dB, 2 kHz %+.2f dB)", at1k, at2k));
+
+    std::vector<float> tap(tone::kSpectrumFrames * 2);
+    float bands[tone::kSpectrumBandCount];
+    const std::vector<float> tone1k = Signal(48000, 1, 1.0f, 1000, 48000);
+    for (int f = 0; f < tone::kSpectrumFrames; f++) tap[2 * f] = tap[2 * f + 1] = tone1k[size_t(f)];
+    tone::SpectrumBands(tap.data(), tone::kSpectrumFrames, 48000, bands);
+    Check(bands[5] > 0.97f && bands[3] < 0.2f && bands[7] < 0.2f, "spectrum: a full-scale 1 kHz sine is in band 6",
+          F("(%.2f, two octaves away %.2f %.2f)", bands[5], bands[3], bands[7]));
+    Check(chain.Active() && chain.ReadTap(tap.data(), tone::kSpectrumFrames) == tone::kSpectrumFrames, "the output tap fills");
+
+    // the equalizer is changed while audio runs, as when a slider is dragged
+    std::atomic<bool> done{false};
+    std::thread slider([&] {
+        for (int n = 0; !done.load(); n++) {
+            db[5] = float(n % 13) - 6;
+            const std::string text = tone::GraphicEqText(hz, db, 10);
+            Engine(chain, [&](const JdspApi& a, ToneJdsp* e) { a.set_graphic_eq(e, !text.empty(), text.c_str()); return 0; });
+            std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        }
+    });
+    std::vector<float> dragged = Signal(48000 * 4, 2, 0.1f, 1000, 48000);
+    for (int at = 0; at < 48000 * 4; at += 480) {
+        Run(chain, dragged.data() + size_t(at) * 2, 480, 2, 48000);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    done.store(true);
+    slider.join();
+    double peak = 0;
+    for (float v : dragged) peak = std::max(peak, std::fabs(double(v)));
+    const double step = MaxStep(dragged, 2, 48000);
+    Check(peak < 0.25 && step < 0.06, "equalizer changed while playing", F("(peak %.3f, largest step %.4f)", peak, step));
+}
+
 int main(int argc, char** argv)
 {
     const char* library = argc > 2 ? argv[1] : "";
@@ -463,6 +521,7 @@ int main(int argc, char** argv)
     Exploding(api);
     Delay(api);
     CompanderDelay(api);
+    EqAndSpectrum(api);
     Heavy(api);
     std::puts(g_failures ? "FAIL" : "PASS");
     return g_failures != 0;
