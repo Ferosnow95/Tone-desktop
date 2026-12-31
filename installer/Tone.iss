@@ -41,6 +41,10 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "*.pdb"
 
+[InstallDelete]
+; the .fac factory presets of 0.2
+Type: filesandordirs; Name: "{app}\Factsoft"
+
 [Icons]
 Name: "{group}\Tone"; Filename: "{app}\Tone.exe"
 Name: "{autodesktop}\Tone"; Filename: "{app}\Tone.exe"; Tasks: desktopicon

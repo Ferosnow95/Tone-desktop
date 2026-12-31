@@ -64,6 +64,8 @@ public partial class App : Application
             LaunchDemo(page);
             return;
         }
+        // before anything can save over the old settings
+        Migrate();
         try
         {
             _window = new MainWindow();
@@ -95,6 +97,23 @@ public partial class App : Application
         }
 
         _window.StartEngine(Environment.GetCommandLineArgs().Contains("--no-engine"));
+    }
+
+    private static void Migrate()
+    {
+        try
+        {
+            var endpoints = Audio.Endpoints.List(false).Select(e => (e.Id, e.FullName)).ToList();
+            foreach (var line in Core.Migration.Run(Settings.Folder, Services.SessionHost.UserFolder, endpoints))
+            {
+                Log.Info("Migration: " + line);
+                Core.ReassertLog.Add("migration", null, null, line);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Migrate 0.2 settings", ex);
+        }
     }
 
     private void LaunchDemo(string page)

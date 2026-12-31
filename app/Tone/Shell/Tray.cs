@@ -37,6 +37,14 @@ public sealed class Tray : IDisposable
         BuildMenu();
         _icon.ForceCreate();
         main.PowerChanged += BuildMenu;
+        // the ticks follow what is changed elsewhere
+        Live.Changed += rebuild =>
+        {
+            if (rebuild)
+            {
+                BuildMenu();
+            }
+        };
     }
 
     private void BuildMenu()
@@ -44,11 +52,31 @@ public sealed class Tray : IDisposable
         var menu = new MenuFlyout();
         menu.Items.Add(new MenuFlyoutItem { Text = Settings.Current.Power ? "Turn off" : "Turn on", Command = new Command(() => _main.SetPower(!Settings.Current.Power)) });
         menu.Items.Add(new MenuFlyoutItem { Text = "Next output", Command = new Command(OutputState.NextOutput) });
+        for (var i = 0; i < Presets.Masters.Length; i++)
+        {
+            var index = i;
+            var on = Presets.MasterOn(Live.Profile, i);
+            menu.Items.Add(new MenuFlyoutItem
+            {
+                Text = (on ? "✓ " : "") + Presets.Masters[i],
+                Command = new Command(() => Live.Edit(p => Presets.MasterSet(p, index, !Presets.MasterOn(p, index)))),
+            });
+        }
+        var styles = new MenuFlyoutSubItem { Text = "Style" };
+        foreach (var style in Core.EffectStyle.All)
+        {
+            styles.Items.Add(new MenuFlyoutItem
+            {
+                Text = (Live.Profile.Style == style.Id ? "✓ " : "") + style.Label,
+                Command = new Command(() => Presets.ApplyStyle(style)),
+            });
+        }
+        menu.Items.Add(styles);
         var presets = new MenuFlyoutSubItem { Text = "Preset" };
         try
         {
             var used = Presets.InUse(Live.Route.Key);
-            foreach (var p in Presets.List().Take(20))
+            foreach (var p in Presets.List().Take(30))
             {
                 var preset = p;
                 presets.Items.Add(new MenuFlyoutItem { Text = (p.Name == used ? "✓ " : "") + p.Name, Command = new Command(() => { Presets.Apply(preset); BuildMenu(); }) });

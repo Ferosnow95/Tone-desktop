@@ -43,7 +43,7 @@ public sealed partial class QuickWindow : Window
         AppWindow.SetPresenter(presenter);
         AppWindow.IsShownInSwitchers = mini;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Tone.ico"));
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(Scale(mini ? 300 : 380), Scale(mini ? 380 : 520)));
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(Scale(mini ? 300 : 380), Scale(mini ? 440 : 640)));
 
         if (!mini)
         {

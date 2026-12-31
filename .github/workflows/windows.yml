@@ -2,7 +2,7 @@ name: Windows build
 
 on:
   push:
-    branches: [tone, parity, parity-work, parity-ui]
+    branches: [tone, parity, parity-work, parity-ui, parity-rel]
     tags: ['v*']
   workflow_dispatch:
 
@@ -31,6 +31,9 @@ jobs:
           elseif ("${{ github.ref_name }}" -like "parity*") { $v = "0.3.0.${{ github.run_number }}" }
           else { $v = "0.1.${{ github.run_number }}" }
           "value=$v" >> $env:GITHUB_OUTPUT
+          # test builds say so, and are offered the release of the same number when it comes
+          $info = if ("${{ github.ref_type }}" -ne "tag" -and "${{ github.ref_name }}" -like "parity*") { "$v-test" } else { $v }
+          "info=$info" >> $env:GITHUB_OUTPUT
 
       # The legacy projects target v145; build them with the toolset the runner has.
       - name: Build engine (x64 Release)
@@ -79,7 +82,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Build app (x64 Release)
-        run: dotnet build app/Tone/Tone.csproj -c Release -p:Platform=x64 -p:Version=${{ steps.version.outputs.value }}
+        run: dotnet build app/Tone/Tone.csproj -c Release -p:Platform=x64 -p:Version=${{ steps.version.outputs.value }} -p:InformationalVersion=${{ steps.version.outputs.info }}
 
       # Xbox Game Bar widget (UWP), signed with a throwaway certificate the installer trusts.
       - name: Build Game Bar widget
@@ -87,6 +90,9 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
+          # a package with new contents needs a new version to update the installed one
+          $manifest = 'widget/ToneGameBar/Package.appxmanifest'
+          (Get-Content $manifest -Raw) -replace '(<Identity [^>]*Version=")[^"]*', '${1}1.3.${{ github.run_number }}.0' | Set-Content $manifest -Encoding utf8
           $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=Ali Zafar" -KeyUsage DigitalSignature -FriendlyName "Tone Game Bar widget" -CertStoreLocation Cert:\CurrentUser\My -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
           $pw = ConvertTo-SecureString -String "tone-widget" -Force -AsPlainText
           Export-PfxCertificate -Cert $cert -FilePath widget/ToneGameBar/ToneGameBar.pfx -Password $pw | Out-Null
@@ -105,7 +111,7 @@ jobs:
       - name: Publish runnable app (win-x64, self-contained)
         shell: pwsh
         run: |
-          dotnet publish app/Tone/Tone.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -p:Version=${{ steps.version.outputs.value }} -o publish/Tone
+          dotnet publish app/Tone/Tone.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -p:Version=${{ steps.version.outputs.value }} -p:InformationalVersion=${{ steps.version.outputs.info }} -o publish/Tone
           Copy-Item build/engine/x64/Release/ToneEngine.dll publish/Tone/ -Force
           Copy-Item build/jamesdsp/jamesdsp.dll publish/Tone/ -Force
           New-Item -ItemType Directory -Force publish/Tone/Licenses | Out-Null
@@ -117,9 +123,9 @@ jobs:
           Copy-Item Installer/Drivers/Version14/win10/x64/* publish/Tone/Driver/Drivers/x64/ -Force
           Copy-Item Installer/Apps/Version14/DfxSetupDrv.exe publish/Tone/Driver/Apps/ -Force
           Copy-Item installer/install-driver.ps1 publish/Tone/Driver/ -Force
-          # Factory presets.
-          New-Item -ItemType Directory -Force publish/Tone/Factsoft | Out-Null
-          Copy-Item Installer/Resources/Factsoft/*.fac publish/Tone/Factsoft/ -Force
+          Copy-Item engine/androidfx/NOTICE publish/Tone/Licenses/Android-NOTICE.txt -Force
+          Copy-Item engine/androidfx/third_party/lvm/NOTICE publish/Tone/Licenses/LVM-NOTICE.txt -Force
+          Copy-Item LICENSE, THIRD-PARTY-NOTICES.md publish/Tone/ -Force
           if (Test-Path publish/Widget/install-widget.ps1) { Copy-Item publish/Widget publish/Tone/Widget -Recurse -Force }
 
       - uses: actions/upload-artifact@v7
@@ -139,6 +145,7 @@ jobs:
           $out = New-Item -ItemType Directory -Force screenshots
           $pages = 'effects','effects-space','effects-dynamics','parametric','multiband','surround','autoeq','editor','ddc','ir','scripts','reorder','hearing','styles','copy','presets','monitor','settings','licences'
           $failed = @()
+          Remove-Item (Join-Path $env:LOCALAPPDATA 'Tone') -Recurse -Force -ErrorAction SilentlyContinue
           foreach ($size in '1440x900','1100x700') {
             $w, $h = [int[]]$size.Split('x')
             foreach ($page in $pages) {
@@ -174,6 +181,20 @@ jobs:
           & $iscc installer/Tone.iss /DAppVersion=${{ steps.version.outputs.value }} /DSourceDir=..\publish\Tone /DOutputDir=..\publish\setup
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path publish/Tone/* -DestinationPath publish/setup/Tone-win-x64.zip -Force
+
+      # Install 0.2.1 from its release, give it settings, update over it, run it, uninstall.
+      - name: Install and update checks
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./installer/test-install.ps1 -Setup (Get-Item publish/setup/Tone-Setup-*.exe).FullName -Repo '${{ github.repository }}'
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: install-logs
+          path: install-logs/**
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v7
         with:

@@ -33,9 +33,15 @@ public static class Updater
         get
         {
             var v = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
-            return new Version(v.Major, v.Minor, Math.Max(0, v.Build));
+            return new Version(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision));
         }
     }
+
+    /// <summary>Builds from the development branches carry "-test" and give way to the release of the same number.</summary>
+    public static bool IsTestBuild =>
+        Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Contains("-test") == true;
+
+    public static string DisplayVersion => IsTestBuild ? $"{CurrentVersion} (test build)" : CurrentVersion.ToString(3);
 
     /// <summary>True when this copy was installed by Tone-Setup (Program Files), false for the portable zip.</summary>
     public static bool IsInstalled
@@ -83,7 +89,7 @@ public static class Updater
             string notes = root.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
             var info = new UpdateInfo(version, tag, setup, zip, notes);
             Log.Info($"Update check: current {CurrentVersion}, latest {version}");
-            return version > CurrentVersion ? info : null;
+            return Core.Versions.Newer(version, CurrentVersion, IsTestBuild) ? info : null;
         }
         catch (Exception ex)
         {

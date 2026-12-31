@@ -9,7 +9,7 @@ namespace Tone.Controls;
 
 /// <summary>
 /// The quick controls shared by the tray flyout and the mini window: processing switch, connected outputs
-/// in priority order (playing one marked in accent, with its volume), mode, quick effect toggles.
+/// in priority order (playing one marked in accent, with its volume), the master switches, style and preset.
 /// </summary>
 public sealed partial class QuickPanel : UserControl
 {
@@ -18,7 +18,8 @@ public sealed partial class QuickPanel : UserControl
     private readonly ToneToggle _power = new();
     private readonly StackPanel _outputs = new() { Spacing = 4 };
     private readonly ComboBox _preset = new() { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "None" };
-    private readonly ToneToggle[] _fx = new ToneToggle[5];
+    private readonly ComboBox _style = new() { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "None" };
+    private readonly ToneToggle[] _fx = new ToneToggle[Presets.Masters.Length];
     private bool _updating;
 
     public event Action? OpenRequested;
@@ -55,8 +56,16 @@ public sealed partial class QuickPanel : UserControl
             }
         };
 
+        _style.SelectionChanged += (_, _) =>
+        {
+            if (!_updating && Core.EffectStyle.All.FirstOrDefault(x => x.Label == _style.SelectedItem as string) is { } style)
+            {
+                Presets.ApplyStyle(style);
+            }
+        };
+
         var fxGrid = new Grid { ColumnSpacing = 6 };
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < _fx.Length; i++)
         {
             int index = i;
             fxGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -68,18 +77,19 @@ public sealed partial class QuickPanel : UserControl
                     return;
                 }
                 bool on = _fx[index].IsOn;
-                Live.Edit(p => Presets.QuickSet(p, index, on));
+                Live.Edit(p => Presets.MasterSet(p, index, on));
             };
-            var label = Ui.Label(Presets.Quick[i].Name);
+            var label = Ui.Label(Presets.Masters[i]);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             var col = new StackPanel { Spacing = 6, Children = { _fx[i], label } };
             Grid.SetColumn(col, i);
             fxGrid.Children.Add(col);
         }
 
-        var stack = new StackPanel { Spacing = compact ? 12 : 16, Children = { head, Ui.Divider(), _outputs } };
+        var stack = new StackPanel { Spacing = compact ? 12 : 16, Children = { head, Ui.Divider(), _outputs, fxGrid } };
         if (!compact)
         {
+            stack.Children.Add(Ui.Section("Style", _style));
             stack.Children.Add(Ui.Section("Preset", _preset));
         }
         var buttons = new Grid { ColumnSpacing = 8 };
@@ -134,11 +144,13 @@ public sealed partial class QuickPanel : UserControl
         try
         {
             _power.IsOn = Settings.Current.Power;
+            _style.ItemsSource = Core.EffectStyle.All.Select(x => x.Label).ToList();
+            _style.SelectedItem = Live.Profile.StyleLabel;
             _preset.ItemsSource = Presets.List().Select(p => p.Name).ToList();
             _preset.SelectedItem = Presets.InUse(Live.Route.Key);
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < _fx.Length; i++)
             {
-                _fx[i].IsOn = Presets.QuickOn(Live.Profile, i);
+                _fx[i].IsOn = Presets.MasterOn(Live.Profile, i);
             }
             _outputs.Children.Clear();
             foreach (var d in OutputState.Outputs.Where(o => !o.IsExcluded))

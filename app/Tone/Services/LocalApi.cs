@@ -12,7 +12,7 @@ namespace Tone.Services;
 /// Tiny HTTP/JSON endpoint on 127.0.0.1 for the Xbox Game Bar widget (which runs in an app container
 /// and can't call Tone directly). Loopback only; the installer grants the widget package a loopback exemption.
 ///   GET  /state
-///   POST /power?on=1   /output?id=...   /volume?value=0..100   /mode?name=Music   /effect?index=0..4&amp;on=1   /mute?on=1
+///   POST /power?on=1   /output?id=...   /volume?value=0..100   /mode?name=Music   /effect?index=0..2&amp;on=1   /style?id=club   /mute?on=1
 /// </summary>
 public static class LocalApi
 {
@@ -128,7 +128,10 @@ public static class LocalApi
             volume = active != null ? CoreAudio.GetVolume(active.Id) ?? 0 : 0,
             muted = active != null && CoreAudio.GetMute(active.Id),
             outputs = OutputState.Outputs.Where(o => !o.IsExcluded).Select(o => new { id = o.Id, name = OutputState.ShortName(o), active = o.IsOutput }),
-            effects = Presets.Quick.Select((q, i) => new { name = q.Name, on = Presets.QuickOn(p, i) }),
+            // widgets of 0.2 read the names and switches from this list, whatever its length
+            effects = Presets.Masters.Select((name, i) => new { name, on = Presets.MasterOn(p, i) }),
+            style = p.Style ?? "",
+            styles = Core.EffectStyle.All.Select(x => new { id = x.Id, name = x.Label }),
         };
         return JsonSerializer.Serialize(state);
     }
@@ -153,9 +156,16 @@ public static class LocalApi
             case "/mode" when Presets.List().FirstOrDefault(x => x.Name == q["name"]) is { } preset:
                 Presets.Apply(preset);
                 break;
-            case "/effect" when int.TryParse(q["index"], out int i) && i >= 0 && i < Presets.Quick.Length:
-                bool on = q["on"] == "1";
-                Live.Edit(p => Presets.QuickSet(p, i, on));
+            case "/style" when Core.EffectStyle.All.FirstOrDefault(x => x.Id == q["id"]) is { } style:
+                Presets.ApplyStyle(style);
+                break;
+            case "/effect" when int.TryParse(q["index"], out int i) && i >= 0:
+                // an index this version has no switch for does nothing
+                if (i < Presets.Masters.Length)
+                {
+                    bool on = q["on"] == "1";
+                    Live.Edit(p => Presets.MasterSet(p, i, on));
+                }
                 break;
             default:
                 return null;

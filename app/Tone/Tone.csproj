@@ -18,7 +18,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DefaultLanguage>en-US</DefaultLanguage>
     <ApplicationIcon>Assets\Tone.ico</ApplicationIcon>
-    <Version>0.1.0</Version>
+    <Version>0.3.0</Version>
     <Product>Tone</Product>
     <Company>Ali Zafar</Company>
   </PropertyGroup>
@@ -37,6 +37,7 @@
     <Content Include="Assets\Tone.ico" CopyToOutputDirectory="PreserveNewest" />
     <!-- Liveprog scripts, DDC files, impulse responses, HRTF data and the DDC list, with their licences -->
     <Content Include="Assets\Sound\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Presets\*.tone.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -132,17 +132,15 @@ public sealed partial class PresetsPage : Page, IEngineAware
         }
         _details.Children.Add(Ui.Title(p.Name));
         _details.Children.Add(Ui.Label(p.Factory ? "Factory preset · read-only" : "Your preset"));
-        if (p.Style is { } style)
-        {
-            var blurb = Ui.Text(style.Blurb);
-            blurb.TextWrapping = TextWrapping.Wrap;
-            _details.Children.Add(blurb);
-        }
         _details.Children.Add(Ui.Divider());
         var apply = Ui.Primary("Apply to " + (OutputState.Selected is { } d ? OutputState.ShortName(d) : "global"), (_, _) => Run(() => Presets.Apply(p)));
         apply.HorizontalAlignment = HorizontalAlignment.Stretch;
         _details.Children.Add(apply);
-        var dup = Ui.Secondary("Duplicate", (_, _) => Run(() => Presets.Duplicate(p, p.Name + " copy")));
+        var link = Ui.Secondary(Live.Linked ? "Linked to Global" : "Link to Global", (_, _) => Run(() => Live.SetLinked(true)));
+        link.IsEnabled = !Live.Linked;
+        link.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _details.Children.Add(link);
+        var dup = Ui.Secondary("Duplicate", (_, _) => Run(() => Presets.Duplicate(p)));
         dup.HorizontalAlignment = HorizontalAlignment.Stretch;
         _details.Children.Add(dup);
         var export = Ui.Secondary("Export", (_, _) => Run(() =>
@@ -151,7 +149,6 @@ public sealed partial class PresetsPage : Page, IEngineAware
             _status.Text = "Exported to " + dir;
         }));
         export.HorizontalAlignment = HorizontalAlignment.Stretch;
-        export.Visibility = p.Factory ? Visibility.Collapsed : Visibility.Visible;
         _details.Children.Add(export);
         if (!p.Factory)
         {
@@ -182,12 +179,13 @@ public sealed partial class PresetsPage : Page, IEngineAware
         try
         {
             var picker = new FileOpenPicker();
-            picker.FileTypeFilter.Add(".tonepreset");
+            picker.FileTypeFilter.Add(".json");
+            picker.FileTypeFilter.Add(".fac");
             WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.Main));
             var file = await picker.PickSingleFileAsync();
             if (file != null)
             {
-                Run(() => _status.Text = "Imported " + Presets.Import(file.Path));
+                Run(() => _status.Text = Presets.Import(file.Path));
             }
         }
         catch (Exception ex)
@@ -211,14 +209,7 @@ public sealed partial class PresetsPage : Page, IEngineAware
         };
         if (await Pickers.Show(dialog) == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(box.Text))
         {
-            string name = Presets.Clean(box.Text);
-            Run(() =>
-            {
-                Presets.SaveFrom(name);
-                Settings.Current.PresetByOutput[Live.Route.Key] = Presets.Clean(name);
-                Settings.Save();
-                _status.Text = "Saved " + name;
-            });
+            Run(() => _status.Text = "Saved " + Presets.SaveFrom(box.Text));
         }
     }
 }

@@ -1,3 +1,51 @@
+# Tone for Windows
+
+Tone is a Windows-first rebuild of FxSound: a WinUI 3 app on the same virtual audio driver, with the effects of Tone for Android.
+
+## What 0.3.0 does
+
+- Effects in three groups: Tone (equalizer, parametric EQ, AutoEq, DDC, bass, loudness and more), Space (reverb, virtualizer, crossfeed, widening, impulse responses) and Dynamics (compressor, limiter, scripts, ear safety).
+- One-tap styles, and presets saved as `.tone.json` files (the phone app's profile with a name). An FxSound `.fac` preset can be imported for its EQ curve.
+- Settings per output, or linked to Global. A new output starts flat with every effect off and the limiter on.
+- Tray panel, mini window and Xbox Game Bar widget with the Tone, Space and Dynamics switches, styles and presets.
+
+## Updating from 0.2.1
+
+Install over it. On the first start your EQ, balance, AutoEq choice, limiter, crossfeed, spatial and reverb settings are moved over, and the old file is kept as `%LOCALAPPDATA%\Tone\settings-0.2.backup.json`. FxSound's own effects (clarity, ambience, surround, dynamic boost, bass) and the old compressor no longer exist. The new reverb sounds different from the old one, so check its amount.
+
+## Install
+
+Download the latest release from https://github.com/Ferosnow95/Tone-desktop/releases:
+
+- **Tone-Setup-x.y.z.exe** (recommended) installs Tone and the virtual audio driver it needs (the FxSound Audio Enhancer driver; skipped if it is already installed). Tone updates itself from new releases.
+- **Tone-win-x64.zip** is the portable build. If the driver is missing, Tone offers to install it (one admin prompt).
+
+Tone and FxSound share the driver, so only one of them can run at a time. If FxSound is running, Tone offers to close it.
+
+## Build
+
+Windows 10 1809 or later, Visual Studio 2022 or newer ("Desktop development with C++" and ".NET desktop development"), the latest .NET SDK, and Python with `ziglang==0.17.1`.
+
+```
+msbuild engine/ToneEngine.sln /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
+python engine/jamesdsp/build.py
+dotnet build app/Tone/Tone.csproj -c Release -p:Platform=x64
+```
+
+Use `v145` with Visual Studio 2026. Tests: `dotnet test app/Tone.Core.Tests` (runs on any OS with `-p:CoreTfm=net10.0` or newer); the engine checks are in `engine/tests`. GitHub Actions (`.github/workflows/windows.yml`) runs all of them, takes screenshots, and installs the setup over 0.2.1.
+
+## Troubleshooting
+
+- The log is `%LOCALAPPDATA%\Tone\tone.log`. Please attach it to a bug report.
+- `Tone.exe --no-engine` starts without the audio engine.
+- The driver installer logs to `%ProgramData%\Tone\driver-install.log`.
+
+Licence: AGPL-3.0 (`LICENSE`). Other people's work is listed in `THIRD-PARTY-NOTICES.md`.
+
+---
+
+The rest of this file is FxSound's own, for the original app in `fxsound/`.
+
 # FxSound
 
 FxSound is a digital audio program built for Windows PC's. The background processing, built on a high-fidelity audio engine, acts as a sort of digital soundcard for your system. This means that your signals will have the clean passthrough when FxSound is active. There are active effects for shaping and boosting your sound's volume, timbre, and equalization included on top of this clean processing, allowing you to customize and enhance your sound.
@@ -65,36 +113,3 @@ Thanks to [Theremino](https://www.theremino.com) for the valuable contributions 
 ## License
 [AGPL v3.0](https://github.com/fxsound2/fxsound-app/blob/main/LICENSE)
 
-## Tone for Windows: install
-
-Download the latest release from https://github.com/Ferosnow95/Tone-desktop/releases:
-
-- **Tone-Setup-x.y.z.exe** (recommended) installs Tone and the virtual audio driver it needs (the FxSound Audio Enhancer driver; skipped if it's already installed). Tone updates itself from new releases.
-- **Tone-win-x64.zip** is the portable build. If the driver is missing, Tone offers to install it (one admin prompt).
-
-Tone and FxSound share the driver, so only one of them can run at a time. If FxSound is running, Tone offers to close it.
-
-## Tone for Windows: build and run
-Tone is a Windows-first rebuild of FxSound with a WinUI 3 app on top of the same driver, `audiopassthru` and `DfxDsp` code. See `ROADMAP.md` and `PROGRESS.md` for the plan and current status. It lives on the `tone` branch and sits beside the original `fxsound/` app, which is unchanged.
-
-Requirements: Windows 10 1809 or later, Visual Studio 2022 or newer with the "Desktop development with C++" and ".NET desktop development" workloads, and the latest .NET SDK. Running needs the FxSound virtual audio driver, installed through the normal FxSound installer.
-
-1. Build the engine (native DLL, x64):
-   ```
-   msbuild engine/ToneEngine.sln /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
-   ```
-   Use `v145` instead of `v143` if you have Visual Studio 2026. The DLL lands in `build/engine/x64/Release/`.
-2. Build and run the app:
-   ```
-   dotnet build app/Tone/Tone.csproj -c Release -p:Platform=x64
-   dotnet run --project app/Tone/Tone.csproj -c Release -p:Platform=x64
-   ```
-   You can also open `app/Tone.sln` in Visual Studio and run the `Tone` project.
-
-GitHub Actions (`.github/workflows/windows.yml`) runs both builds on every push to `tone`.
-
-### Running the CI build and troubleshooting
-- Unzip the `Tone-win-x64` artifact somewhere writable and run `Tone.exe`. The window opens first; the audio engine starts in the background (the bar at the top says "Starting audio engine…" and gives up after 10 seconds).
-- The engine needs the FxSound virtual audio driver, so install FxSound with its normal installer. Close FxSound (and any other FxSound or Tone instance) before starting Tone, because both use the same driver and only one can control it.
-- Start with `Tone.exe --no-engine` to skip the engine entirely. If the window appears with that switch but not without it, the problem is in the engine; if it still does not appear, it is in the UI.
-- Everything Tone does at start-up, and every error, is written to `%LOCALAPPDATA%\Tone\tone.log` (the app writes `[app]` lines and the engine writes `[engine]` lines). Unexpected errors also show a message box with the log path. Please attach that file to any bug report.

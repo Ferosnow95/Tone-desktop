@@ -106,7 +106,7 @@ public sealed partial class SettingsPage : Page, IEngineAware
                 p.IsAlwaysOnTop = v;
             }
         }));
-        Card("Notifications", "Show a message when the output changes.", Toggle(S.Notifications, v => S.Notifications = v));
+        Card("Notifications", "Show a message when the output changes, and the listening reminder.", Toggle(S.Notifications, v => S.Notifications = v));
         var mini = Ui.Secondary("Open", (_, _) => App.Main?.ShowMini());
         Card("Mini window", "A small always-on-top window with the quick controls.", mini);
 
@@ -179,7 +179,7 @@ public sealed partial class SettingsPage : Page, IEngineAware
                 await App.Main.CheckForUpdatesAsync(true);
             }
         });
-        Card("Version", $"Tone {Updater.CurrentVersion} · {(Updater.IsInstalled ? "installed" : "portable")}", check);
+        Card("Version", $"Tone {Updater.DisplayVersion} · {(Updater.IsInstalled ? "installed" : "portable")}", check);
 
         Group("About and support");
         Card("Source code", "github.com/Ferosnow95/Tone-desktop", Ui.Secondary("Open", (_, _) => Open("https://github.com/Ferosnow95/Tone-desktop")));

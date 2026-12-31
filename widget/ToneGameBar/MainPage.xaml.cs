@@ -14,7 +14,7 @@ namespace ToneGameBar
 {
     /// <summary>
     /// Talks to Tone over its loopback API (127.0.0.1:47820). Full widget: processing, outputs,
-    /// volume, mode, effects. Compact widget: playing output, mode and volume.
+    /// volume, styles, presets, switches. Compact widget: playing output, mode and volume.
     /// </summary>
     public sealed partial class MainPage : Page
     {
@@ -37,6 +37,7 @@ namespace ToneGameBar
         private readonly TextBlock _output = new TextBlock { FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Text, TextTrimming = TextTrimming.CharacterEllipsis };
         private readonly StackPanel _outputs = new StackPanel { Spacing = 4 };
         private readonly StackPanel _modes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        private readonly StackPanel _styles = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         private readonly StackPanel _effects = new StackPanel { Spacing = 2 };
         private readonly TextBlock _status = new TextBlock { Foreground = Label, TextWrapping = TextWrapping.Wrap };
 
@@ -90,15 +91,35 @@ namespace ToneGameBar
             }
             Root.Children.Add(head);
             Root.Children.Add(_volume);
-            Root.Children.Add(_modes);
+            Root.Children.Add(Scroller(_modes));
             if (!_compact)
             {
                 Root.Children.Add(Section("Outputs"));
                 Root.Children.Add(_outputs);
+                Root.Children.Add(Section("Styles"));
+                Root.Children.Add(Scroller(_styles));
                 Root.Children.Add(Section("Effects"));
                 Root.Children.Add(_effects);
             }
             Root.Children.Add(_status);
+        }
+
+        private static ScrollViewer Scroller(StackPanel row)
+        {
+            // the rows outlive a rebuild: take them out of their old scroller first
+            if (row.Parent is ScrollViewer old)
+            {
+                old.Content = null;
+            }
+            return new ScrollViewer
+            {
+                Content = row,
+                HorizontalScrollMode = ScrollMode.Enabled,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollMode = ScrollMode.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Padding = new Thickness(0, 0, 0, 10),
+            };
         }
 
         private async Task PollAsync()
@@ -175,6 +196,17 @@ namespace ToneGameBar
                     var t = new ToggleButton { Content = name, IsChecked = name == mode, CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 4, 10, 4) };
                     t.Click += async (x, y) => await PostAsync("/mode?name=" + Uri.EscapeDataString(name));
                     _modes.Children.Add(t);
+                }
+
+                string style = s.GetNamedString("style", "");
+                _styles.Children.Clear();
+                foreach (var item in s.GetNamedArray("styles", new JsonArray()))
+                {
+                    var x = item.GetObject();
+                    string id = x.GetNamedString("id", "");
+                    var t = new ToggleButton { Content = x.GetNamedString("name", ""), IsChecked = id == style, CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 4, 10, 4) };
+                    t.Click += async (a, b) => await PostAsync("/style?id=" + Uri.EscapeDataString(id));
+                    _styles.Children.Add(t);
                 }
 
                 _effects.Children.Clear();

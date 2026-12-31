@@ -243,8 +243,7 @@ public sealed partial class MainWindow : Window
                     SessionHost.Start(Settings.Current.Power, DispatcherQueue);
                     if (SessionHost.Session is { } session)
                     {
-                        session.DoseReminder += percent => DispatcherQueue.TryEnqueue(() => ShowBar(
-                            "Listening dose", $"About {percent}% of today's safe listening (estimate).", InfoBarSeverity.Warning, null));
+                        session.DoseReminder += percent => DispatcherQueue.TryEnqueue(() => RemindDose(percent));
                     }
                     PowerChanged += () => SessionHost.Session?.SetPower(Settings.Current.Power);
                     LocalApi.Start(DispatcherQueue);
@@ -265,6 +264,17 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             Log.Error("OnEngineStateChanged", ex);
+        }
+    }
+
+    /// <summary>A Windows notification, or the bar in the window when notifications are off.</summary>
+    private void RemindDose(int percent)
+    {
+        const string title = "Listening reminder";
+        var message = $"About {percent}% of the weekly sound allowance used (estimate).";
+        if (!Notify.Show(title, message))
+        {
+            ShowBar(title, message, InfoBarSeverity.Warning, null);
         }
     }
 
@@ -320,7 +330,7 @@ public sealed partial class MainWindow : Window
         {
             if (userAsked)
             {
-                ShowBar("Tone is up to date", $"Version {Updater.CurrentVersion}.", InfoBarSeverity.Success, null);
+                ShowBar("Tone is up to date", $"Version {Updater.DisplayVersion}.", InfoBarSeverity.Success, null);
             }
             return;
         }
