@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Text.Json.Nodes;
 
 /// <summary>The Outputs and Inputs columns, on the demo's devices, which behave as Windows' do.</summary>
@@ -139,15 +140,26 @@ internal static class Devices
         Away();
         Thread.Sleep(500);
         var before = parts.Select(p => a.Id(p).BoundingRectangle).ToArray();
-        for (var attempt = 0; attempt < 3; attempt++)
+        var card = before[2];
+        // a point of the card's own fill, under its top edge
+        Color Fill()
+        {
+            using var shot = FlaUI.Core.Capturing.Capture.Rectangle(card);
+            return shot.Bitmap.GetPixel(card.Width / 2, 4);
+        }
+        var rest = Fill();
+        var lit = false;
+        // the first real pointer input of a session can be swallowed, so it comes in again until the card answers
+        for (var attempt = 0; attempt < 8 && !lit; attempt++)
         {
             Away();
             Thread.Sleep(200);
-            var card = before[2];
-            Pixels.PointAt(card.Left + card.Width / 2, card.Top + card.Height / 2);
-            Thread.Sleep(700);
+            Pixels.PointAt(card.Left + card.Width / 3, card.Top + card.Height / 2);
+            Thread.Sleep(800);
+            lit = Fill() != rest;
         }
         Capture(a, "hover");
+        Check(lit, $"the card {card} did not light up under the pointer");
         for (var i = 0; i < parts.Length; i++)
             Check(a.Id(parts[i]).BoundingRectangle == before[i], $"{parts[i]} moved on hover from {before[i]} to {a.Id(parts[i]).BoundingRectangle}");
     }
