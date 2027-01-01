@@ -23,6 +23,7 @@ public static class OutputState
     private static bool s_polling;
     private static int s_switching;
     private static bool? s_chosenPresent;
+    private static string? s_logged;
     /// <summary>Switches that Windows has not carried out yet, shown as the user set them.</summary>
     private static readonly Dictionary<string, bool> s_pending = new(StringComparer.OrdinalIgnoreCase);
 
@@ -242,6 +243,10 @@ public static class OutputState
                 {
                     (outputs, inputs, engine) = Build();
                 }
+                if (outputs.Any(r => r.Output))
+                {
+                    s_logged = null;
+                }
             }
 
             // with processing off the sound goes to Windows' default device
@@ -308,7 +313,13 @@ public static class OutputState
 
     private static bool Send(string id, string reason)
     {
-        Log.Info($"Output switch ({reason}): {NameOf(id)} {id}");
+        // a failover that does not take is tried again on every refresh: logged once
+        var line = $"Output switch ({reason}): {NameOf(id)} {id}";
+        if (reason != "failover" || line != s_logged)
+        {
+            Log.Info(line);
+        }
+        s_logged = line;
         try
         {
             if (!Settings.Current.Power)
