@@ -58,6 +58,19 @@ public sealed partial class ShellLayout : UserControl
         Unloaded += (_, _) => LayoutChanged -= ApplyLayout;
     }
 
+    // below this the title has no room beside the controls
+    private const double TitleRoom = 180;
+
+    private void OnHeaderSized(object sender, SizeChangedEventArgs e)
+    {
+        bool under = Header.ActualWidth - HeaderPanel.ActualWidth < TitleRoom;
+        Grid.SetRow(HeaderPanel, under ? 1 : 0);
+        Grid.SetColumn(HeaderPanel, under ? 0 : 1);
+        Grid.SetColumnSpan(HeaderPanel, under ? 2 : 1);
+        HeaderPanel.HorizontalAlignment = under ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        Grid.SetColumnSpan(TitleText, under ? 2 : 1);
+    }
+
     private void OnToggleDetails(object sender, RoutedEventArgs e)
     {
         DetailsCollapsed = !DetailsCollapsed;

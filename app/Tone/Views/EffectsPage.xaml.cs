@@ -79,6 +79,8 @@ public sealed partial class EffectsPage : Page, IEngineAware
 
     public void Refresh() => Rebuild();
 
+    private const double OneRowTools = 650;
+
     private void Build()
     {
         AutomationProperties.SetName(_scope, "This output");
@@ -148,7 +150,11 @@ public sealed partial class EffectsPage : Page, IEngineAware
         var meterBox = new StackPanel { Spacing = 4, Children = { meters, Ui.Label(" L    R") } };
         Place(plot, _graph, 0);
         Place(plot, meterBox, 1);
-        var graphCard = Ui.Card(new StackPanel { Spacing = 10, Children = { toolbar, plot } }, 14);
+        var graphCard = new Region { Content = Ui.Card(new StackPanel { Spacing = 10, Children = { toolbar, plot } }, 14) };
+        AutomationProperties.SetAutomationId(graphCard, "graph-card");
+        AutomationProperties.SetAutomationId(depthLabel, "depth-label");
+        AutomationProperties.SetAutomationId(_depthValue, "depth-value");
+        AutomationProperties.SetAutomationId(look, "graph-options");
 
         AutomationProperties.SetName(_tabs, "Effect group");
         _tabs.SelectionChanged += (_, _) => SelectGroup(_tabs.SelectedIndex);
@@ -190,15 +196,15 @@ public sealed partial class EffectsPage : Page, IEngineAware
         scroll.SizeChanged += (_, e) =>
         {
             var width = e.NewSize.Width - main.Padding.Right;
-            var tools = width - 30;
-            var second = tools < 500;
-            Grid.SetRow(_original, second ? 1 : 0);
-            Grid.SetRow(look, second ? 1 : 0);
-            Grid.SetColumnSpan(depthRow, second ? 3 : 1);
-            // shapes, gaps and buttons take about 470; the label and value need another 90 beside a usable slider
-            var beside = second ? tools - 260 : tools - 470;
-            depthLabel.Visibility = _depthValue.Visibility = beside >= 180 ? Visibility.Visible : Visibility.Collapsed;
-            depthRow.Visibility = beside >= 60 ? Visibility.Visible : Visibility.Collapsed;
+            // one row while there is room for the shapes, a labelled slider and the buttons; else the shapes alone,
+            // and everything else on a full row under them
+            var two = width - 30 < OneRowTools;
+            Grid.SetColumnSpan(_shape, two ? 4 : 1);
+            Grid.SetRow(depthRow, two ? 1 : 0);
+            Grid.SetColumn(depthRow, two ? 0 : 1);
+            Grid.SetColumnSpan(depthRow, two ? 2 : 1);
+            Grid.SetRow(_original, two ? 1 : 0);
+            Grid.SetRow(look, two ? 1 : 0);
 
             // the button and the group switch stay whole: the text goes first, then the button moves down
             var wrap = width < 560;

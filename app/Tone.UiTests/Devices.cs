@@ -160,8 +160,45 @@ internal static class Devices
         }
         Capture(a, "hover");
         Check(lit, $"the card {card} did not light up under the pointer");
-        for (var i = 0; i < parts.Length; i++)
+        // the name may lose its end to the button and the number; where it starts, and the rest, stay
+        var name = a.Id(parts[0]).BoundingRectangle;
+        Check(name.Location == before[0].Location && name.Height == before[0].Height && name.Width <= before[0].Width,
+            $"the name moved on hover from {before[0]} to {name}");
+        for (var i = 1; i < parts.Length; i++)
             Check(a.Id(parts[i]).BoundingRectangle == before[i], $"{parts[i]} moved on hover from {before[i]} to {a.Id(parts[i]).BoundingRectangle}");
+        Away();
+        App.Until(() => a.Id(parts[0]).BoundingRectangle == before[0], "the name did not get its width back");
+    }
+
+    /// <summary>At the smallest checked size the header and the curve toolbar are whole, Outputs open or folded.</summary>
+    public static void ToolsFit(App a)
+    {
+        void Whole(string state)
+        {
+            Thread.Sleep(1000);
+            var shell = a.Id("main-shell").BoundingRectangle;
+            var card = a.Id("graph-card").BoundingRectangle;
+            void Inside(string what, AutomationElement e, Rectangle box, int least)
+            {
+                var r = e.BoundingRectangle;
+                Console.WriteLine($"      {state}, {what}: {r.Width} x {r.Height}");
+                Check(box.Contains(r) && r.Width >= least, $"{state}: {what} is cut off: {r} in {box}, at least {least} wide");
+            }
+            Check(a.Window.BoundingRectangle.Contains(shell) && shell.Contains(card), $"{state}: the page sticks out: {card} in {shell}");
+            Inside("title", a.Id("title"), shell, 100);
+            Inside("Custom or Global", a.Named("This output", ControlType.Group), shell, 150);
+            Inside("preset", a.Id("preset"), shell, 120);
+            Inside("curve shapes", a.Named("Curve", ControlType.Group), card, 250);
+            Inside("depth label", a.Id("depth-label"), card, 25);
+            Inside("depth slider", a.Named("Depth", ControlType.Slider), card, 60);
+            Inside("depth value", a.Id("depth-value"), card, 30);
+            Inside("hold for original", a.Id("original"), card, 115);
+            Inside("graph options", a.Id("graph-options"), card, 36);
+        }
+        Whole("Outputs folded");
+        a.Press("Show sources");
+        Whole("Outputs open");
+        Capture(a, "tools-narrow");
     }
 
     private static void Capture(App a, string name) =>

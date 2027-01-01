@@ -29,6 +29,7 @@ public sealed partial class OutputCard : UserControl
     private const string MicGlyph = "\uE720";
     private const double SlotWidth = 40;
     private const double ChipRoom = 24;
+    private const double CardSpacing = 8;
 
     private readonly string? _input;
     private readonly Border _card;
@@ -36,6 +37,7 @@ public sealed partial class OutputCard : UserControl
     private readonly Viewbox _nodeBox;
     private readonly TextBlock _name;
     private readonly TextBlock _meta;
+    private readonly StackPanel _names;
     private readonly ToneToggle _toggle;
     private readonly Button _use;
     private readonly Button _useHere;
@@ -69,9 +71,8 @@ public sealed partial class OutputCard : UserControl
         _chipText = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = ToneBrushes.Get("ToneTextBrush"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         _chip = new Border { MinWidth = 18, Height = 18, Padding = new Thickness(3, 0, 3, 0), CornerRadius = new CornerRadius(4), Background = ToneBrushes.Get("ToneRaisedBrush"), Child = _chipText, VerticalAlignment = VerticalAlignment.Center, Opacity = 0 };
         var nameRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _name, _chip } };
-        var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Stretch, Children = { nameRow, _meta } };
-        // the room for the number is always kept, so the name stays as it is when the number appears
-        names.SizeChanged += (_, e) => _name.MaxWidth = Math.Max(0, e.NewSize.Width - ChipRoom);
+        _names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Stretch, Children = { nameRow, _meta } };
+        _names.SizeChanged += (_, _) => FitName();
 
         _use = Ui.Secondary("Use", (_, _) => UseThis());
         _use.Height = 28;
@@ -80,23 +81,24 @@ public sealed partial class OutputCard : UserControl
         _use.Padding = new Thickness(0);
         _use.FontSize = 12;
         _use.VerticalAlignment = VerticalAlignment.Center;
+        // lies over the end of the texts, which make way for it only while it shows
+        _use.HorizontalAlignment = HorizontalAlignment.Right;
         _use.GotFocus += (_, _) => { _focus = true; UpdateHover(); };
 
         _toggle = new ToneToggle { VerticalAlignment = VerticalAlignment.Center };
         _toggle.Toggled += OnToggled;
         ToolTipService.SetToolTip(_toggle, "On: enabled in Windows and used by Tone. Off: disabled in Windows; it stays listed here.");
 
-        var top = new Grid { ColumnSpacing = 8 };
+        var top = new Grid { ColumnSpacing = CardSpacing };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.Children.Add(_nodeBox);
-        Grid.SetColumn(names, 1);
-        top.Children.Add(names);
-        Grid.SetColumn(_use, 2);
+        Grid.SetColumn(_names, 1);
+        top.Children.Add(_names);
+        Grid.SetColumn(_use, 1);
         top.Children.Add(_use);
-        Grid.SetColumn(_toggle, 3);
+        Grid.SetColumn(_toggle, 2);
         top.Children.Add(_toggle);
 
         // Only the selected card shows its volume, as a small slider.
@@ -289,9 +291,15 @@ public sealed partial class OutputCard : UserControl
         _chip.Opacity = lit ? 1 : 0;
         _use.Opacity = lit ? 1 : 0;
         _use.IsHitTestVisible = lit;
+        _names.Margin = new Thickness(0, 0, lit && _use.Visibility == Visibility.Visible ? SlotWidth + CardSpacing : 0, 0);
+        FitName();
         bool selected = !IsInput && Id == OutputState.SelectedId;
         _card.Background = ToneBrushes.Get(selected ? "ToneDeviceSelectedBrush" : _hover ? "ToneHoverBrush" : "ToneCardBrush");
     }
+
+    // the number takes its room from the end of the name, and only while it shows
+    private void FitName() => _name.MaxWidth = Math.Max(0,
+        _names.ActualWidth - (_chip.Visibility == Visibility.Visible && _chip.Opacity > 0 ? ChipRoom : 0));
 
     private void OnToggled(object? sender, EventArgs e)
     {

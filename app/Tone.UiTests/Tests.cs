@@ -43,6 +43,7 @@ internal static class Tests
         ("choose-what-plays", "effects", "1440x900", Devices.ChooseWhatPlays),
         ("cards-of-devices-do-not-move", "effects", "1440x900", Devices.NothingMovesOnHover),
         ("left-out-and-refused", "effects", "1440x900", Devices.UnusedAndRefused),
+        ("tools-fit-when-narrow", "effects", "1100x700", Devices.ToolsFit),
         ("narrow-window", "effects", "1100x700", Narrow),
         ("mini-window-masters", "mini", "1440x900", Mini),
         ("no-audio-device", null, "", NoDevice),
