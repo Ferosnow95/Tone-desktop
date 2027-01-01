@@ -189,6 +189,7 @@ internal static class Devices
             Inside("Custom or Global", a.Named("This output", ControlType.Group), shell, 150);
             Inside("preset", a.Id("preset"), shell, 120);
             Inside("curve shapes", a.Named("Curve", ControlType.Group), card, 250);
+            Check(a.Named("Curve", ControlType.Group).BoundingRectangle.Width < 340, $"{state}: the frame of the shapes is stretched");
             Inside("depth label", a.Id("depth-label"), card, 25);
             Inside("depth slider", a.Named("Depth", ControlType.Slider), card, 60);
             Inside("depth value", a.Id("depth-value"), card, 30);

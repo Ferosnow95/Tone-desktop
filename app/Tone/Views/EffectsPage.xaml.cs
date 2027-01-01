@@ -138,6 +138,8 @@ public sealed partial class EffectsPage : Page, IEngineAware
         }
         toolbar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         toolbar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        // its frame ends at the last shape, also when it has a row to itself
+        _shape.HorizontalAlignment = HorizontalAlignment.Left;
         Place(toolbar, _shape, 0);
         Place(toolbar, depthRow, 1);
         Place(toolbar, _original, 2);
