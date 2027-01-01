@@ -1,6 +1,10 @@
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Tone.Audio;
 using Tone.Engine;
@@ -15,70 +19,94 @@ public sealed class OutputItem(string id)
 }
 
 /// <summary>
-/// Output card: device node (volume ring, accent when playing), name, connection, exclude toggle,
-/// and, on the selected card, the volume. On hover the node shows a drag handle and the card the priority number.
+/// A device card, output or input: device node (volume ring, accent when in use), name, connection and the on/off
+/// switch. "In use" and blue say where the sound goes; the grey fill of a selected output only says whose effects are
+/// shown. On hover or focus a card that could be used offers "Use" and shows its priority next to the name.
 /// </summary>
 public sealed partial class OutputCard : UserControl
 {
-    private const string HandleGlyph = "";
+    private const string HandleGlyph = "\uE76F";
+    private const string MicGlyph = "\uE720";
+    private const double SlotWidth = 40;
+    private const double ChipRoom = 24;
 
+    private readonly string? _input;
     private readonly Border _card;
     private readonly DeviceNode _node;
+    private readonly Viewbox _nodeBox;
     private readonly TextBlock _name;
     private readonly TextBlock _meta;
     private readonly ToneToggle _toggle;
+    private readonly Button _use;
+    private readonly Button _useHere;
     private readonly StackPanel _footer;
-    private readonly Viewbox _nodeBox;
-    private readonly ToneSlider _volume = new() { Minimum = 0, Maximum = 100, StepFrequency = 1, Visibility = Visibility.Collapsed };
+    private readonly Grid _volumeRow;
+    private readonly ToneSlider _volume = new() { Minimum = 0, Maximum = 100, StepFrequency = 1 };
     private readonly TextBlock _volumeValue;
     private readonly Border _chip;
     private readonly TextBlock _chipText;
-    private readonly Microsoft.UI.Xaml.Shapes.Ellipse _liveDot;
-    private string _glyph = "";
+    private FrameworkElement? _host;
+    private string _glyph = "";
     private bool _hover;
+    private bool _focus;
     private bool _updating;
+
+    /// <summary>A card for an input, which is not in a list and cannot be selected.</summary>
+    public OutputCard(string inputId) : this()
+    {
+        _input = inputId;
+        IsTabStop = true;
+        UseSystemFocusVisuals = true;
+    }
 
     public OutputCard()
     {
         _node = new DeviceNode { ShowRing = true, IsHitTestVisible = false };
-        _nodeBox = new Viewbox { Width = 40, Height = 40, Child = _node };
+        _nodeBox = new Viewbox { Width = 36, Height = 36, Child = _node };
 
         _name = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = ToneBrushes.Get("ToneTextBrush") };
         _meta = new TextBlock { FontSize = 12, FontWeight = FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = ToneBrushes.Get("ToneLabelBrush") };
-        var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _name, _meta } };
+        _chipText = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = ToneBrushes.Get("ToneTextBrush"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _chip = new Border { MinWidth = 18, Height = 18, Padding = new Thickness(3, 0, 3, 0), CornerRadius = new CornerRadius(4), Background = ToneBrushes.Get("ToneRaisedBrush"), Child = _chipText, VerticalAlignment = VerticalAlignment.Center, Opacity = 0 };
+        var nameRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _name, _chip } };
+        var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Stretch, Children = { nameRow, _meta } };
+        // the room for the number is always kept, so the name stays as it is when the number appears
+        names.SizeChanged += (_, e) => _name.MaxWidth = Math.Max(0, e.NewSize.Width - ChipRoom);
+
+        _use = Ui.Secondary("Use", (_, _) => UseThis());
+        _use.Height = 28;
+        _use.MinWidth = 0;
+        _use.Width = SlotWidth;
+        _use.Padding = new Thickness(0);
+        _use.FontSize = 12;
+        _use.VerticalAlignment = VerticalAlignment.Center;
+        _use.GotFocus += (_, _) => { _focus = true; UpdateHover(); };
 
         _toggle = new ToneToggle { VerticalAlignment = VerticalAlignment.Center };
         _toggle.Toggled += OnToggled;
-        ToolTipService.SetToolTip(_toggle, "On: enabled in Windows. Off: disabled in Windows (it leaves the Windows sound list).");
+        ToolTipService.SetToolTip(_toggle, "On: enabled in Windows and used by Tone. Off: disabled in Windows; it stays listed here.");
 
-        var top = new Grid { ColumnSpacing = 10 };
+        var top = new Grid { ColumnSpacing = 8 };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.Children.Add(_nodeBox);
         Grid.SetColumn(names, 1);
         top.Children.Add(names);
-        Grid.SetColumn(_toggle, 2);
+        Grid.SetColumn(_use, 2);
+        top.Children.Add(_use);
+        Grid.SetColumn(_toggle, 3);
         top.Children.Add(_toggle);
 
-        _chipText = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = ToneBrushes.Get("ToneTextBrush"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        _chip = new Border { MinWidth = 20, Height = 20, Padding = new Thickness(4, 0, 4, 0), CornerRadius = new CornerRadius(4), Background = ToneBrushes.Get("ToneRaisedBrush"), Child = _chipText, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
-        ToolTipService.SetToolTip(_chip, "Priority");
-        _liveDot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 6, Height = 6, Fill = ToneBrushes.Get("ToneAccentBrush"), VerticalAlignment = VerticalAlignment.Center };
-        ToolTipService.SetToolTip(_liveDot, "Playing now");
-        var marks = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _chip, _liveDot } };
-        top.ColumnDefinitions.Insert(2, new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(marks, 2);
-        Grid.SetColumn(_toggle, 3);
-        top.Children.Add(marks);
         // Only the selected card shows its volume, as a small slider.
-        _volumeValue = new TextBlock { FontSize = 12, FontWeight = FontWeights.Medium, Foreground = ToneBrushes.Get("ToneValueBrush"), VerticalAlignment = VerticalAlignment.Center, Width = 24, TextAlignment = TextAlignment.Right, Visibility = Visibility.Collapsed };
-        var volumeRow = new Grid { ColumnSpacing = 8 };
-        volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        volumeRow.Children.Add(_volume);
+        _volumeValue = new TextBlock { FontSize = 12, FontWeight = FontWeights.Medium, Foreground = ToneBrushes.Get("ToneValueBrush"), VerticalAlignment = VerticalAlignment.Center, Width = 24, TextAlignment = TextAlignment.Right };
+        _volumeRow = new Grid { ColumnSpacing = 8 };
+        _volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _volumeRow.Children.Add(_volume);
         Grid.SetColumn(_volumeValue, 1);
-        volumeRow.Children.Add(_volumeValue);
+        _volumeRow.Children.Add(_volumeValue);
         _volume.ValueChanged += (_, e) =>
         {
             if (_updating || Id is not { } vid)
@@ -89,8 +117,11 @@ public sealed partial class OutputCard : UserControl
             _volumeValue.Text = ((int)e.NewValue).ToString();
             _node.Volume = e.NewValue / 100.0;
         };
+        _useHere = Ui.Secondary("Use this device", (_, _) => UseThis());
+        _useHere.HorizontalAlignment = HorizontalAlignment.Stretch;
+        AutomationProperties.SetAutomationId(_useHere, "use-this");
         var divider = new Border { Height = 1, Background = ToneBrushes.Get("ToneDividerBrush") };
-        _footer = new StackPanel { Spacing = 8, Children = { divider, volumeRow }, Visibility = Visibility.Collapsed };
+        _footer = new StackPanel { Spacing = 8, Children = { divider, _useHere, _volumeRow }, Visibility = Visibility.Collapsed };
         _card = new Border
         {
             Background = ToneBrushes.Get("ToneCardBrush"),
@@ -101,70 +132,165 @@ public sealed partial class OutputCard : UserControl
         };
         Content = _card;
 
+        // two quick taps on the switch or a button are not "use this device"
+        _toggle.DoubleTapped += (_, e) => e.Handled = true;
+        _use.DoubleTapped += (_, e) => e.Handled = true;
+        _footer.DoubleTapped += (_, e) => e.Handled = true;
+        DoubleTapped += (_, _) => UseThis();
+
         PointerEntered += (_, _) => { _hover = true; UpdateHover(); };
         PointerExited += (_, _) => { _hover = false; UpdateHover(); };
         DataContextChanged += (_, _) => Render();
-        Loaded += (_, _) =>
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    public string? Id => _input ?? (DataContext as OutputItem)?.Id;
+
+    private bool IsInput => _input != null;
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new FrameworkElementAutomationPeer(this);
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        // a card that is moved can be loaded again without having been unloaded
+        Detach();
+        // an output card's focus and menu are its list item's
+        _host = this;
+        for (DependencyObject? at = this; !IsInput && at != null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (at is ListViewItem item)
+            {
+                _host = item;
+                break;
+            }
+        }
+        _host.ContextFlyout = DeviceMenu.For(() => Id);
+        _host.GotFocus += OnHostFocus;
+        _host.LostFocus += OnHostFocus;
+        if (!IsInput)
         {
             OutputState.DevicesChanged += Render;
             OutputState.SelectionChanged += Render;
-            Render();
-        };
-        Unloaded += (_, _) =>
-        {
-            OutputState.DevicesChanged -= Render;
-            OutputState.SelectionChanged -= Render;
-        };
+        }
+        Render();
     }
 
-    private string? Id => (DataContext as OutputItem)?.Id;
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        // a late event of a card that is back already changes nothing
+        if (!IsLoaded)
+        {
+            Detach();
+        }
+    }
+
+    private void Detach()
+    {
+        if (_host != null)
+        {
+            _host.GotFocus -= OnHostFocus;
+            _host.LostFocus -= OnHostFocus;
+        }
+        OutputState.DevicesChanged -= Render;
+        OutputState.SelectionChanged -= Render;
+    }
+
+    private void OnHostFocus(object sender, RoutedEventArgs e)
+    {
+        _focus = false;
+        for (var at = XamlRoot == null ? null : FocusManager.GetFocusedElement(XamlRoot) as DependencyObject; at != null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (at == _host)
+            {
+                _focus = true;
+                break;
+            }
+        }
+        UpdateHover();
+    }
+
+    private void UseThis()
+    {
+        if (Id is { } id && OutputState.Find(id) is { IsOutput: false })
+        {
+            OutputState.Use(id);
+        }
+    }
 
     public void Render()
     {
-        var d = OutputState.Outputs.FirstOrDefault(o => o.Id == Id);
-        if (d == null)
+        if (Id is not { } id || OutputState.Find(id) is not { } d)
         {
             return;
         }
         _updating = true;
-        bool selected = d.Id == OutputState.SelectedId;
-        _card.BorderBrush = ToneBrushes.Get(selected ? "ToneSelectedBorderBrush" : "ToneCardBorderBrush");
+        bool selected = !IsInput && d.Id == OutputState.SelectedId;
         bool disabled = OutputState.IsDisabled(d);
-        bool dim = disabled || d.IsExcluded;
+        bool on = OutputState.IsOn(d);
+        bool inUse = d.IsOutput && on;
+        _card.BorderBrush = ToneBrushes.Get(selected ? "ToneDeviceSelectedBorderBrush" : "ToneCardBorderBrush");
         // the texts stay readable; only the controls fade
-        _nodeBox.Opacity = dim ? 0.5 : 1;
-        _name.Foreground = ToneBrushes.Get(dim ? "ToneLabelBrush" : "ToneTextBrush");
+        _nodeBox.Opacity = on ? 1 : 0.5;
+        _name.Foreground = ToneBrushes.Get(on ? "ToneTextBrush" : "ToneLabelBrush");
         _name.Text = OutputState.ShortName(d);
-        _meta.Text = disabled ? "Disabled in Windows" : d.IsExcluded ? "Not used by Tone" : OutputState.Meta(d);
-        _toggle.IsOn = !disabled;
+        ToolTipService.SetToolTip(_name, d.Name);
+
+        _meta.Inlines.Clear();
+        string detail = disabled ? "Disabled in Windows" : OutputState.IsUnused(d) ? "Not used by Tone" : OutputState.Meta(d);
+        if (inUse)
+        {
+            _meta.Inlines.Add(new Run { Text = "In use", Foreground = ToneBrushes.Get("ToneAccentBrush"), FontWeight = FontWeights.SemiBold });
+            detail = detail.Length == 0 ? "" : " · " + detail;
+        }
+        _meta.Inlines.Add(new Run { Text = detail });
+
+        _toggle.IsOn = on;
         int volume = App.Demo ? 70 : CoreAudio.GetVolume(d.Id) ?? 0;
-        _node.Volume = dim ? 0 : volume / 100.0;
-        _node.IsActive = d.IsOutput;
-        _glyph = OutputState.Glyph(d);
-        bool showVolume = selected && !dim;
-        _volume.Visibility = _volumeValue.Visibility = _footer.Visibility = showVolume ? Visibility.Visible : Visibility.Collapsed;
-        if (showVolume)
+        _node.Volume = on ? volume / 100.0 : 0;
+        _node.IsActive = inUse;
+        _glyph = IsInput ? MicGlyph : OutputState.Glyph(d);
+
+        _use.Visibility = on && !inUse && !selected ? Visibility.Visible : Visibility.Collapsed;
+        _useHere.Visibility = selected && !inUse ? Visibility.Visible : Visibility.Collapsed;
+        _useHere.Content = on ? "Use this device" : "Turn on and use";
+        _volumeRow.Visibility = selected && on ? Visibility.Visible : Visibility.Collapsed;
+        _footer.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+        if (selected && on)
         {
             _volume.Value = volume;
             _volumeValue.Text = volume.ToString();
         }
-        _liveDot.Visibility = d.IsOutput ? Visibility.Visible : Visibility.Collapsed;
-        int priority = OutputState.Outputs.Where(o => !o.IsExcluded && !OutputState.IsDisabled(o)).ToList().FindIndex(o => o.Id == d.Id);
+
+        int priority = OutputState.Outputs.Where(o => OutputState.IsOn(o)).ToList().FindIndex(o => o.Id == d.Id);
         _chipText.Text = priority < 0 ? "—" : (priority + 1).ToString();
-        AutomationPropertiesHelper(d, priority);
+        _chip.Visibility = IsInput ? Visibility.Collapsed : Visibility.Visible;
+
+        var spoken = $"{d.Name}, {(inUse ? "in use" : on ? "on" : "off")}{(priority < 0 || IsInput ? "" : ", priority " + (priority + 1))}";
+        var host = _host ?? this;
+        AutomationProperties.SetName(host, spoken);
+        AutomationProperties.SetAutomationId(host, (IsInput ? "input:" : "output:") + d.Id);
+        AutomationProperties.SetName(_toggle, d.Name);
+        AutomationProperties.SetName(_use, "Use");
+        AutomationProperties.SetHelpText(_use, d.Name);
+        AutomationProperties.SetAutomationId(_name, "name:" + d.Id);
+        AutomationProperties.SetAutomationId(_meta, "meta:" + d.Id);
+        AutomationProperties.SetAutomationId(_toggle, "switch:" + d.Id);
+        AutomationProperties.SetAutomationId(_use, "use:" + d.Id);
         UpdateHover();
         _updating = false;
     }
 
-    private void AutomationPropertiesHelper(DeviceInfo d, int priority) =>
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this,
-            $"{d.Name}, {(priority < 0 ? "disabled" : "priority " + (priority + 1))}{(d.IsOutput ? ", playing" : "")}");
-
     private void UpdateHover()
     {
-        _node.Glyph = _hover ? HandleGlyph : _glyph;
-        _chip.Visibility = _hover ? Visibility.Visible : Visibility.Collapsed;
-        _card.Background = ToneBrushes.Get(Id == OutputState.SelectedId ? "ToneSelectedBrush" : _hover ? "ToneHoverBrush" : "ToneCardBrush");
+        bool lit = _hover || _focus;
+        _node.Glyph = _hover && !IsInput ? HandleGlyph : _glyph;
+        // opacity, not visibility: nothing moves, and the button can still be reached by keyboard
+        _chip.Opacity = lit ? 1 : 0;
+        _use.Opacity = lit ? 1 : 0;
+        _use.IsHitTestVisible = lit;
+        bool selected = !IsInput && Id == OutputState.SelectedId;
+        _card.Background = ToneBrushes.Get(selected ? "ToneDeviceSelectedBrush" : _hover ? "ToneHoverBrush" : "ToneCardBrush");
     }
 
     private void OnToggled(object? sender, EventArgs e)

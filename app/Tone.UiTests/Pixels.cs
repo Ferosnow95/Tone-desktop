@@ -14,7 +14,7 @@ internal static partial class Pixels
     private const uint SetLogicalDpiOverride = 0x009F, MouseMove = 0x0001;
 
     /// <summary>Puts the pointer somewhere. Real moves follow, without which WinUI sees no hover.</summary>
-    private static void PointAt(int x, int y)
+    internal static void PointAt(int x, int y)
     {
         Mouse.Position = new Point(x, y);
         foreach (var by in new[] { 2, -2, 1, -1 })

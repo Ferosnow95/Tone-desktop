@@ -154,7 +154,7 @@ public sealed partial class QuickPanel : UserControl
                 _fx[i].IsOn = Presets.MasterOn(Live.Profile, i);
             }
             _outputs.Children.Clear();
-            foreach (var d in OutputState.Outputs.Where(o => !o.IsExcluded))
+            foreach (var d in OutputState.Outputs)
             {
                 _outputs.Children.Add(OutputRow(d));
             }
@@ -172,7 +172,7 @@ public sealed partial class QuickPanel : UserControl
     private UIElement OutputRow(Engine.DeviceInfo d)
     {
         var bar = new Border { Width = 3, CornerRadius = new CornerRadius(2), Background = ToneBrushes.Get(d.IsOutput ? "ToneAccentBrush" : "ToneTransparentBrush") };
-        var name = new TextBlock { Text = OutputState.ShortName(d), FontSize = 13, FontWeight = d.IsOutput ? FontWeights.SemiBold : FontWeights.Normal, Foreground = ToneBrushes.Get(d.IsOutput ? "ToneTextBrush" : "ToneTextSecondaryBrush"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        var name = new TextBlock { Text = OutputState.ShortName(d), FontSize = 13, FontWeight = d.IsOutput ? FontWeights.SemiBold : FontWeights.Normal, Foreground = ToneBrushes.Get(d.IsOutput ? "ToneTextBrush" : OutputState.IsOn(d) ? "ToneTextSecondaryBrush" : "ToneLabelBrush"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         var row = new Grid { ColumnSpacing = 10, Padding = new Thickness(0, 6, 0, 6), Background = ToneBrushes.Get("ToneTransparentBrush") };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -186,15 +186,24 @@ public sealed partial class QuickPanel : UserControl
         right.Children.Add(name);
         if (d.IsOutput)
         {
+            var inUse = Ui.Label("In use");
+            inUse.Foreground = ToneBrushes.Get("ToneAccentBrush");
+            right.Children.Add(inUse);
             var slider = new ToneSlider { Minimum = 0, Maximum = 100, StepFrequency = 1, Value = CoreAudio.GetVolume(d.Id) ?? 0 };
             slider.ValueChanged += (_, e) => CoreAudio.SetVolume(d.Id, (int)e.NewValue);
             right.Children.Add(slider);
         }
         Grid.SetColumn(right, 2);
         row.Children.Add(right);
+        if (!OutputState.IsOn(d))
+        {
+            // tapping it turns it on and uses it
+            icon.Opacity = 0.4;
+            ToolTipService.SetToolTip(row, "Off. Turn on and use");
+        }
         if (!d.IsOutput)
         {
-            row.Tapped += (_, _) => OutputState.Play(d.Id);
+            row.Tapped += (_, _) => OutputState.Use(d.Id);
             row.PointerEntered += (_, _) => row.Background = ToneBrushes.Get("ToneRaisedBrush");
             row.PointerExited += (_, _) => row.Background = ToneBrushes.Get("ToneTransparentBrush");
         }

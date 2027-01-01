@@ -23,6 +23,11 @@ public sealed class AppSettings
     // Devices and failover
     public bool Failover { get; set; } = true;
     public bool PrioritizeNew { get; set; }
+    /// <summary>The output the user chose last.</summary>
+    public string? ChosenOutput { get; set; }
+    /// <summary>Endpoint ids in priority order, disabled and unplugged ones included.</summary>
+    public List<string> OutputOrder { get; set; } = [];
+    public List<string> InputOrder { get; set; } = [];
 
     // General
     public bool StartWithWindows { get; set; }

@@ -174,7 +174,7 @@ namespace ToneGameBar
                     }
                     var b = new Button
                     {
-                        Content = name,
+                        Content = active ? name + " · In use" : name,
                         HorizontalAlignment = HorizontalAlignment.Stretch,
                         HorizontalContentAlignment = HorizontalAlignment.Left,
                         Background = active ? Raised : Card,

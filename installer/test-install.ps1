@@ -87,6 +87,11 @@ if ((Test-Path "$data\settings-0.2.backup.json") -and (Get-FileHash "$data\setti
     $problems += 'migration: the copy differs from the 0.2.1 file'
 }
 
+# Tone's device code against the real devices here (the driver just installed adds one): disable, still listed, enable.
+Start-Service Audiosrv -ErrorAction SilentlyContinue
+dotnet run --project "$PSScriptRoot\..\app\Tone.UiTests" -c Release -- --endpoints
+if ($LASTEXITCODE -ne 0) { $problems += 'the real disable and enable path failed' }
+
 $uninstall = Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$logs\uninstall.log" -PassThru
 if (-not $uninstall.WaitForExit(360000)) { throw 'uninstall hung' }
 Start-Sleep -Seconds 10

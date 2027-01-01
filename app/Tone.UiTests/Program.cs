@@ -1,5 +1,7 @@
 using System.Diagnostics;
 
+if (args is ["--endpoints"]) return EndpointCheck.Run();
+
 // screen rectangles and pictures in the display's own pixels
 Pixels.SetProcessDpiAwarenessContext(-4);
 App.Exe = Path.GetFullPath(args[0]);

@@ -103,7 +103,7 @@ public partial class App : Application
     {
         try
         {
-            var endpoints = Audio.Endpoints.List(false).Select(e => (e.Id, e.FullName)).ToList();
+            var endpoints = (Audio.Endpoints.Enumerate(false) ?? []).Select(e => (e.Id, e.Name)).ToList();
             foreach (var line in Core.Migration.Run(Settings.Folder, Services.SessionHost.UserFolder, endpoints))
             {
                 Log.Info("Migration: " + line);

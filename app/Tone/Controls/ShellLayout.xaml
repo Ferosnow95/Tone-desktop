@@ -47,7 +47,7 @@
                     </StackPanel>
                 </Grid>
 
-                <ContentPresenter x:Name="MainPresenter" Grid.Row="1" Content="{x:Bind MainContent, Mode=OneWay}" />
+                <ContentPresenter Grid.Row="1" Content="{x:Bind MainContent, Mode=OneWay}" />
             </Grid>
         </Border>
 

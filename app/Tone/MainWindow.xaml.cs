@@ -33,15 +33,12 @@ public sealed partial class MainWindow : Window
 
         OutputsList.ItemsSource = _outputs;
         // Even margins: the space under the shell matches the space above it, title bar included.
-        AppTitleBar.SizeChanged += (_, _) =>
-        {
-            ShellLayout.SetBottomInset(AppTitleBar.ActualHeight);
-            PlaceNotice();
-        };
+        AppTitleBar.SizeChanged += (_, _) => ShellLayout.SetBottomInset(AppTitleBar.ActualHeight);
         SwitchNotice.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => PlaceNotice());
         ShellLayout.DetailsToggled += PlaceNotice;
         OutputState.DevicesChanged += SyncOutputs;
         OutputState.SelectionChanged += SyncSelection;
+        OutputState.Failed += text => Notice(text);
 
         EngineBar.Message = "Starting audio engine…";
         EngineBar.Severity = InfoBarSeverity.Informational;
@@ -122,7 +119,7 @@ public sealed partial class MainWindow : Window
             SwitchNotice.Visibility = Visibility.Collapsed;
             return;
         }
-        Notice($"Switched to {OutputState.ShortName(now)}", () => OutputState.Play(previous));
+        Notice($"Switched to {OutputState.ShortName(now)}", () => OutputState.Use(previous));
         // the bar is only seen while Tone is in front
         if (!App.Demo && (!IsActive || !AppWindow.IsVisible))
         {
@@ -428,8 +425,8 @@ public sealed partial class MainWindow : Window
             ToneEngine.SetPower(on);
             PowerItem.IsChecked = on;
             ToneEngine.SetPrioritizeNewDevices(Settings.Current.PrioritizeNew);
-            ToneEngine.SelectPreferredOutput();
-            Log.Info($"Processing {(on ? "on" : "off")}, preferred output selected");
+            // OutputState picks the output once it knows the devices
+            Log.Info($"Processing {(on ? "on" : "off")}");
         }
         catch (Exception ex) when (ex is ToneEngineException or DllNotFoundException)
         {
@@ -443,12 +440,9 @@ public sealed partial class MainWindow : Window
         try
         {
             ToneEngine.SetPower(on);
-            if (on)
-            {
-                ToneEngine.SelectPreferredOutput();
-            }
             Settings.Current.Power = on;
             Settings.Save();
+            OutputState.PowerSwitched(on);
             PowerItem.IsChecked = on;
             PowerChanged?.Invoke();
         }
@@ -543,6 +537,7 @@ public sealed partial class MainWindow : Window
         }
         SyncSelection();
         RenderInputs();
+        NoOutput.Visibility = OutputState.Outputs.Count > 0 && !OutputState.Outputs.Any(o => o.IsOutput) ? Visibility.Visible : Visibility.Collapsed;
         if (SourcesStrip.Visibility == Visibility.Visible)
         {
             RenderStrip();
@@ -575,95 +570,97 @@ public sealed partial class MainWindow : Window
 
     private void OnToggleSources(object sender, RoutedEventArgs e) => ShowSources(SourcesPane.Visibility != Visibility.Visible);
 
-    private void ShowSources(bool show)
+    internal void ShowSources(bool show)
     {
         SourcesPane.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         SourcesStrip.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
         Footer.Orientation = show ? Orientation.Horizontal : Orientation.Vertical;
         Footer.Margin = new Thickness(show ? 14 : 12, 0, show ? 0 : 12, 12);
-        PlaceNotice();
         if (!show)
         {
             RenderStrip();
         }
     }
 
-    /// <summary>
-    /// The notice sits above the footer of the Outputs column. Folded, the column is too narrow for it: it goes to the
-    /// bottom centre of the main shell, and the page makes room so it covers nothing.
-    /// </summary>
+    // centred under the main shell, which ends before the details column and its gap
     private void PlaceNotice()
     {
-        var folded = SourcesStrip.Visibility == Visibility.Visible;
-        Grid.SetColumn(SwitchNotice, folded ? 1 : 0);
-        Grid.SetColumnSpan(SwitchNotice, folded ? 1 : 2);
-        SwitchNotice.HorizontalAlignment = folded ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-        // the shell ends 8 px from the window, or before the 280 px details column and its gap
-        SwitchNotice.Margin = folded
-            ? new Thickness(0, 0, ShellLayout.DetailsCollapsed ? 8 : 296, ShellLayout.BottomInset + 16)
-            : new Thickness(14, 0, 0, 56);
-        ShellLayout.SetNoticeSpace(folded && SwitchNotice.Visibility == Visibility.Visible ? 64 : 0);
+        SwitchNotice.Margin = new Thickness(0, 0, ShellLayout.DetailsCollapsed ? 8 : 296, 8);
+        ShellLayout.SetNoticeShown(SwitchNotice.Visibility == Visibility.Visible);
     }
+
+    /// <summary>Opens the menu of an output, for the demo's screenshots.</summary>
+    internal void ShowDeviceMenu(string id)
+    {
+        FrameworkElement? target = _strip.GetValueOrDefault(id);
+        if (SourcesPane.Visibility == Visibility.Visible)
+        {
+            target = OutputsList.ContainerFromItem(_outputs.FirstOrDefault(o => o.Id == id)) as FrameworkElement;
+        }
+        target?.ContextFlyout?.ShowAt(target);
+    }
+
+    private readonly Dictionary<string, Button> _strip = new(StringComparer.OrdinalIgnoreCase);
 
     private void RenderStrip()
     {
-        StripIcons.Children.Clear();
-        foreach (var d in OutputState.Outputs)
+        var outputs = OutputState.Outputs;
+        // the buttons are kept while the devices are the same, so focus and an open menu stay
+        if (!outputs.Select(o => o.Id).SequenceEqual(_strip.Keys))
         {
-            var b = new Button
+            StripIcons.Children.Clear();
+            _strip.Clear();
+            foreach (var d in outputs)
             {
-                Width = Ui.ControlHeight,
-                Height = Ui.ControlHeight,
-                Padding = new Thickness(0),
-                CornerRadius = new CornerRadius(Ui.ControlHeight / 2),
-                Background = ToneBrushes.Get("ToneRaisedBrush"),
-                BorderBrush = ToneBrushes.Get(d.IsOutput ? "ToneAccentBrush" : d.Id == OutputState.SelectedId ? "ToneSelectedBorderBrush" : "ToneStrongBorderBrush"),
-                BorderThickness = new Thickness(2),
-                Opacity = OutputState.IsDisabled(d) ? 0.5 : 1,
-                Content = new FontIcon { Glyph = OutputState.Glyph(d), FontSize = 14, Foreground = ToneBrushes.Get("ToneTextBrush") },
-            };
-            ToolTipService.SetToolTip(b, d.Name);
-            string id = d.Id;
-            b.Click += (_, _) => OutputState.Select(id);
-            StripIcons.Children.Add(b);
+                string id = d.Id;
+                var button = new Button
+                {
+                    Width = Ui.ControlHeight,
+                    Height = Ui.ControlHeight,
+                    Padding = new Thickness(0),
+                    CornerRadius = new CornerRadius(Ui.ControlHeight / 2),
+                    Background = ToneBrushes.Get("ToneRaisedBrush"),
+                    BorderThickness = new Thickness(2),
+                    ContextFlyout = DeviceMenu.For(() => id),
+                };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(button, "strip:" + id);
+                button.Click += (_, _) => OutputState.Select(id);
+                _strip[id] = button;
+                StripIcons.Children.Add(button);
+            }
+        }
+        foreach (var d in outputs)
+        {
+            var b = _strip[d.Id];
+            b.BorderBrush = ToneBrushes.Get(d.IsOutput ? "ToneAccentBrush" : d.Id == OutputState.SelectedId ? "ToneDeviceSelectedBorderBrush" : "ToneStrongBorderBrush");
+            b.Content = new FontIcon { Glyph = OutputState.Glyph(d), FontSize = 14, Foreground = ToneBrushes.Get("ToneTextBrush"), Opacity = OutputState.IsOn(d) ? 1 : 0.4 };
+            var name = d.IsOutput ? $"{d.Name}, in use" : OutputState.IsOn(d) ? d.Name : $"{d.Name}, off";
+            ToolTipService.SetToolTip(b, name);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, name);
         }
     }
 
+    private readonly Dictionary<string, OutputCard> _inputs = new(StringComparer.OrdinalIgnoreCase);
+
     private void RenderInputs()
     {
-        InputsPanel.Children.Clear();
         var inputs = OutputState.Inputs;
         InputsHeader.Visibility = inputs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        foreach (var e in inputs)
+        if (!inputs.Select(i => i.Id).SequenceEqual(InputsPanel.Children.OfType<OutputCard>().Select(c => c.Id)))
         {
-            var toggle = new ToneToggle { IsOn = e.Enabled, VerticalAlignment = VerticalAlignment.Center };
-            ToolTipService.SetToolTip(toggle, "On: enabled in Windows. Off: disabled in Windows.");
-            string id = e.Id;
-            toggle.Toggled += (_, _) => OutputState.SetEnabled(id, toggle.IsOn);
-            var icon = new Border
+            InputsPanel.Children.Clear();
+            foreach (var d in inputs)
             {
-                Width = 32,
-                Height = 32,
-                CornerRadius = new CornerRadius(16),
-                Background = ToneBrushes.Get("ToneRaisedBrush"),
-                BorderBrush = ToneBrushes.Get("ToneStrongBorderBrush"),
-                BorderThickness = new Thickness(1),
-                Child = new FontIcon { Glyph = "\uE720", FontSize = 14, Foreground = ToneBrushes.Get("ToneTextBrush") },
-            };
-            var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Ui.Text(e.Name, "ToneBodyText"), Ui.Label(e.Adapter) } };
-            ((TextBlock)names.Children[0]).Foreground = ToneBrushes.Get("ToneTextBrush");
-            var row = new Grid { ColumnSpacing = 10 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.Children.Add(icon);
-            Grid.SetColumn(names, 1);
-            row.Children.Add(names);
-            Grid.SetColumn(toggle, 2);
-            row.Children.Add(toggle);
-            var card = Ui.Card(row, 10);
-            card.Opacity = e.Enabled ? 1 : 0.5;
-            InputsPanel.Children.Add(card);
+                if (!_inputs.TryGetValue(d.Id, out var card))
+                {
+                    _inputs[d.Id] = card = new OutputCard(d.Id);
+                }
+                InputsPanel.Children.Add(card);
+            }
+        }
+        foreach (var card in InputsPanel.Children.OfType<OutputCard>())
+        {
+            card.Render();
         }
     }
 
@@ -675,19 +672,6 @@ public sealed partial class MainWindow : Window
         if (!order.SequenceEqual(OutputState.Outputs.Select(o => o.Id)))
         {
             OutputState.Reorder(order);
-            // Top plays first: re-pick the output after a reorder.
-            if (Settings.Current.Power)
-            {
-                try
-                {
-                    ToneEngine.SelectPreferredOutput();
-                }
-                catch (ToneEngineException ex)
-                {
-                    Log.Failure("Select output after reorder", ex);
-                }
-                OutputState.Refresh();
-            }
         }
     }
 }

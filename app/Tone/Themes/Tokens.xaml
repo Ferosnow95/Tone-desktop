@@ -22,6 +22,9 @@
     <Color x:Key="TonePendingColor">#9DB8E8</Color>
     <Color x:Key="ToneSelectedColor">#262A31</Color>
     <Color x:Key="ToneSelectedBorderColor">#4A5F86</Color>
+    <!-- device cards only: selecting one is not using it, so no blue -->
+    <Color x:Key="ToneDeviceSelectedColor">#32312E</Color>
+    <Color x:Key="ToneDeviceSelectedBorderColor">#5A5852</Color>
     <Color x:Key="ToneLine3Color">#3B3A36</Color>
     <Color x:Key="ToneDestructiveColor">#D93F45</Color>
 
@@ -47,6 +50,8 @@
     <SolidColorBrush x:Key="ToneDestructiveBrush" Color="{StaticResource ToneDestructiveColor}" />
     <SolidColorBrush x:Key="ToneSelectedBrush" Color="{StaticResource ToneSelectedColor}" />
     <SolidColorBrush x:Key="ToneSelectedBorderBrush" Color="{StaticResource ToneSelectedBorderColor}" />
+    <SolidColorBrush x:Key="ToneDeviceSelectedBrush" Color="{StaticResource ToneDeviceSelectedColor}" />
+    <SolidColorBrush x:Key="ToneDeviceSelectedBorderBrush" Color="{StaticResource ToneDeviceSelectedBorderColor}" />
     <SolidColorBrush x:Key="TonePendingBrush" Color="{StaticResource TonePendingColor}" />
     <SolidColorBrush x:Key="ToneLine3Brush" Color="{StaticResource ToneLine3Color}" />
     <SolidColorBrush x:Key="ToneTransparentBrush" Color="Transparent" />

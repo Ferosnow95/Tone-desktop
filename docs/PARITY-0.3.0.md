@@ -67,6 +67,8 @@ The runner has no audio device. Nothing here was heard by ear or played through 
 - [x] Master switches "Tone and Dynamics" and "Space", page and mini window: UI cards-*, mini-window-masters
 - [ ] The same in the tray menu, the Game Bar widget and the local API (builds only)
 - [x] Settings per output: Custom, Link to Global, copy to another output, Forget: UI custom-link-copy-forget
+- [x] Device cards (0.3.1): off stays listed in place, Use by button, double click, menu and keyboard, one output and one input "In use": UI outputs-off-stay-listed, choose-what-plays, cards-of-devices-do-not-move, left-out-and-refused; core DeviceListTests
+- [ ] The same with real devices (CI checks only disable and enable, where the runner has one)
 - [x] Saved outputs list, Outputs column folded and reopened below 1250 px, Undo visible while folded: UI custom-link-copy-forget, narrow-window
 - [x] Pipeline under Settings, Diagnostics, with full names, opening the effect: UI pipeline-and-self-check, settings-and-back, core EveryStageHasItsFullName
 - [x] Status and failure reasons with no driver: UI no-audio-device, engine `noaudio`

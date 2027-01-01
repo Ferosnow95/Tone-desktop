@@ -127,7 +127,7 @@ public static class LocalApi
             modes = Presets.List().Select(x => x.Name),
             volume = active != null ? CoreAudio.GetVolume(active.Id) ?? 0 : 0,
             muted = active != null && CoreAudio.GetMute(active.Id),
-            outputs = OutputState.Outputs.Where(o => !o.IsExcluded).Select(o => new { id = o.Id, name = OutputState.ShortName(o), active = o.IsOutput }),
+            outputs = OutputState.Outputs.Where(o => !o.IsExcluded).Select(o => new { id = o.Id, name = OutputState.ShortName(o), active = o.IsOutput, off = !OutputState.IsOn(o) }),
             // widgets of 0.2 read the names and switches from this list, whatever its length
             effects = Presets.Masters.Select((name, i) => new { name, on = Presets.MasterOn(p, i) }),
             style = p.Style ?? "",
@@ -145,7 +145,7 @@ public static class LocalApi
                 App.Main?.SetPower(q["on"] == "1");
                 break;
             case "/output" when q["id"] is { } id:
-                OutputState.Play(id);
+                OutputState.Use(id);
                 break;
             case "/volume" when activeId != null && int.TryParse(q["value"], out int v):
                 CoreAudio.SetVolume(activeId, v);

@@ -100,8 +100,6 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
@@ -113,7 +111,13 @@
                         <FontIcon Glyph="&#xE89F;" FontSize="16" Foreground="{StaticResource ToneTextSecondaryBrush}" />
                     </Button>
                 </Grid>
-                <ListView x:Name="OutputsList" Grid.Row="1" SelectionMode="Single"
+                <TextBlock x:Name="NoOutput" Grid.Row="1" Text="No output is on" Style="{StaticResource ToneLabelText}" Margin="0,0,0,8" Visibility="Collapsed"
+                           AutomationProperties.LiveSetting="Polite" />
+                <!-- both lists scroll together when the window is low -->
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                <ListView x:Name="OutputsList" SelectionMode="Single"
+                          ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                           CanReorderItems="True" CanDragItems="True" AllowDrop="True"
                           SelectionChanged="OnOutputSelectionChanged"
                           DragItemsStarting="OnOutputDragStarting"
@@ -143,9 +147,11 @@
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
-                <TextBlock x:Name="InputsHeader" Grid.Row="2" Text="Inputs" Style="{StaticResource ToneCardTitleText}" Margin="0,8,0,10" />
-                <StackPanel x:Name="InputsPanel" Grid.Row="3" Spacing="8" />
-                <TextBlock x:Name="DragHint" Grid.Row="5" Text="Top plays first" Style="{StaticResource ToneLabelText}"
+                <TextBlock x:Name="InputsHeader" Text="Inputs" Style="{StaticResource ToneCardTitleText}" Margin="0,8,0,10" />
+                <StackPanel x:Name="InputsPanel" Spacing="8" />
+                </StackPanel>
+                </ScrollViewer>
+                <TextBlock x:Name="DragHint" Grid.Row="3" Text="Top takes over first" Style="{StaticResource ToneLabelText}"
                            HorizontalAlignment="Center" Margin="0,0,0,16" Visibility="Collapsed" />
             </Grid>
 
@@ -166,26 +172,27 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <InfoBar x:Name="EngineBar" Severity="Warning" IsOpen="False" IsClosable="True"
                          Title="Audio engine unavailable" Margin="0,0,8,8" />
                 <Frame x:Name="ContentFrame" Grid.Row="1" />
+                <!-- a row of its own under the page, so it covers nothing: a switch of output, or what a preset did, with Undo -->
+                <Border x:Name="SwitchNotice" Grid.Row="2" HorizontalAlignment="Center" Width="272" Margin="0,0,296,8" Padding="12,8"
+                        Background="{StaticResource ToneCardBrush}" BorderBrush="{StaticResource ToneCardBorderBrush}"
+                        BorderThickness="1" CornerRadius="{StaticResource ToneRadius}" Visibility="Collapsed"
+                        AutomationProperties.LiveSetting="Polite">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="SwitchText" Style="{StaticResource ToneBodyText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Button x:Name="UndoButton" Grid.Column="1" Content="Undo" Style="{StaticResource ToneSecondaryButton}" Click="OnUndoSwitch" />
+                    </Grid>
+                </Border>
             </Grid>
 
-            <!-- above power and Settings; also what a preset did, with Undo -->
-            <Border x:Name="SwitchNotice" Grid.ColumnSpan="2" VerticalAlignment="Bottom" HorizontalAlignment="Left" Width="272" Margin="14,0,0,56" Padding="12,8"
-                    Background="{StaticResource ToneCardBrush}" BorderBrush="{StaticResource ToneCardBorderBrush}"
-                    BorderThickness="1" CornerRadius="{StaticResource ToneRadius}" Visibility="Collapsed"
-                    AutomationProperties.LiveSetting="Polite">
-                <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="SwitchText" Style="{StaticResource ToneBodyText}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                    <Button x:Name="UndoButton" Grid.Column="1" Content="Undo" Style="{StaticResource ToneSecondaryButton}" Click="OnUndoSwitch" />
-                </Grid>
-            </Border>
         </Grid>
     </Grid>
 </Window>

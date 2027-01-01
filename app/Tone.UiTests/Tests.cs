@@ -39,6 +39,10 @@ internal static class Tests
         ("event-log-export", "effects", "1440x900", LogExport),
         ("pixels-100", "effects", "1440x900", a => Pixels.Measure(a, 100)),
         ("pixels-150", "effects", "1800x1050", a => Pixels.Measure(a, 150)),
+        ("outputs-off-stay-listed", "effects", "1440x900", Devices.OffStaysListed),
+        ("choose-what-plays", "effects", "1440x900", Devices.ChooseWhatPlays),
+        ("cards-of-devices-do-not-move", "effects", "1440x900", Devices.NothingMovesOnHover),
+        ("left-out-and-refused", "effects", "1440x900", Devices.UnusedAndRefused),
         ("narrow-window", "effects", "1100x700", Narrow),
         ("mini-window-masters", "mini", "1440x900", Mini),
         ("no-audio-device", null, "", NoDevice),
@@ -603,8 +607,8 @@ internal static class Tests
 
     private static void NoDevice(App a)
     {
-        App.Wait(() => a.All(ControlType.Text).FirstOrDefault(t => t.Name.Contains("The Tone audio driver is not installed") ||
-            t.Name.Contains("Tone needs its virtual audio device")), "no message about the missing driver", 20);
+        App.Wait(() => a.All(ControlType.Text).FirstOrDefault(t => t.Properties.Name.ValueOrDefault is { } n && (n.Contains("The Tone audio driver is not installed") ||
+            n.Contains("Tone needs its virtual audio device"))), "no message about the missing driver", 20);
         a.Named("Install audio driver", ControlType.Button);
         a.OpenSettings();
         a.Healthy();

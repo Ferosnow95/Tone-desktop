@@ -1,36 +1,62 @@
 using Microsoft.UI.Dispatching;
 using Tone.Audio;
+using Tone.Core;
 using Tone.Diagnostics;
 using Tone.Engine;
 
 namespace Tone.Services;
 
 /// <summary>
-/// Shared app state: the connected outputs in priority order, which one is selected in the Outputs
-/// column and which one is playing.
+/// Shared app state: the outputs and inputs in priority order, which output is selected in the column (whose effects
+/// are shown) and which devices are in use (where the sound goes and comes from).
 /// </summary>
 public static class OutputState
 {
+    private static IDeviceSystem s_system = new RealDevices();
     private static DispatcherQueueTimer? s_timer;
     private static string? s_lastActive;
+    private static List<WindowsEntry> s_windowsOutputs = [];
+    private static List<WindowsEntry> s_windowsInputs = [];
+    private static string? s_defaultOutput;
+    private static string? s_defaultInput;
+    private static int s_reading;
+    private static bool s_polling;
+    private static int s_switching;
+    private static bool? s_chosenPresent;
+    /// <summary>Switches that Windows has not carried out yet, shown as the user set them.</summary>
+    private static readonly Dictionary<string, bool> s_pending = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Every output the engine remembers.</summary>
     public static IReadOnlyList<DeviceInfo> AllDevices { get; private set; } = [];
 
-    /// <summary>Connected outputs in priority order (excluded ones included, dimmed in the UI).</summary>
+    /// <summary>
+    /// Connected and disabled outputs in priority order. <see cref="DeviceInfo.IsOutput"/> marks the one in use.
+    /// </summary>
     public static IReadOnlyList<DeviceInfo> Outputs { get; private set; } = [];
+
+    /// <summary>Recording devices, on or disabled. <see cref="DeviceInfo.IsOutput"/> marks the one in use.</summary>
+    public static IReadOnlyList<DeviceInfo> Inputs { get; private set; } = [];
 
     public static string? SelectedId { get; private set; }
 
-    /// <summary>Outputs Windows has disabled (shown dimmed, toggle off).</summary>
-    public static HashSet<string> DisabledIds { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Capture endpoints, enabled or disabled in Windows.</summary>
-    public static IReadOnlyList<Endpoint> Inputs { get; private set; } = [];
+    /// <summary>Devices Windows has disabled.</summary>
+    private static readonly HashSet<string> s_disabled = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Set while the user drags a card, so the periodic refresh doesn't fight the drag.</summary>
     public static bool Paused { get; set; }
 
-    public static bool IsDisabled(DeviceInfo d) => DisabledIds.Contains(d.Id);
+    public static bool IsDisabled(DeviceInfo d) => s_pending.TryGetValue(d.Id, out bool on) ? !on : s_disabled.Contains(d.Id);
+
+    /// <summary>Enabled in Windows but left out of Tone.</summary>
+    public static bool IsUnused(DeviceInfo d) => !s_pending.ContainsKey(d.Id) && !s_disabled.Contains(d.Id) && d.IsExcluded;
+
+    /// <summary>What the card's switch shows: enabled in Windows and used by Tone.</summary>
+    public static bool IsOn(DeviceInfo d) => !IsDisabled(d) && !IsUnused(d);
+
+    public static DeviceInfo? Find(string id) =>
+        Outputs.FirstOrDefault(d => Endpoints.SameId(d.Id, id)) ?? Inputs.FirstOrDefault(d => Endpoints.SameId(d.Id, id));
+
+    public static bool IsInput(string id) => Inputs.Any(d => Endpoints.SameId(d.Id, id));
 
     /// <summary>The output that played before the last switch (for Undo).</summary>
     public static string? PreviousActiveId { get; private set; }
@@ -38,100 +64,191 @@ public static class OutputState
     public static DateTime? LastSwitch { get; private set; }
 
     public static string NameOf(string? id) =>
-        AllDevices.FirstOrDefault(d => d.Id == id) is { } d ? ShortName(d) : "";
+        id != null && (Find(id) ?? AllDevices.FirstOrDefault(d => d.Id == id)) is { } d ? ShortName(d) : "";
 
     public static string? ActiveId => Outputs.FirstOrDefault(d => d.IsOutput)?.Id;
-
-    /// <summary>Fixed outputs for the demo switch, which runs without the engine.</summary>
-    public static void LoadDemo(IReadOnlyList<DeviceInfo> outputs, IEnumerable<string> disabled)
-    {
-        DisabledIds.Clear();
-        DisabledIds.UnionWith(disabled);
-        AllDevices = outputs;
-        Outputs = outputs;
-        SelectedId = outputs[0].Id;
-        PreviousActiveId = outputs[^1].Id;
-        LastSwitch = DateTime.Now;
-        DevicesChanged?.Invoke();
-        SelectionChanged?.Invoke();
-    }
 
     public static DeviceInfo? Selected => Outputs.FirstOrDefault(d => d.Id == SelectedId);
 
     public static DeviceInfo? Active => Outputs.FirstOrDefault(d => d.IsOutput);
 
-    /// <summary>The device list or the playing output changed.</summary>
+    /// <summary>The device list, a switch or a device in use changed.</summary>
     public static event Action? DevicesChanged;
 
     /// <summary>A different output was selected in the column.</summary>
     public static event Action? SelectionChanged;
 
-    public static void Start(DispatcherQueue queue)
+    /// <summary>Windows did not do what was asked; the text says what.</summary>
+    public static event Action<string>? Failed;
+
+    public static async void Start(DispatcherQueue queue)
     {
-        Refresh();
-        s_timer ??= queue.CreateTimer();
+        try
+        {
+            await ReadAsync();
+            StartOn();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Start outputs", ex);
+        }
+        Poll(queue);
+    }
+
+    /// <summary>The demo's devices, read at once so that the page has them.</summary>
+    public static void StartDemo(DispatcherQueue queue)
+    {
+        s_system = new DemoDevices();
+        Store(s_system.Windows(false), s_system.Windows(true), s_system.Default(false), s_system.Default(true));
+        StartOn();
+        // the demo shows the notice of a switch
+        PreviousActiveId = Outputs.FirstOrDefault(o => !o.IsOutput && IsOn(o))?.Id;
+        LastSwitch = DateTime.Now;
+        DevicesChanged?.Invoke();
+        Poll(queue);
+    }
+
+    private static void Poll(DispatcherQueue queue)
+    {
+        if (s_timer != null)
+        {
+            return;
+        }
+        s_timer = queue.CreateTimer();
         s_timer.Interval = TimeSpan.FromSeconds(2);
-        s_timer.Tick += (_, _) => Refresh();
+        s_timer.Tick += async (_, _) =>
+        {
+            if (s_polling || Paused || !s_system.Available)
+            {
+                return;
+            }
+            s_polling = true;
+            try
+            {
+                await ReadAsync();
+                Refresh();
+            }
+            finally
+            {
+                s_polling = false;
+            }
+        };
         s_timer.Start();
     }
 
-    public static void Refresh()
+    // Windows is asked off the UI thread; a read that a newer one overtook is dropped.
+    private static async Task ReadAsync()
     {
-        if (!ToneEngine.IsAvailable || Paused)
+        int reading = ++s_reading;
+        var system = s_system;
+        var (outputs, inputs, defaultOutput, defaultInput) =
+            await Task.Run(() => (system.Windows(false), system.Windows(true), system.Default(false), system.Default(true)));
+        if (reading == s_reading)
+        {
+            Store(outputs, inputs, defaultOutput, defaultInput);
+        }
+    }
+
+    private static void Store(List<WindowsEntry>? outputs, List<WindowsEntry>? inputs, string? defaultOutput, string? defaultInput)
+    {
+        // a failed read keeps the last good list
+        s_windowsOutputs = outputs ?? s_windowsOutputs;
+        s_windowsInputs = inputs ?? s_windowsInputs;
+        s_defaultOutput = defaultOutput;
+        s_defaultInput = defaultInput;
+    }
+
+    private static (List<DeviceRow> Outputs, List<DeviceRow> Inputs, IReadOnlyList<EngineEntry> Engine) Build()
+    {
+        var engine = s_system.Engine();
+        var s = Settings.Current;
+        var (outputs, outputOrder) = DeviceList.Merge(engine, s_windowsOutputs, s.OutputOrder);
+        var (inputs, inputOrder) = DeviceList.Merge([], s_windowsInputs, s.InputOrder, listActive: true);
+        if (!outputOrder.SequenceEqual(s.OutputOrder) || !inputOrder.SequenceEqual(s.InputOrder))
+        {
+            s.OutputOrder = outputOrder;
+            s.InputOrder = inputOrder;
+            Settings.Save();
+        }
+        return (outputs, inputs, engine);
+    }
+
+    private static List<string> Usable(IEnumerable<DeviceRow> rows) =>
+        rows.Where(r => r.Connected && !r.Excluded).Select(r => r.Id).ToList();
+
+    // Start and processing switched on: the user's choice if it can play, else the top of the list.
+    private static void StartOn(string reason = "start")
+    {
+        if (!s_system.Available)
         {
             return;
         }
         try
         {
-            var all = ToneEngine.GetDevices();
-            var outputs = all.Where(d => d.IsConnected).ToList();
-            // Outputs disabled in Windows aren't known to the engine as connected: list them at the end.
-            DisabledIds.Clear();
-            foreach (var e in Endpoints.List(false).Where(e => !e.Enabled))
+            var rows = Build().Outputs;
+            if (Settings.Current.Power && OutputChoice.Preferred(Usable(rows), Settings.Current.ChosenOutput) is { } id)
             {
-                DisabledIds.Add(e.Id);
-                if (outputs.All(o => !Endpoints.SameId(o.Id, e.Id)))
+                Send(id, reason);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Choose output", ex);
+        }
+        Refresh();
+    }
+
+    public static async void PowerSwitched(bool on)
+    {
+        try
+        {
+            await ReadAsync();
+            if (on)
+            {
+                StartOn();
+            }
+            else
+            {
+                Refresh();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Power switched", ex);
+        }
+    }
+
+    public static void Refresh()
+    {
+        if (!s_system.Available || Paused)
+        {
+            return;
+        }
+        try
+        {
+            var (outputs, inputs, engine) = Build();
+            bool power = Settings.Current.Power;
+
+            var usable = Usable(outputs);
+            string? chosen = Settings.Current.ChosenOutput;
+            bool chosenNow = usable.Any(id => Endpoints.SameId(id, chosen ?? ""));
+            bool cameBack = s_chosenPresent == false && chosenNow;
+            s_chosenPresent = chosenNow;
+            if (power && s_switching == 0)
+            {
+                var playing = outputs.FirstOrDefault(r => r.Output && !r.Excluded)?.Id;
+                if (OutputChoice.OnChange(usable, chosen, playing, cameBack, Settings.Current.PrioritizeNew, Settings.Current.Failover) is { } next
+                    && Send(next, "failover"))
                 {
-                    outputs.Add(new DeviceInfo(e.Id, e.FullName, "", 0));
+                    (outputs, inputs, engine) = Build();
                 }
             }
-            var inputs = Endpoints.List(true);
-            if (!inputs.SequenceEqual(Inputs))
-            {
-                Inputs = inputs;
-                changed0 = true;
-            }
-            bool changed = changed0 || !SameList(outputs, Outputs);
-            changed0 = false;
-            AllDevices = all;
-            Outputs = outputs;
 
-            if (SelectedId == null || outputs.All(o => o.Id != SelectedId))
-            {
-                SelectedId = (outputs.FirstOrDefault(o => o.IsOutput) ?? outputs.FirstOrDefault())?.Id;
-                SelectionChanged?.Invoke();
-            }
-
-            string? active = ActiveId;
-            if (Settings.Current.Failover && Settings.Current.Power && active == null && outputs.Any(o => !o.IsExcluded && !IsDisabled(o)))
-            {
-                // The playing output went away: move to the next one in priority order.
-                ToneEngine.SelectPreferredOutput();
-            }
-            if (active != s_lastActive)
-            {
-                if (s_lastActive != null && active != null)
-                {
-                    PreviousActiveId = s_lastActive;
-                    LastSwitch = DateTime.Now;
-                }
-                s_lastActive = active;
-                changed = true;
-            }
-            if (changed)
-            {
-                DevicesChanged?.Invoke();
-            }
+            // with processing off the sound goes to Windows' default device
+            var inUse = power ? outputs.FirstOrDefault(r => r.Output)?.Id
+                : outputs.FirstOrDefault(r => r.Connected && Endpoints.SameId(r.Id, s_defaultOutput ?? ""))?.Id;
+            var inputInUse = inputs.FirstOrDefault(r => r.Connected && Endpoints.SameId(r.Id, s_defaultInput ?? ""))?.Id;
+            Publish(outputs, inputs, engine, inUse, inputInUse);
         }
         catch (Exception ex)
         {
@@ -139,10 +256,45 @@ public static class OutputState
         }
     }
 
-    private static bool changed0;
+    private static DeviceInfo Info(DeviceRow r, string? inUse) => new(r.Id, r.Name, r.FormFactor,
+        (r.Connected ? NativeMethods.DeviceConnected : 0) | (r.Excluded ? NativeMethods.DeviceExcluded : 0) |
+        (r.Id == inUse ? NativeMethods.DeviceOutput : 0));
 
-    private static bool SameList(IReadOnlyList<DeviceInfo> a, IReadOnlyList<DeviceInfo> b) =>
-        a.Count == b.Count && a.Zip(b).All(p => p.First == p.Second);
+    private static void Publish(List<DeviceRow> outputRows, List<DeviceRow> inputRows, IReadOnlyList<EngineEntry> engine,
+        string? inUse, string? inputInUse)
+    {
+        var outputs = outputRows.Select(r => Info(r, inUse)).ToList();
+        var inputs = inputRows.Select(r => Info(r, inputInUse)).ToList();
+        var disabled = outputRows.Concat(inputRows).Where(r => r.Disabled).Select(r => r.Id).ToList();
+        bool changed = !outputs.SequenceEqual(Outputs) || !inputs.SequenceEqual(Inputs) || !s_disabled.SetEquals(disabled);
+        s_disabled.Clear();
+        s_disabled.UnionWith(disabled);
+        AllDevices = engine.Select(e => new DeviceInfo(e.Id, e.Name, e.FormFactor,
+            (e.Connected ? NativeMethods.DeviceConnected : 0) | (e.Excluded ? NativeMethods.DeviceExcluded : 0))).ToList();
+        Outputs = outputs;
+        Inputs = inputs;
+
+        if (SelectedId == null || outputs.All(o => o.Id != SelectedId))
+        {
+            SelectedId = (outputs.FirstOrDefault(o => o.IsOutput) ?? outputs.FirstOrDefault())?.Id;
+            SelectionChanged?.Invoke();
+        }
+
+        string? active = ActiveId;
+        if (active != null && active != s_lastActive)
+        {
+            if (s_lastActive != null)
+            {
+                PreviousActiveId = s_lastActive;
+                LastSwitch = DateTime.Now;
+            }
+            s_lastActive = active;
+        }
+        if (changed)
+        {
+            DevicesChanged?.Invoke();
+        }
+    }
 
     public static void Select(string id)
     {
@@ -154,102 +306,219 @@ public static class OutputState
         SelectionChanged?.Invoke();
     }
 
-    /// <summary>Moves an output to a new position among the connected outputs and saves the engine order.</summary>
-    public static void Reorder(IReadOnlyList<string> connectedOrder)
+    private static bool Send(string id, string reason)
     {
+        Log.Info($"Output switch ({reason}): {NameOf(id)} {id}");
         try
         {
-            // Keep disconnected devices where they are; put the connected ones in their new order.
-            var known = new HashSet<string>(AllDevices.Select(d => d.Id), StringComparer.OrdinalIgnoreCase);
-            connectedOrder = connectedOrder.Where(known.Contains).ToList();
-            var full = AllDevices.Select(d => d.Id).ToList();
-            var connected = new HashSet<string>(connectedOrder);
-            var queue = new Queue<string>(connectedOrder);
-            for (int i = 0; i < full.Count; i++)
+            if (!Settings.Current.Power)
             {
-                if (connected.Contains(full[i]) && queue.Count > 0)
-                {
-                    full[i] = queue.Dequeue();
-                }
+                return s_system.SetDefault(id);
             }
-            for (int i = 0; i < full.Count; i++)
-            {
-                ToneEngine.SetDevicePriority(full[i], i);
-            }
-            Refresh();
-        }
-        catch (Exception ex)
-        {
-            Log.Failure("Reorder outputs", ex);
-        }
-    }
-
-    /// <summary>Enables or disables an endpoint in Windows (outputs and inputs).</summary>
-    public static void SetEnabled(string id, bool enabled)
-    {
-        bool wasActive = Endpoints.SameId(id, ActiveId ?? "");
-        if (!Endpoints.SetEnabled(id, enabled))
-        {
-            Core.ReassertLog.Add("error", null, null, $"Windows would not {(enabled ? "enable" : "disable")} the device");
-            // puts its switch back to what the device really is
-            DevicesChanged?.Invoke();
-            return;
-        }
-        try
-        {
-            if (enabled && AllDevices.Any(d => Endpoints.SameId(d.Id, id) && d.IsExcluded))
-            {
-                ToneEngine.SetDeviceExcluded(id, false);
-            }
-            if (!enabled && wasActive)
-            {
-                ToneEngine.SelectPreferredOutput();
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Failure("Enable output", ex);
-        }
-        changed0 = true;
-        Refresh();
-    }
-
-    public static void SetExcluded(string id, bool excluded)
-    {
-        try
-        {
-            ToneEngine.SetDeviceExcluded(id, excluded);
-            if (excluded && id == ActiveId)
-            {
-                ToneEngine.SelectPreferredOutput();
-            }
-            Refresh();
-        }
-        catch (Exception ex)
-        {
-            Log.Failure("Exclude output", ex);
-        }
-    }
-
-    public static void Play(string id)
-    {
-        try
-        {
-            ToneEngine.SetOutput(id);
-            Refresh();
+            s_system.SetOutput(id);
+            return true;
         }
         catch (Exception ex)
         {
             Log.Failure("Set output", ex);
+            return false;
         }
+    }
+
+    /// <summary>The user's "Use this device", for outputs and inputs. A device that is off is turned on first.</summary>
+    public static async void Use(string id)
+    {
+        if (Find(id) is not { } d)
+        {
+            return;
+        }
+        bool input = IsInput(id);
+        string name = ShortName(d);
+        s_switching++;
+        try
+        {
+            if (!IsOn(d) && !await TurnAsync(id, true))
+            {
+                return;
+            }
+            bool sent;
+            if (input)
+            {
+                Log.Info($"Input switch (user): {name} {id}");
+                sent = s_system.SetDefault(id);
+            }
+            else
+            {
+                Settings.Current.ChosenOutput = id;
+                Settings.Save();
+                s_chosenPresent = true;
+                sent = Send(id, "user");
+            }
+            // it counts once the sound has really moved
+            if (!sent || !await WaitAsync(() => Find(id)?.IsOutput == true, TimeSpan.FromSeconds(2)))
+            {
+                Report($"Windows did not switch to {name}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Failure("Use device", ex);
+        }
+        finally
+        {
+            s_switching--;
+        }
+    }
+
+    private static async Task<bool> WaitAsync(Func<bool> done, TimeSpan limit)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            await ReadAsync();
+            Refresh();
+            if (done())
+            {
+                return true;
+            }
+            if (clock.Elapsed > limit)
+            {
+                return false;
+            }
+            await Task.Delay(150);
+        }
+    }
+
+    private static void Report(string text)
+    {
+        Log.Info(text);
+        Core.ReassertLog.Add("error", null, null, text);
+        Failed?.Invoke(text);
+    }
+
+    /// <summary>The switch on a card: off disables the device in Windows, on enables it and has Tone use it again.</summary>
+    public static async void SetEnabled(string id, bool enabled)
+    {
+        bool wasPlaying = Endpoints.SameId(id, ActiveId ?? "");
+        s_switching++;
+        try
+        {
+            if (await TurnAsync(id, enabled) && !enabled && wasPlaying && Settings.Current.Power
+                && Usable(Build().Outputs).FirstOrDefault() is { } next && Send(next, "failover"))
+            {
+                await ReadAsync();
+                Refresh();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Failure("Enable device", ex);
+        }
+        finally
+        {
+            s_switching--;
+            // an output switched on when none was playing takes over now
+            Refresh();
+        }
+    }
+
+    private static async Task<bool> TurnAsync(string id, bool on)
+    {
+        if (Find(id) is not { } d)
+        {
+            return false;
+        }
+        bool excluded = d.IsExcluded, input = IsInput(id);
+        string name = ShortName(d);
+        // the card shows the new state at once
+        s_pending[id] = on;
+        DevicesChanged?.Invoke();
+        try
+        {
+            int hr = s_system.SetEnabled(id, on);
+            if (hr != 0)
+            {
+                Report($"Windows would not turn {name} {(on ? "on" : "off")} (error 0x{hr:X8})");
+                return false;
+            }
+            if (on && excluded && !input)
+            {
+                s_system.SetExcluded(id, false);
+            }
+            bool done = await WaitAsync(() => s_disabled.Contains(id) != on &&
+                (!on || (input ? Inputs : Outputs).Any(x => Endpoints.SameId(x.Id, id) && x.IsConnected)), TimeSpan.FromSeconds(3));
+            if (!done)
+            {
+                Report($"Windows did not turn {name} {(on ? "on" : "off")}");
+            }
+            return done;
+        }
+        finally
+        {
+            // back to what the device really is
+            s_pending.Remove(id);
+            DevicesChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Puts the listed outputs or inputs in a new order. The top output takes over if none was chosen.</summary>
+    public static void Reorder(IReadOnlyList<string> listed, bool inputs = false)
+    {
+        try
+        {
+            var s = Settings.Current;
+            if (inputs)
+            {
+                s.InputOrder = DeviceList.Reorder(s.InputOrder, listed);
+            }
+            else
+            {
+                s.OutputOrder = DeviceList.Reorder(s.OutputOrder, listed);
+                // the engine's priorities follow, for the devices it knows
+                var known = new HashSet<string>(AllDevices.Select(d => d.Id), StringComparer.OrdinalIgnoreCase);
+                int i = 0;
+                foreach (var id in s.OutputOrder.Where(known.Contains))
+                {
+                    s_system.SetPriority(id, i++);
+                }
+            }
+            Settings.Save();
+            if (inputs)
+            {
+                Refresh();
+            }
+            else
+            {
+                StartOn("user");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Failure("Reorder devices", ex);
+        }
+    }
+
+    public static void Move(string id, int by)
+    {
+        bool input = IsInput(id);
+        var ids = (input ? Inputs : Outputs).Select(d => d.Id).ToList();
+        int from = ids.IndexOf(id), to = from + by;
+        if (from < 0 || to < 0 || to >= ids.Count)
+        {
+            return;
+        }
+        (ids[from], ids[to]) = (ids[to], ids[from]);
+        Reorder(ids, input);
     }
 
     public static void Forget(string id)
     {
         try
         {
-            ToneEngine.ForgetDevice(id);
+            s_system.Forget(id);
             CoreAudio.Forget(id);
+            Settings.Current.OutputOrder.RemoveAll(x => Endpoints.SameId(x, id));
+            Settings.Save();
             Refresh();
         }
         catch (Exception ex)
@@ -258,16 +527,16 @@ public static class OutputState
         }
     }
 
-    /// <summary>Picks the next non-excluded output after the playing one (tray and hotkey).</summary>
+    /// <summary>Uses the next switched-on output after the playing one (tray and hotkey).</summary>
     public static void NextOutput()
     {
-        var usable = Outputs.Where(o => !o.IsExcluded && !IsDisabled(o)).ToList();
+        var usable = Outputs.Where(o => o.IsConnected && IsOn(o)).ToList();
         if (usable.Count == 0)
         {
             return;
         }
         int i = usable.FindIndex(o => o.IsOutput);
-        Play(usable[(i + 1) % usable.Count].Id);
+        Use(usable[(i + 1) % usable.Count].Id);
     }
 
     public static string Glyph(DeviceInfo d)
@@ -275,13 +544,13 @@ public static class OutputState
         string s = (d.FormFactor + " " + d.Name).ToLowerInvariant();
         if (s.Contains("headphone") || s.Contains("headset") || s.Contains("earbud") || s.Contains("buds"))
         {
-            return "";
+            return "\uE7F6";
         }
         if (s.Contains("hdmi") || s.Contains("display") || s.Contains("monitor") || s.Contains("tv"))
         {
-            return "";
+            return "\uE7F4";
         }
-        return "";
+        return "\uE7F5";
     }
 
     public static string ShortName(DeviceInfo d)

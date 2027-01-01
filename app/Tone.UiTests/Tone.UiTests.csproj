@@ -12,6 +12,8 @@
   <ItemGroup>
     <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
     <ProjectReference Include="..\Tone.Core\Tone.Core.csproj" />
+    <!-- the app's own device code, for the check against real devices -->
+    <Compile Include="..\Tone\Audio\CoreAudio.cs;..\Tone\Audio\Endpoints.cs;..\Tone\Diagnostics\Log.cs" LinkBase="App" />
     <Using Include="Tone.Core" />
     <Using Include="FlaUI.Core.AutomationElements" />
     <Using Include="FlaUI.Core.Definitions" />

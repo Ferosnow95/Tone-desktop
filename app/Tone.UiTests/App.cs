@@ -8,24 +8,42 @@ internal sealed class App : IDisposable
 {
     public static string Exe = "";
     public static string Pictures = "";
-    private readonly Process _process;
+    private Process _process = null!;
     private readonly UIA3Automation _automation = new();
-    private readonly FlaUI.Core.Application _app;
+    private FlaUI.Core.Application _app = null!;
     private static readonly string LogFile =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tone", "tone.log");
 
     public readonly string Folder = Directory.CreateTempSubdirectory("tone-ui").FullName;
-    public Window Window { get; private set; }
-    public bool Demo { get; }
+    private readonly string? _page;
+    private readonly string _size;
+    public Window Window { get; private set; } = null!;
+    public bool Demo => _page != null;
 
     public App(string? page = "effects", string size = "1440x900")
     {
-        Demo = page != null;
+        _page = page;
+        _size = size;
+        Start();
+    }
+
+    /// <summary>Closes Tone and starts it again on the same folder.</summary>
+    public void Restart(Action? between = null)
+    {
+        _process.Kill();
+        _process.WaitForExit(5000);
+        _app.Dispose();
+        between?.Invoke();
+        Start();
+    }
+
+    private void Start()
+    {
         if (File.Exists(LogFile)) File.Delete(LogFile);
         var start = new ProcessStartInfo(Exe) { UseShellExecute = false };
-        if (page != null)
+        if (_page != null)
         {
-            foreach (var a in new[] { "--demo", page, "--size", size }) start.ArgumentList.Add(a);
+            foreach (var a in new[] { "--demo", _page, "--size", _size }) start.ArgumentList.Add(a);
             start.Environment["TONE_DEMO_DIR"] = Folder;
         }
         _process = Process.Start(start)!;

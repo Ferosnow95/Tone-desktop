@@ -31,15 +31,7 @@ public static class Demo
 
     public static void Load(MainWindow window, string page)
     {
-        const int plays = NativeMethods.DeviceConnected | NativeMethods.DeviceOutput;
-        const int idle = NativeMethods.DeviceConnected;
-        OutputState.LoadDemo(
-        [
-            new DeviceInfo("demo.1", "Headphones (WH-1000XM4)", "Headphones", plays),
-            new DeviceInfo("demo.2", "Odyssey G95SC (NVIDIA High Definition Audio)", "DigitalAudioDisplayDevice", idle),
-            new DeviceInfo("demo.3", "Desk speakers (USB DAC)", "Speakers", idle),
-            new DeviceInfo("demo.4", "Speakers (Steam Streaming Speakers)", "Speakers", idle),
-        ], ["demo.4"]);
+        OutputState.StartDemo(window.DispatcherQueue);
         Fill(page);
         window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => Show(window, page));
     }
@@ -95,6 +87,8 @@ public static class Demo
                 case "ir": EffectsPage.Open(1, "convolver"); break;
                 case "reorder": EffectsPage.Open(2, "scripts"); break;
                 case "parametric": EffectsPage.Open(0, "parametric"); break;
+                case "devices" or "devices-menu": window.ShowSources(true); OutputState.Select("demo.2"); break;
+                case "devices-folded": window.ShowSources(false); break;
             }
             if (page != "licences")
             {
@@ -116,6 +110,8 @@ public static class Demo
                 case "licences": SettingsPage.Licences(); break;
                 case "copy": (window.PageContent as EffectsPage)?.ShowCopyMenu(); break;
                 case "mini": new Shell.QuickWindow(true).ShowMini(); break;
+                case "devices-menu": window.ShowDeviceMenu("demo.3"); break;
+                case "devices-folded": window.ShowDeviceMenu("demo.2"); break;
             }
         }
         catch (Exception ex)

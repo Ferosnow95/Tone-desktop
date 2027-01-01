@@ -33,7 +33,7 @@ jobs:
         shell: pwsh
         run: |
           if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart('v') }
-          elseif ("${{ github.ref_name }}" -like "parity*") { $v = "0.3.0.${{ github.run_number }}" }
+          elseif ("${{ github.ref_name }}" -like "parity*") { $v = "0.3.1.${{ github.run_number }}" }
           else { $v = "0.1.${{ github.run_number }}" }
           "value=$v" >> $env:GITHUB_OUTPUT
           # test builds say so, and are offered the release of the same number when it comes
@@ -167,7 +167,7 @@ jobs:
           Add-Type -Name Dpi -Namespace Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
           [Native.Dpi]::SetProcessDPIAware() | Out-Null
           $out = New-Item -ItemType Directory -Force screenshots
-          $pages = 'effects','effects-space','effects-dynamics','parametric','multiband','surround','autoeq','editor','ddc','ir','scripts','reorder','hearing','styles','copy','presets','diagnostics','settings','licences','mini'
+          $pages = 'effects','effects-space','effects-dynamics','parametric','multiband','surround','autoeq','editor','ddc','ir','scripts','reorder','hearing','styles','copy','presets','diagnostics','settings','licences','mini','devices','devices-menu','devices-folded'
           $failed = @()
           Remove-Item (Join-Path $env:LOCALAPPDATA 'Tone') -Recurse -Force -ErrorAction SilentlyContinue
           foreach ($size in '1440x900','1100x700') {

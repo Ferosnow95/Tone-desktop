@@ -32,12 +32,12 @@ public sealed partial class ShellLayout : UserControl
 
     public static event Action? DetailsToggled;
 
-    private static double s_noticeSpace;
+    private static bool s_notice;
 
-    /// <summary>Room left free under every page's content while a notice lies there, so nothing is hidden by it.</summary>
-    public static void SetNoticeSpace(double value)
+    /// <summary>While a notice has its row under the shell, the shell ends right above it.</summary>
+    public static void SetNoticeShown(bool shown)
     {
-        s_noticeSpace = value;
+        s_notice = shown;
         LayoutChanged?.Invoke();
     }
 
@@ -71,8 +71,7 @@ public sealed partial class ShellLayout : UserControl
         DetailsPane.Visibility = DetailsCollapsed ? Visibility.Collapsed : Visibility.Visible;
         ExpandDetails.Visibility = DetailsCollapsed ? Visibility.Visible : Visibility.Collapsed;
         Root.ColumnSpacing = DetailsCollapsed ? 0 : 8;
-        Root.Padding = new Thickness(0, 0, 8, BottomInset);
-        MainPresenter.Margin = new Thickness(0, 0, 0, s_noticeSpace);
+        Root.Padding = new Thickness(0, 0, 8, s_notice ? 8 : BottomInset);
     }
 
     public string Title
